@@ -1,0 +1,142 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acceso - Control de Taller</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background-color: #1e293b;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            padding: 15px;
+        }
+
+        .login-box {
+            background: white;
+            padding: 35px 30px;
+            border-radius: 14px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 380px;
+            text-align: center;
+        }
+
+        h2 {
+            margin: 0 0 8px 0;
+            color: #0f172a;
+        }
+
+        p {
+            margin: 0 0 25px 0;
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .campo {
+            text-align: left;
+            margin-bottom: 18px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 6px;
+        }
+
+        input {
+            width: 100%;
+            padding: 11px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 5px;
+        }
+
+            button:disabled {
+                background-color: #94a3b8;
+            }
+    </style>
+</head>
+<body>
+
+    <div class="login-box">
+        <h2>🔧 Control de Taller</h2>
+        <p>Ingresa tu nombre de usuario y contraseña</p>
+
+        <form id="formLogin">
+            <div class="campo">
+                <label for="txtUsuario">Nombre</label>
+                <input type="text" id="txtUsuario" placeholder="Ej. Carlos M" required>
+            </div>
+            <div class="campo">
+                <label for="txtPassword">Contraseña</label>
+                <input type="password" id="txtPassword" placeholder="••••••••" required>
+            </div>
+            <button type="submit" id="btnEntrar">Entrar</button>
+        </form>
+    </div>
+
+    <script>
+        const URL_TALLER = "https://script.google.com/macros/s/AKfycbyNHqkVvSP-0MWYRoISFK7l7_jm2A9O0jhJZVJplqVtKdetIm_eVven2z0Kjb7AmMiB/exec";
+
+        document.getElementById("formLogin").addEventListener("submit", async function (e) {
+            e.preventDefault();
+            const usuarioInput = document.getElementById("txtUsuario").value.trim();
+            const passInput = document.getElementById("txtPassword").value.trim();
+            const btn = document.getElementById("btnEntrar");
+
+            btn.disabled = true;
+            btn.textContent = "Verificando...";
+
+            try {
+                const respuesta = await fetch(`${URL_TALLER}?tabla=usuarios`);
+                const usuarios = await respuesta.json();
+
+                if (usuarios.error) {
+                    alert("⚠️ Error en Google Sheets: " + usuarios.error);
+                    return;
+                }
+
+                const encontrado = usuarios.find(
+                    u => String(u.nombre).toLowerCase() === usuarioInput.toLowerCase() && String(u.contrasena) === passInput
+                );
+
+                if (encontrado) {
+                    sessionStorage.setItem("sesionTaller", JSON.stringify(encontrado));
+                    window.location.href = "menu.html";
+                } else {
+                    alert("❌ Usuario o contraseña incorrectos.");
+                }
+            } catch (error) {
+                alert("⚠️ Error de conexión: " + error.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Entrar";
+            }
+        });
+    </script>
+</body>
+</html>

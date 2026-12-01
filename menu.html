@@ -1,0 +1,152 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Principal - Control de Taller</title>
+
+    <!-- CANDADO DE SEGURIDAD: Se ejecuta antes de dibujar la pantalla -->
+    <script>
+        if (!sessionStorage.getItem("sesionTaller")) {
+            window.location.replace("index.html");
+        }
+    </script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background-color: #f1f5f9;
+            margin: 0;
+            padding: 0;
+        }
+
+        .navbar {
+            background-color: #1e293b;
+            color: white;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+            .navbar h2 {
+                margin: 0;
+                font-size: 20px;
+            }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .btn-salir {
+            background-color: #dc2626;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .contenedor {
+            max-width: 1000px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        .titulo-seccion {
+            color: #334155;
+            margin-bottom: 20px;
+        }
+
+        .grid-modulos {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .tarjeta-modulo {
+            display: none; /* Ocultas por defecto hasta confirmar permiso */
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border-left: 6px solid #2563eb;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+            .tarjeta-modulo:hover {
+                transform: translateY(-4px);
+                box-shadow: 0 10px 15px rgba(0,0,0,0.1);
+            }
+
+            .tarjeta-modulo h3 {
+                margin: 0 0 8px 0;
+                color: #0f172a;
+                font-size: 18px;
+            }
+
+            .tarjeta-modulo p {
+                margin: 0;
+                color: #64748b;
+                font-size: 14px;
+            }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <h2>🔧 Control de Taller</h2>
+        <div class="user-info">
+            <span id="lblUsuario"></span>
+            <button class="btn-salir" onclick="cerrarSesion()">Cerrar Sesión</button>
+        </div>
+    </div>
+
+    <div class="contenedor">
+        <h3 class="titulo-seccion">Selecciona un área de trabajo:</h3>
+        <div id="gridModulos" class="grid-modulos">
+            <div id="mod-Ventas" class="tarjeta-modulo" onclick="abrirModulo('ventas.html')">
+                <h3>💼 Ventas</h3>
+                <p>Cotizaciones, pedidos y atención a clientes</p>
+            </div>
+            <div id="mod-Planeación" class="tarjeta-modulo" onclick="abrirModulo('planeacion.html')">
+                <h3>📅 Planeación</h3>
+                <p>Programación de órdenes y fechas de entrega</p>
+            </div>
+            <div id="mod-Ingeniería" class="tarjeta-modulo" onclick="abrirModulo('ingenieria.html')">
+                <h3>📐 Ingeniería</h3>
+                <p>Planos, diseño técnico y especificaciones</p>
+            </div>
+            <div id="mod-Compras" class="tarjeta-modulo" onclick="abrirModulo('compras.html')">
+                <h3>🛒 Compras</h3>
+                <p>Solicitud de materiales, refacciones y proveedores</p>
+            </div>
+            <div id="mod-Finanzas" class="tarjeta-modulo" onclick="abrirModulo('finanzas.html')">
+                <h3>💰 Finanzas</h3>
+                <p>Costos, facturación y control de pagos</p>
+            </div>
+            <div id="mod-CAD" class="tarjeta-modulo" onclick="abrirModulo('cad.html')">
+                <h3>🖥️ CAD / CAM</h3>
+                <p>Tickets de modelado 3D, planos PDF, hojas de taller y .nc</p>
+            </div>
+            <div id="mod-Producción" class="tarjeta-modulo" onclick="abrirModulo('produccion.html')">
+                <h3>⚙️ Producción</h3>
+                <p>Control de piso, avance de trabajos y operarios</p>
+            </div>
+        </div>
+        <p id="sinPermisos" style="display:none; color:#dc2626; font-weight:bold;">
+            ⚠️ No tienes áreas asignadas. Pide al administrador que active tus permisos en Google Sheets.
+        </p>
+    </div>
+
+    <script src="menu.js"></script>
+</body>
+</html>

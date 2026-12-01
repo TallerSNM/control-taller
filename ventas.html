@@ -1,0 +1,185 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ventas - Órdenes de Maquinado</title>
+    <script>
+        const sesion = sessionStorage.getItem("sesionTaller");
+        if (!sesion) window.location.replace("index.html");
+        const usr = JSON.parse(sesion);
+        if (!usr.permisos["Ventas"]) window.location.replace("menu.html");
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background-color: #f1f5f9;
+            margin: 0;
+            padding: 0;
+        }
+
+        .navbar {
+            background-color: #1e293b;
+            color: white;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .btn-volver {
+            background-color: #475569;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .contenedor {
+            max-width: 1100px;
+            margin: 25px auto;
+            padding: 0 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 25px;
+        }
+
+        .grid-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 5px;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .btn-guardar {
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+
+            .btn-guardar:disabled {
+                background-color: #94a3b8;
+            }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        th {
+            background-color: #f8fafc;
+            color: #334155;
+        }
+
+        .badge {
+            background-color: #dbeafe;
+            color: #1e40af;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <h2>💼 Ventas — Nueva Orden de Maquinado</h2>
+        <button class="btn-volver" onclick="window.location.href='menu.html'">⬅ Volver al Menú</button>
+    </div>
+
+    <div class="contenedor">
+        <!-- Formulario de alta -->
+        <div class="card">
+            <h3 style="margin-top:0;">Registrar Pedido del Cliente</h3>
+            <form id="formOrden">
+                <div class="grid-form">
+                    <div>
+                        <label>Cliente *</label>
+                        <input type="text" id="txtCliente" placeholder="Ej. Industrias del Norte" required>
+                    </div>
+                    <div>
+                        <label>Cantidad de Piezas / Lote *</label>
+                        <input type="number" id="txtCantidad" min="1" value="1" required>
+                    </div>
+                    <div>
+                        <label>Fecha Compromiso de Entrega *</label>
+                        <input type="date" id="txtFechaEntrega" required>
+                    </div>
+                </div>
+                <div style="margin-top:15px;">
+                    <label>Descripción del Proyecto / Especificaciones *</label>
+                    <textarea id="txtDescripcion" rows="2" placeholder="Ej. Fabricación de 2 flechas estriadas en acero 4140 según muestra..." required></textarea>
+                </div>
+                <button type="submit" id="btnGuardar" class="btn-guardar">💾 Generar Orden y Enviar Ticket a CAD</button>
+            </form>
+        </div>
+
+        <!-- Tabla de órdenes activas -->
+        <div class="card">
+            <h3 style="margin-top:0;">Órdenes de Maquinado Registradas</h3>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Folio OM</th>
+                            <th>Fecha Alta</th>
+                            <th>Cliente</th>
+                            <th>Proyecto</th>
+                            <th>Cant.</th>
+                            <th>Entrega</th>
+                            <th>Estatus</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaOrdenes">
+                        <tr><td colspan="7">Cargando órdenes...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script src="ventas.js"></script>
+</body>
+</html>

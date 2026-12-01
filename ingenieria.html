@@ -1,0 +1,291 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ingeniería - Validación, Edición Directa y Liberación</title>
+    <script>
+        const sesion = sessionStorage.getItem("sesionTaller");
+        if (!sesion) window.location.replace("index.html");
+        const usr = JSON.parse(sesion);
+        if (!usr.permisos["Ingeniería"]) window.location.replace("menu.html");
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background-color: #f1f5f9;
+            margin: 0;
+            padding: 0;
+        }
+
+        .navbar {
+            background-color: #1e293b;
+            color: white;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .btn-volver {
+            background-color: #475569;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .contenedor {
+            max-width: 1220px;
+            margin: 25px auto;
+            padding: 0 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 25px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 13px;
+        }
+
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        th {
+            background-color: #f8fafc;
+            color: #334155;
+        }
+
+        .btn {
+            padding: 8px 14px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            color: white;
+            background: #2563eb;
+            font-size: 13px;
+        }
+
+        .btn-editar {
+            background: #d97706;
+        }
+
+        .btn-eliminar {
+            background: #dc2626;
+        }
+
+        .btn-checkout {
+            background: #7c3aed;
+            padding: 11px 16px;
+        }
+
+        .btn-checkin {
+            background: #0284c7;
+            padding: 11px 16px;
+            display: none;
+        }
+
+        .btn-aprobar {
+            background: #16a34a;
+            font-size: 15px;
+            padding: 12px 20px;
+        }
+
+        .btn-rechazar {
+            background: #dc2626;
+            font-size: 15px;
+            padding: 12px 20px;
+        }
+
+        .grid-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+            background: #f8fafc;
+            padding: 12px;
+            border-radius: 8px;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 4px;
+        }
+
+        .seccion-detalle {
+            display: none;
+            border-top: 4px solid #16a34a;
+        }
+
+        .overlay-carga {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.8);
+            z-index: 9999;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            width: 54px;
+            height: 54px;
+            border: 6px solid #cbd5e1;
+            border-top: 6px solid #16a34a;
+            border-radius: 50%;
+            animation: girar 1s linear infinite;
+            margin-bottom: 15px;
+        }
+
+        @keyframes girar {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="pantallaCarga" class="overlay-carga">
+        <div class="spinner"></div>
+        <h3 id="textoCarga" style="margin:0;">Procesando...</h3>
+        <p id="subtextoCarga" style="font-size:13px; color:#cbd5e1; margin-top:6px;">Por favor espera.</p>
+    </div>
+
+    <div class="navbar">
+        <h2>📐 Ingeniería — Validación Técnica y Edición Directa</h2>
+        <button class="btn-volver" onclick="window.location.href='menu.html'">⬅ Volver al Menú</button>
+    </div>
+
+    <div class="contenedor">
+        <div class="card">
+            <h3 style="margin-top:0;">Paquetes Bloqueados en Revisión de Ingeniería</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Ticket</th>
+                        <th>Orden (OM)</th>
+                        <th>Fecha Límite</th>
+                        <th>Descripción</th>
+                        <th>Estatus</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaRevision">
+                    <tr><td colspan="6">Cargando paquetes en revisión...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="panelAuditoria" class="card seccion-detalle">
+            <h3 id="tituloAuditoria" style="margin-top:0; color:#0f172a;">Auditando Paquete</h3>
+
+            <!-- Zona Check-Out / Check-In de archivos de Inventor -->
+            <div style="background:#f3e8ff; border:1px solid #d8b4fe; padding:15px; border-radius:8px; margin-bottom:20px;">
+                <h4 style="margin:0 0 8px 0; color:#581c87;">🛠️ Edición Directa de Archivos Inventor (.ipt / .iam / planos)</h4>
+                <p style="margin:0 0 12px 0; font-size:13px; color:#4c1d95;">
+                    Si necesitas corregir tú mismo el diseño: extrae los archivos a una carpeta temporal en tu Escritorio (se bloquearán en Drive temporalmente), edítalos en Inventor y súbelos actualizados.
+                </p>
+                <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
+                    <a id="linkCarpetaDrive" href="#" target="_blank" class="btn" style="text-decoration:none;">📂 Ver Carpeta en Drive</a>
+                    <button id="btnCheckOut" class="btn btn-checkout" onclick="extraerAEscritorio()">📥 Extraer a Carpeta Temporal en Escritorio (Check-Out)</button>
+                    <button id="btnCheckIn" class="btn btn-checkin" onclick="subirActualizadosDesdeEscritorio()">📤 Subir Carpeta Actualizada y Limpiar Temporal (Check-In)</button>
+                </div>
+            </div>
+
+            <!-- 1. Pasos CAM editables por Ingeniería -->
+            <h4>1. Pasos CAM y Hojas de Taller (Puedes editar o eliminar directo aquí)</h4>
+            <form id="formEditPasoIng" class="grid-form" style="display:none;">
+                <input type="hidden" id="ingEditIdPaso">
+                <div><label>Pieza *</label><input type="text" id="ingTxtPieza" required></div>
+                <div><label>Paso *</label><input type="text" id="ingTxtNumPaso" required></div>
+                <div><label>Minutos *</label><input type="number" id="ingTxtTiempo" required></div>
+                <div><label>Reemplazar .html (Opc.)</label><input type="file" id="ingFileHtml"></div>
+                <div><label>Reemplazar .nc (Opc.)</label><input type="file" id="ingFileNc"></div>
+                <div><label>Comentarios</label><input type="text" id="ingTxtComPaso"></div>
+                <div style="display:flex; align-items:flex-end; gap:5px;">
+                    <button type="submit" class="btn">💾 Guardar</button>
+                    <button type="button" class="btn btn-eliminar" onclick="document.getElementById('formEditPasoIng').style.display='none'">✖</button>
+                </div>
+            </form>
+            <table>
+                <thead><tr><th>Pieza</th><th>Paso</th><th>Tiempo Est.</th><th>Hoja Taller</th><th>Archivo .NC</th><th>Comentarios</th><th>Acciones</th></tr></thead>
+                <tbody id="tablaPasosIng"></tbody>
+            </table>
+
+            <!-- 2. Requisiciones editables por Ingeniería -->
+            <h4 style="margin-top:25px;">2. Requisición de Material (Puedes ajustar medidas o cantidades antes de liberar a Compras)</h4>
+            <form id="formEditReqIng" class="grid-form" style="display:none;">
+                <input type="hidden" id="ingEditIdReq">
+                <div><label>Material *</label><input type="text" id="ingTxtMaterial" required></div>
+                <div><label>Medidas *</label><input type="text" id="ingTxtMedidas" required></div>
+                <div><label>Cantidad *</label><input type="number" id="ingTxtCant" required></div>
+                <div><label>Comentarios</label><input type="text" id="ingTxtComReq"></div>
+                <div style="display:flex; align-items:flex-end; gap:5px;">
+                    <button type="submit" class="btn">💾 Guardar</button>
+                    <button type="button" class="btn btn-eliminar" onclick="document.getElementById('formEditReqIng').style.display='none'">✖</button>
+                </div>
+            </form>
+            <table>
+                <thead><tr><th>Material</th><th>Medidas en Bruto</th><th>Cantidad</th><th>Comentarios</th><th>Acciones</th></tr></thead>
+                <tbody id="tablaReqIng"></tbody>
+            </table>
+
+            <hr style="margin:25px 0; border:0; border-top:1px solid #e2e8f0;">
+
+            <!-- 3. Dictamen Final -->
+            <h4>3. Dictamen Final de Ingeniería</h4>
+            <label>Observaciones (Obligatorio si se rechaza y regresa a CAD):</label>
+            <textarea id="txtObservaciones" rows="2" placeholder="Ej. Corregir tolerancia en barrenos o ajustar avance en OP-10..."></textarea>
+
+            <div style="display:flex; gap:15px; margin-top:15px; flex-wrap:wrap;">
+                <button class="btn btn-aprobar" onclick="dictaminar('aprobar_ingenieria')">✅ Aprobar y Liberar a Planeación / Compras</button>
+                <button class="btn btn-rechazar" onclick="dictaminar('rechazar_ingenieria')">❌ Rechazar y Devolver Ticket a CAD</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script src="ingenieria.js"></script>
+</body>
+</html>
