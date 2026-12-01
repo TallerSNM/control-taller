@@ -77,26 +77,25 @@
             font-size: 14px;
         }
 
-        .btn-guardar {
+        .btn-crear {
             background-color: #2563eb;
             color: white;
             border: none;
             padding: 12px 20px;
             border-radius: 8px;
-            font-size: 15px;
             font-weight: bold;
             cursor: pointer;
             margin-top: 15px;
         }
 
-            .btn-guardar:disabled {
+            .btn-crear:disabled {
                 background-color: #94a3b8;
             }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 15px;
+            margin-top: 10px;
             font-size: 14px;
         }
 
@@ -108,71 +107,76 @@
 
         th {
             background-color: #f8fafc;
-            color: #334155;
+            color: #475569;
         }
 
         .badge {
-            background-color: #dbeafe;
-            color: #1e40af;
             padding: 4px 8px;
             border-radius: 6px;
-            font-weight: 600;
             font-size: 12px;
+            font-weight: 600;
+            background: #dbeafe;
+            color: #1e40af;
         }
     </style>
 </head>
 <body>
 
     <div class="navbar">
-        <h2>💼 Ventas — Nueva Orden de Maquinado</h2>
+        <h2>📋 Ventas — Órdenes de Maquinado</h2>
         <button class="btn-volver" onclick="window.location.href='menu.html'">⬅ Volver al Menú</button>
     </div>
 
     <div class="contenedor">
-        <!-- Formulario de alta -->
         <div class="card">
-            <h3 style="margin-top:0;">Registrar Pedido del Cliente</h3>
+            <h3>Nueva Orden de Maquinado</h3>
             <form id="formOrden">
                 <div class="grid-form">
                     <div>
                         <label>Cliente *</label>
-                        <input type="text" id="txtCliente" placeholder="Ej. Industrias del Norte" required>
+                        <input type="text" id="cliente" required placeholder="Ej. Industrial del Norte SA">
                     </div>
                     <div>
-                        <label>Cantidad de Piezas / Lote *</label>
-                        <input type="number" id="txtCantidad" min="1" value="1" required>
+                        <label>Cantidad de Piezas *</label>
+                        <input type="number" id="cantidad" min="1" required placeholder="Ej. 25">
                     </div>
                     <div>
-                        <label>Fecha Compromiso de Entrega *</label>
-                        <input type="date" id="txtFechaEntrega" required>
+                        <label>Fecha Entrega Compromiso *</label>
+                        <input type="date" id="fechaEntrega" required>
                     </div>
                 </div>
-                <div style="margin-top:15px;">
-                    <label>Descripción del Proyecto / Especificaciones *</label>
-                    <textarea id="txtDescripcion" rows="2" placeholder="Ej. Fabricación de 2 flechas estriadas en acero 4140 según muestra..." required></textarea>
+                <div style="margin-top: 15px;">
+                    <label>Descripción del Proyecto / Pieza *</label>
+                    <textarea id="descripcion" rows="2" required placeholder="Ej. Flecha estriada en acero 4140 según plano rev B..."></textarea>
                 </div>
-                <button type="submit" id="btnGuardar" class="btn-guardar">💾 Generar Orden y Enviar Ticket a CAD</button>
+                <div style="margin-top: 12px; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #cbd5e1;">
+                    <label style="display:flex; align-items:center; gap:8px; margin:0; cursor:pointer;">
+                        <input type="checkbox" id="chkMaterialCliente" style="width:18px; height:18px;">
+                        <span>📦 El cliente proporcionará el material en bruto (No requiere compra)</span>
+                    </label>
+                </div>
+                <button type="submit" id="btnGuardar" class="btn-crear">➕ Generar Orden y Enviar Ticket a CAD</button>
             </form>
         </div>
 
-        <!-- Tabla de órdenes activas -->
         <div class="card">
-            <h3 style="margin-top:0;">Órdenes de Maquinado Registradas</h3>
+            <h3>Historial de Órdenes de Maquinado</h3>
             <div style="overflow-x:auto;">
                 <table>
                     <thead>
                         <tr>
                             <th>Folio OM</th>
-                            <th>Fecha Alta</th>
+                            <th>Fecha</th>
                             <th>Cliente</th>
-                            <th>Proyecto</th>
+                            <th>Descripción</th>
                             <th>Cant.</th>
+                            <th>Mat. Cliente</th>
                             <th>Entrega</th>
-                            <th>Estatus</th>
+                            <th>Estado</th>
                         </tr>
                     </thead>
                     <tbody id="tablaOrdenes">
-                        <tr><td colspan="7">Cargando órdenes...</td></tr>
+                        <tr><td colspan="8">Cargando órdenes...</td></tr>
                     </tbody>
                 </table>
             </div>

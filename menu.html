@@ -3,15 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>Panel Principal - Control de Taller</title>
-
-    <!-- CANDADO DE SEGURIDAD: Se ejecuta antes de dibujar la pantalla -->
-    <script>
-        if (!sessionStorage.getItem("sesionTaller")) {
-            window.location.replace("index.html");
-        }
-    </script>
-
     <style>
         * {
             box-sizing: border-box;
@@ -45,7 +40,7 @@
         }
 
         .btn-salir {
-            background-color: #dc2626;
+            background-color: #ef4444;
             color: white;
             border: none;
             padding: 8px 14px;
@@ -54,49 +49,53 @@
             font-weight: bold;
         }
 
-        .contenedor {
-            max-width: 1000px;
-            margin: 30px auto;
-            padding: 0 20px;
-        }
+            .btn-salir:hover {
+                background-color: #dc2626;
+            }
 
-        .titulo-seccion {
-            color: #334155;
-            margin-bottom: 20px;
+        .contenedor {
+            max-width: 1150px;
+            margin: 35px auto;
+            padding: 0 20px;
         }
 
         .grid-modulos {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
             gap: 20px;
+            margin-top: 20px;
         }
 
-        .tarjeta-modulo {
-            display: none; /* Ocultas por defecto hasta confirmar permiso */
+        .card-modulo {
             background: white;
             padding: 25px;
             border-radius: 12px;
             box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-            border-left: 6px solid #2563eb;
             cursor: pointer;
             transition: transform 0.2s, box-shadow 0.2s;
+            border-top: 4px solid #2563eb;
         }
 
-            .tarjeta-modulo:hover {
+            .card-modulo:hover {
                 transform: translateY(-4px);
                 box-shadow: 0 10px 15px rgba(0,0,0,0.1);
             }
 
-            .tarjeta-modulo h3 {
+            .card-modulo .icono {
+                font-size: 32px;
+                margin-bottom: 10px;
+            }
+
+            .card-modulo h3 {
                 margin: 0 0 8px 0;
                 color: #0f172a;
                 font-size: 18px;
             }
 
-            .tarjeta-modulo p {
+            .card-modulo p {
                 margin: 0;
                 color: #64748b;
-                font-size: 14px;
+                font-size: 13px;
             }
     </style>
 </head>
@@ -105,48 +104,125 @@
     <div class="navbar">
         <h2>🔧 Control de Taller</h2>
         <div class="user-info">
-            <span id="lblUsuario"></span>
+            <span id="saludoUsuario">Cargando usuario...</span>
             <button class="btn-salir" onclick="cerrarSesion()">Cerrar Sesión</button>
         </div>
     </div>
 
     <div class="contenedor">
-        <h3 class="titulo-seccion">Selecciona un área de trabajo:</h3>
-        <div id="gridModulos" class="grid-modulos">
-            <div id="mod-Ventas" class="tarjeta-modulo" onclick="abrirModulo('ventas.html')">
-                <h3>💼 Ventas</h3>
-                <p>Cotizaciones, pedidos y atención a clientes</p>
-            </div>
-            <div id="mod-Planeación" class="tarjeta-modulo" onclick="abrirModulo('planeacion.html')">
-                <h3>📅 Planeación</h3>
-                <p>Programación de órdenes y fechas de entrega</p>
-            </div>
-            <div id="mod-Ingeniería" class="tarjeta-modulo" onclick="abrirModulo('ingenieria.html')">
-                <h3>📐 Ingeniería</h3>
-                <p>Planos, diseño técnico y especificaciones</p>
-            </div>
-            <div id="mod-Compras" class="tarjeta-modulo" onclick="abrirModulo('compras.html')">
-                <h3>🛒 Compras</h3>
-                <p>Solicitud de materiales, refacciones y proveedores</p>
-            </div>
-            <div id="mod-Finanzas" class="tarjeta-modulo" onclick="abrirModulo('finanzas.html')">
-                <h3>💰 Finanzas</h3>
-                <p>Costos, facturación y control de pagos</p>
-            </div>
-            <div id="mod-CAD" class="tarjeta-modulo" onclick="abrirModulo('cad.html')">
-                <h3>🖥️ CAD / CAM</h3>
-                <p>Tickets de modelado 3D, planos PDF, hojas de taller y .nc</p>
-            </div>
-            <div id="mod-Producción" class="tarjeta-modulo" onclick="abrirModulo('produccion.html')">
-                <h3>⚙️ Producción</h3>
-                <p>Control de piso, avance de trabajos y operarios</p>
-            </div>
-        </div>
-        <p id="sinPermisos" style="display:none; color:#dc2626; font-weight:bold;">
-            ⚠️ No tienes áreas asignadas. Pide al administrador que active tus permisos en Google Sheets.
-        </p>
+        <h3 style="color: #334155;">Selecciona un área de trabajo:</h3>
+        <div id="gridModulos" class="grid-modulos"></div>
     </div>
 
-    <script src="menu.js"></script>
+    <script>
+        (function iniciarMenu() {
+            const sesionGuardada = sessionStorage.getItem("sesionTaller");
+            if (!sesionGuardada) {
+                window.location.replace("index.html");
+                return;
+            }
+
+            let usuarioActivo;
+            try {
+                usuarioActivo = JSON.parse(sesionGuardada);
+            } catch (e) {
+                sessionStorage.removeItem("sesionTaller");
+                window.location.replace("index.html");
+                return;
+            }
+
+            document.getElementById("saludoUsuario").textContent = "Bienvenido, " + (usuarioActivo.nombre || "Usuario");
+
+            const catalogoModulos = [
+                {
+                    permiso: "Ventas",
+                    titulo: "Ventas / Órdenes",
+                    descripcion: "Dar de alta órdenes de maquinado y fechas de entrega.",
+                    icono: "📋",
+                    ruta: "ventas.html"
+                },
+                {
+                    permiso: "Tickets CAD",
+                    titulo: "Tickets a CAD-CAM",
+                    descripcion: "Solicitar planos, modelado o programas sin orden de venta.",
+                    icono: "🎫",
+                    ruta: "tickets_cad.html"
+                },
+                {
+                    permiso: "CAD",
+                    titulo: "Diseño CAD / CAM",
+                    descripcion: "Bandeja de tickets, programas CNC y requisición de material.",
+                    icono: "🖥️",
+                    ruta: "cad.html"
+                },
+                {
+                    permiso: "Ingenieria",
+                    titulo: "Ingeniería",
+                    descripcion: "Validación técnica, liberación de planos y control de cambios.",
+                    icono: "⚙️",
+                    ruta: "ingenieria.html"
+                },
+                {
+                    permiso: "Compras",
+                    titulo: "Compras",
+                    descripcion: "Cotización, órdenes de compra y seguimiento de proveedores.",
+                    icono: "🛒",
+                    ruta: "compras.html"
+                },
+                {
+                    permiso: "Planeacion",
+                    titulo: "Planeación",
+                    descripcion: "Filtro de sobrantes, etiquetado en rack y carga de máquinas.",
+                    icono: "📅",
+                    ruta: "planeacion.html"
+                },
+                {
+                    permiso: "Produccion",
+                    titulo: "Producción",
+                    descripcion: "Ejecución en máquina, hojas de proceso y reporte de piezas.",
+                    icono: "🏭",
+                    ruta: "produccion.html"
+                }
+            ];
+
+            const grid = document.getElementById("gridModulos");
+            grid.innerHTML = "";
+            let tieneAlgunPermiso = false;
+
+            catalogoModulos.forEach(mod => {
+                if (usuarioActivo.permisos && usuarioActivo.permisos[mod.permiso] === true) {
+                    tieneAlgunPermiso = true;
+                    const tarjeta = document.createElement("div");
+                    tarjeta.className = "card-modulo";
+                    tarjeta.innerHTML = `
+                            <div class="icono">${mod.icono}</div>
+                            <h3>${mod.titulo}</h3>
+                            <p>${mod.descripcion}</p>
+                        `;
+                    tarjeta.onclick = () => {
+                        window.location.href = mod.ruta;
+                    };
+                    grid.appendChild(tarjeta);
+                }
+            });
+
+            if (!tieneAlgunPermiso) {
+                grid.innerHTML = `
+                        <div style="background:#fff; padding:20px; border-radius:10px; border-left:4px solid #f59e0b;">
+                            <strong>⚠️ Sesión desactualizada o sin permisos asignados.</strong><br>
+                            <p style="margin:8px 0;">Permisos detectados en esta sesión: <code>${JSON.stringify(usuarioActivo.permisos || {})}</code></p>
+                            <button onclick="cerrarSesion()" style="background:#2563eb; color:white; border:none; padding:10px 16px; border-radius:6px; cursor:pointer; font-weight:bold;">
+                                🔄 Volver a Iniciar Sesión para Actualizar Permisos
+                            </button>
+                        </div>
+                    `;
+            }
+        })();
+
+        function cerrarSesion() {
+            sessionStorage.clear();
+            window.location.replace("index.html");
+        }
+    </script>
 </body>
 </html>

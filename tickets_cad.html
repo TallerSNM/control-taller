@@ -1,0 +1,247 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tickets a CAD-CAM - Solicitudes Directas</title>
+    <script>
+        const sesion = sessionStorage.getItem("sesionTaller");
+        if (!sesion) window.location.replace("index.html");
+        const usr = JSON.parse(sesion);
+        if (!usr.permisos["Tickets CAD"]) window.location.replace("menu.html");
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background-color: #f1f5f9;
+            margin: 0;
+            padding: 0;
+        }
+
+        .navbar {
+            background-color: #1e293b;
+            color: white;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .btn-volver {
+            background-color: #475569;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .contenedor {
+            max-width: 1200px;
+            margin: 25px auto;
+            padding: 0 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 25px;
+        }
+
+        .grid-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 5px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .btn {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            color: white;
+            background-color: #2563eb;
+            font-size: 13px;
+        }
+
+            .btn:disabled {
+                background-color: #94a3b8;
+            }
+
+        .btn-verde {
+            background-color: #16a34a;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 13px;
+        }
+
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        th {
+            background-color: #f8fafc;
+            color: #475569;
+        }
+
+        .badge {
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .bg-pend {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .bg-conf {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .bg-reprog {
+            background: #ffedd5;
+            color: #9a3412;
+        }
+
+        .bg-listo {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .chat-box {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 12px;
+            max-height: 220px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            font-size: 13px;
+            line-height: 1.5;
+            margin-bottom: 12px;
+        }
+
+        .panel-detalle {
+            display: none;
+            border-top: 4px solid #2563eb;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <h2>🎫 Solicitudes Directas a CAD / CAM</h2>
+        <button class="btn-volver" onclick="window.location.href='menu.html'">⬅ Volver al Menú</button>
+    </div>
+
+    <div class="contenedor">
+        <div class="card">
+            <h3 style="margin-top:0;">Nueva Solicitud Interna a CAD-CAM</h3>
+            <form id="formTicketInt">
+                <div class="grid-form">
+                    <div>
+                        <label>Título / Pieza / Utillaje *</label>
+                        <input type="text" id="txtTitulo" required placeholder="Ej. Mordazas blandas para torno CNC">
+                    </div>
+                    <div>
+                        <label>Prioridad *</label>
+                        <select id="selPrioridad" required>
+                            <option value="Normal">Normal</option>
+                            <option value="Urgente">🔥 Urgente</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Fecha en la que se requiere *</label>
+                        <input type="date" id="txtFechaSol" required>
+                    </div>
+                    <div>
+                        <label>Archivos de Referencia (Opcional: PDF, Foto, STEP)</label>
+                        <input type="file" id="fileRef" multiple>
+                    </div>
+                </div>
+                <div style="margin-top: 14px;">
+                    <label>Descripción detallada del trabajo requerido *</label>
+                    <textarea id="txtDesc" rows="2" required placeholder="Especifica medidas, tolerancias, tipo de archivo esperado (plano 2D, modelo 3D o programa NC)..."></textarea>
+                </div>
+                <button type="submit" id="btnEnviarTicket" class="btn" style="margin-top:15px;">📨 Enviar Ticket a CAD-CAM</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3 style="margin-top:0;">Historial y Seguimiento de Tickets a CAD</h3>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID Ticket</th>
+                            <th>Creación</th>
+                            <th>Solicitante</th>
+                            <th>Título / Trabajo</th>
+                            <th>Prioridad</th>
+                            <th>Fecha Solicitada</th>
+                            <th>Compromiso CAD</th>
+                            <th>Estado</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaTicketsInt">
+                        <tr><td colspan="9">Cargando tickets...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="panelChatTicket" class="card panel-detalle">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <h3 id="tituloChatTck" style="margin:0; color:#1e40af;">Detalle de Ticket</h3>
+                <a id="linkCarpetaTck" href="#" target="_blank" class="btn btn-verde" style="text-decoration:none;">📂 Ver Carpeta y Entregables en Drive</a>
+            </div>
+            <p id="infoFechasTck" style="font-size:13px; color:#475569; margin:10px 0;"></p>
+
+            <h4>💬 Bitácora de Comunicación con CAD-CAM</h4>
+            <div id="cajaChatTck" class="chat-box"></div>
+
+            <div style="display:flex; gap:10px;">
+                <input type="text" id="txtNuevoMsg" placeholder="Escribe un comentario o aclaración para CAD-CAM...">
+                <button type="button" id="btnEnviarMsg" class="btn" onclick="enviarMensajeChat()">Enviar Mensaje</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script src="tickets_cad.js"></script>
+</body>
+</html>

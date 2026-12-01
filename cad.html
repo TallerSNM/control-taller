@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CAD / CAM - Tickets y Programación</title>
+    <title>CAD / CAM - Gestión de Paquetes y Tickets</title>
     <script>
         const sesion = sessionStorage.getItem("sesionTaller");
         if (!sesion) window.location.replace("index.html");
@@ -42,7 +42,7 @@
         }
 
         .contenedor {
-            max-width: 1220px;
+            max-width: 1200px;
             margin: 25px auto;
             padding: 0 20px;
         }
@@ -73,20 +73,6 @@
             color: #334155;
         }
 
-        .badge {
-            padding: 4px 8px;
-            border-radius: 6px;
-            font-weight: 600;
-            font-size: 12px;
-            background: #fef3c7;
-            color: #92400e;
-        }
-
-        .badge-rechazo {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-
         .btn {
             padding: 7px 12px;
             border: none;
@@ -98,36 +84,72 @@
             font-size: 12px;
         }
 
-        .btn-editar {
-            background: #d97706;
-        }
-
-        .btn-eliminar {
-            background: #dc2626;
-        }
+            .btn:disabled {
+                background: #94a3b8;
+                cursor: not-allowed;
+            }
 
         .btn-verde {
             background: #16a34a;
-            width: 100%;
-            padding: 13px;
-            font-size: 15px;
-            margin-top: 15px;
+        }
+
+        .btn-naranja {
+            background: #d97706;
+        }
+
+        .btn-rojo {
+            background: #dc2626;
+        }
+
+        .btn-gris {
+            background: #64748b;
+        }
+
+        .badge {
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 12px;
+        }
+
+        .bg-pendiente {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .bg-rechazado {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .bg-conf {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .panel-trabajo {
+            display: none;
+            border-top: 4px solid #2563eb;
+        }
+
+        .panel-int {
+            display: none;
+            border-top: 4px solid #0d9488;
         }
 
         .grid-form {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-            gap: 12px;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 10px;
             margin-top: 10px;
         }
 
-        input {
+        input, select, textarea {
             width: 100%;
             padding: 8px;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
             font-size: 13px;
-            background: #fff;
         }
 
         label {
@@ -138,134 +160,196 @@
             margin-bottom: 4px;
         }
 
-        .seccion-detalle {
-            display: none;
-            border-top: 4px solid #2563eb;
+        .seccion-titulo {
+            background: #f8fafc;
+            padding: 10px 14px;
+            border-left: 4px solid #0f172a;
+            margin: 22px 0 12px 0;
+            font-weight: bold;
+            color: #0f172a;
         }
 
-        .overlay-carga {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(15, 23, 42, 0.8);
-            z-index: 9999;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            color: white;
-            text-align: center;
-            padding: 20px;
-        }
-
-        .spinner {
-            width: 54px;
-            height: 54px;
-            border: 6px solid #cbd5e1;
-            border-top: 6px solid #3b82f6;
-            border-radius: 50%;
-            animation: girar 1s linear infinite;
+        .alerta-rechazo {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #991b1b;
+            padding: 12px;
+            border-radius: 8px;
             margin-bottom: 15px;
+            display: none;
         }
 
-        @keyframes girar {
-            0% {
-                transform: rotate(0deg);
-            }
-
-            100% {
-                transform: rotate(360deg);
-            }
+        .chat-box {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            font-size: 13px;
+            line-height: 1.5;
+            margin-bottom: 12px;
         }
     </style>
 </head>
 <body>
 
-    <div id="pantallaCarga" class="overlay-carga">
-        <div class="spinner"></div>
-        <h3 id="textoCarga" style="margin:0;">Procesando...</h3>
-        <p id="subtextoCarga" style="font-size:13px; color:#cbd5e1; margin-top:6px;">Por favor espera, no cierres la ventana.</p>
-    </div>
-
     <div class="navbar">
-        <h2>🖥️ CAD / CAM — Bandeja de Tickets Activos</h2>
+        <h2>🖥️ Diseño CAD / CAM — Bandeja de Trabajo</h2>
         <button class="btn-volver" onclick="window.location.href='menu.html'">⬅ Volver al Menú</button>
     </div>
 
     <div class="contenedor">
         <div class="card">
-            <h3 style="margin-top:0;">Tickets Pendientes por Atender</h3>
-            <div style="overflow-x:auto;">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Ticket</th>
-                            <th>Orden (OM)</th>
-                            <th>Fecha Límite</th>
-                            <th>Descripción</th>
-                            <th>Estatus</th>
-                            <th>Obs. Ingeniería</th>
-                            <th>Acción</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tablaTickets">
-                        <tr><td colspan="7">Cargando tickets...</td></tr>
-                    </tbody>
-                </table>
-            </div>
+            <h3 style="margin-top:0;">1. Órdenes de Maquinado (Ventas)</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Ticket</th>
+                        <th>Orden (OM)</th>
+                        <th>Proyecto</th>
+                        <th>Entrega</th>
+                        <th>Estado</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaTickets">
+                    <tr><td colspan="6">Cargando tickets de órdenes...</td></tr>
+                </tbody>
+            </table>
         </div>
 
-        <div id="panelTrabajo" class="card seccion-detalle">
+        <div id="panelTrabajo" class="card panel-trabajo">
             <h3 id="tituloTicketActivo" style="margin-top:0; color:#1e40af;">Trabajando en Ticket</h3>
+            <div id="boxRechazo" class="alerta-rechazo"></div>
 
-            <h4>1. Programación CAM (Solo archivos .html para hoja de taller y .nc para postprocesado)</h4>
-            <form id="formPasoCam" class="grid-form">
-                <input type="hidden" id="editIdPaso" value="">
-                <div><label>Nombre de Pieza *</label><input type="text" id="txtPieza" placeholder="Ej. Flecha Cardán" required></div>
-                <div><label>N° Paso / Op *</label><input type="text" id="txtNumPaso" placeholder="Ej. OP-10 Careado" required></div>
-                <div><label>Tiempo Est. (Min) *</label><input type="number" id="txtTiempoEst" min="1" placeholder="Ej. 45" required></div>
-                <div><label id="lblFileHtml">Hoja Taller (.html) *</label><input type="file" id="fileHtml"></div>
-                <div><label id="lblFileNc">Archivo (.nc) *</label><input type="file" id="fileNc"></div>
-                <div><label>Comentarios del Paso</label><input type="text" id="txtComPaso" placeholder="Ej. Cero pieza al centro"></div>
+            <div class="seccion-titulo">1. Archivos de Diseño 3D y Planos (Inventor)</div>
+            <div style="background:#f8fafc; padding:15px; border-radius:8px; border:1px dashed #94a3b8;">
+                <label>Selecciona tus archivos de Inventor (.ipt, .iam, .idw, .dwg, .pdf) *</label>
+                <input type="file" id="archivosInventor" multiple accept=".ipt,.iam,.idw,.dwg,.pdf,.step,.stp">
+            </div>
+
+            <div class="seccion-titulo">2. Secuencia de Maquinado CAM (Hojas de Taller .html y Código .nc)</div>
+            <form id="formCam" class="grid-form">
+                <input type="hidden" id="editCamId">
+                <div><label>Pieza / Componente *</label><input type="text" id="camPieza" placeholder="Ej. Cuerpo Principal" required></div>
+                <div><label>N° Paso *</label><input type="number" id="camPaso" min="1" placeholder="1" required></div>
+                <div><label>Hoja de Taller (.html) <span id="reqHtml">*</span></label><input type="file" id="camArchivoHtml" accept=".html,.htm"></div>
+                <div><label>Código CNC (.nc / .tap / .txt) <span id="reqNc">*</span></label><input type="file" id="camArchivoNc" accept=".nc,.tap,.txt,.cnc"></div>
+                <div><label>Tiempo Est. (min) *</label><input type="number" id="camTiempo" min="1" placeholder="45" required></div>
+                <div><label>Comentarios / Setup</label><input type="text" id="camComentarios" placeholder="Prensa 1, cero pieza centro"></div>
                 <div style="display:flex; align-items:flex-end; gap:6px;">
-                    <button type="submit" id="btnGuardarPaso" class="btn" style="width:100%;">⬆️ Subir Paso</button>
-                    <button type="button" id="btnCancelarEditPaso" class="btn btn-eliminar" style="display:none;" onclick="cancelarEdicionPaso()">✖</button>
+                    <button type="submit" id="btnGuardarCam" class="btn" style="width:100%;">➕ Agregar Paso</button>
+                    <button type="button" id="btnCancelarCam" class="btn btn-gris" style="display:none;" onclick="cancelarEdicionCam()">✖</button>
                 </div>
             </form>
+
             <table>
-                <thead><tr><th>Pieza</th><th>Paso</th><th>Tiempo Est.</th><th>Hoja Taller</th><th>Archivo .NC</th><th>Comentarios</th><th>Acciones</th></tr></thead>
-                <tbody id="tablaPasos"></tbody>
+                <thead>
+                    <tr>
+                        <th>Pieza</th>
+                        <th>Paso</th>
+                        <th>Hoja Taller</th>
+                        <th>Código NC</th>
+                        <th>Tiempo (min)</th>
+                        <th>Comentarios</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaPasosCam"></tbody>
             </table>
 
-            <hr style="margin:25px 0; border:0; border-top:1px solid #e2e8f0;">
-
-            <h4>2. Requisición de Materiales en Bruto</h4>
+            <div class="seccion-titulo">3. Requisición de Material en Bruto</div>
             <form id="formReq" class="grid-form">
-                <input type="hidden" id="editIdReq" value="">
-                <div><label>Material *</label><input type="text" id="txtMaterial" placeholder="Ej. Acero 4140 Redondo" required></div>
-                <div><label>Medidas en Bruto *</label><input type="text" id="txtMedidas" placeholder="Ej. Ø 2&quot; x 150 mm" required></div>
-                <div><label>Cantidad *</label><input type="number" id="txtCantMat" min="1" value="1" required></div>
-                <div><label>Comentarios Material</label><input type="text" id="txtComMat" placeholder="Ej. Con certificado"></div>
+                <input type="hidden" id="editReqId">
+                <div><label>Material *</label><input type="text" id="reqMaterial" placeholder="Ej. Acero 4140" required></div>
+                <div><label>Medidas en Bruto *</label><input type="text" id="reqMedidas" placeholder="Ø 2.5' x 150 mm" required></div>
+                <div><label>Cantidad *</label><input type="number" id="reqCantidad" min="1" placeholder="10" required></div>
+                <div><label>Comentarios</label><input type="text" id="reqComentarios" placeholder="Corte con sierra cinta"></div>
                 <div style="display:flex; align-items:flex-end; gap:6px;">
-                    <button type="submit" id="btnGuardarReq" class="btn" style="width:100%;">➕ Agregar Material</button>
-                    <button type="button" id="btnCancelarEditReq" class="btn btn-eliminar" style="display:none;" onclick="cancelarEdicionReq()">✖</button>
+                    <button type="submit" id="btnGuardarReq" class="btn" style="width:100%;">➕ Pedir Material</button>
+                    <button type="button" id="btnCancelarReq" class="btn btn-gris" style="display:none;" onclick="cancelarEdicionReq()">✖</button>
                 </div>
             </form>
+
             <table>
-                <thead><tr><th>Material</th><th>Medidas</th><th>Cantidad</th><th>Comentarios</th><th>Estado</th><th>Acciones</th></tr></thead>
+                <thead>
+                    <tr>
+                        <th>ID Req</th>
+                        <th>Material</th>
+                        <th>Medidas</th>
+                        <th>Cant.</th>
+                        <th>Estado</th>
+                        <th>Comentarios</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
                 <tbody id="tablaReq"></tbody>
             </table>
 
-            <hr style="margin:25px 0; border:0; border-top:1px solid #e2e8f0;">
-
-            <h4>3. Carpeta de Diseño Inventor (Piezas .ipt, Ensambles .iam, Planos .idw/.pdf)</h4>
-            <div>
-                <label>Selecciona la carpeta completa del proyecto de Inventor (se omitirán carpetas OldVersions y temporales automáticamente) *</label>
-                <input type="file" id="carpetaInventor" webkitdirectory directory multiple>
+            <div style="margin-top: 25px; text-align: right; border-top: 1px solid #e2e8f0; padding-top: 20px;">
+                <p id="estadoSubida" style="color:#2563eb; font-weight:bold; display:none; margin-bottom:10px;"></p>
+                <button id="btnEnviarIng" class="btn btn-verde" style="padding: 12px 24px; font-size: 14px;" onclick="enviarPaqueteAIngenieria()">
+                    🚀 Subir Archivos de Diseño y Enviar Paquete a Ingeniería
+                </button>
             </div>
-            <button class="btn btn-verde" onclick="enviarAIngenieria()">🚀 Subir Carpeta de Diseño y Enviar a Validación de Ingeniería</button>
+        </div>
+
+        <div class="card">
+            <h3 style="margin-top:0; color:#0f766e;">2. Tickets Internos Directos (Solicitudes sin Orden de Venta)</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID Ticket</th>
+                        <th>Solicitante</th>
+                        <th>Título / Trabajo</th>
+                        <th>Prioridad</th>
+                        <th>Fecha Solicitada</th>
+                        <th>Compromiso CAD</th>
+                        <th>Estado</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaTicketsInternos">
+                    <tr><td colspan="8">Cargando tickets internos...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="panelTicketInterno" class="card panel-int">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <h3 id="tituloTckInt" style="margin:0; color:#0f766e;">Gestionando Ticket Interno</h3>
+                <a id="linkDriveTckInt" href="#" target="_blank" class="btn btn-gris" style="text-decoration:none;">📂 Abrir Carpeta en Drive</a>
+            </div>
+            <p id="descTckInt" style="background:#f0fdfa; padding:10px; border-radius:6px; border:1px solid #99f6e4; font-size:13px;"></p>
+
+            <h4>💬 Bitácora / Chat con Solicitante</h4>
+            <div id="chatTckInt" class="chat-box"></div>
+
+            <div class="grid-form" style="background:#f8fafc; padding:15px; border-radius:8px; border:1px solid #e2e8f0;">
+                <div>
+                    <label>Confirmación de Fecha de Entrega *</label>
+                    <select id="selTipoFechaCad" onchange="toggleNuevaFechaCad()">
+                        <option value="confirmar">✅ Confirmar fecha solicitada</option>
+                        <option value="reprogramar">📅 Proponer nueva fecha compromiso</option>
+                        <option value="entregado">🚀 Marcar como Entregado / Cerrado</option>
+                    </select>
+                </div>
+                <div id="divNuevaFechaCad" style="display:none;">
+                    <label>Nueva Fecha Compromiso *</label>
+                    <input type="date" id="txtNuevaFechaCad">
+                </div>
+                <div>
+                    <label>Subir Archivos Entregables (Opcional)</label>
+                    <input type="file" id="archivosEntregablesInt" multiple>
+                </div>
+                <div>
+                    <label>Mensaje / Motivo de fecha *</label>
+                    <input type="text" id="txtMsgCadInt" placeholder="Ej. Confirmado para la fecha / Sale el viernes por carga en Haas" required>
+                </div>
+            </div>
+            <button type="button" id="btnResponderTckInt" class="btn btn-verde" style="margin-top:12px;" onclick="guardarRespuestaTicketInterno()">💾 Confirmar Fecha / Enviar Respuesta y Archivos</button>
         </div>
     </div>
 

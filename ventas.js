@@ -1,73 +1,71 @@
-﻿
-const usuarioActivo = JSON.parse(sessionStorage.getItem("sesionTaller"));
+﻿const usuarioActual = JSON.parse(sessionStorage.getItem("sesionTaller")).nombre;
 
-// Cargar órdenes existentes al abrir la página
 async function cargarOrdenes() {
     const tbody = document.getElementById("tablaOrdenes");
     try {
         const res = await fetch(`${API_URL}?tabla=ordenes`);
         const ordenes = await res.json();
 
-        if (ordenes.length === 0) {
-            tbody.innerHTML = "<tr><td colspan='7'>Aún no hay órdenes registradas.</td></tr>";
+        if (!ordenes || ordenes.length === 0) {
+            tbody.innerHTML = "<tr><td colspan='8'>No hay órdenes registradas aún.</td></tr>";
             return;
         }
 
         tbody.innerHTML = "";
-        // Mostrar las más recientes arriba
         ordenes.reverse().forEach(om => {
             const tr = document.createElement("tr");
             tr.innerHTML = `
                 <td><strong>${om.Folio_OM}</strong></td>
-                <td>${om.Fecha_Alta}</td>
+                <td>${om.Fecha_Creacion}</td>
                 <td>${om.Cliente}</td>
                 <td>${om.Proyecto_Descripcion}</td>
                 <td>${om.Cantidad_Piezas}</td>
+                <td>${om.Material_Cliente || "No"}</td>
                 <td>${String(om.Fecha_Entrega).split("T")[0]}</td>
                 <td><span class="badge">${om.Estado_General}</span></td>
             `;
             tbody.appendChild(tr);
         });
-    } catch (error) {
-        tbody.innerHTML = "<tr><td colspan='7'>⚠️ Error cargando órdenes.</td></tr>";
+    } catch (e) {
+        tbody.innerHTML = "<tr><td colspan='8'>⚠️ Error al cargar órdenes: " + e.message + "</td></tr>";
     }
 }
 
-// Registrar nueva orden y disparar ticket CAD
 document.getElementById("formOrden").addEventListener("submit", async function (e) {
     e.preventDefault();
     const btn = document.getElementById("btnGuardar");
     btn.disabled = true;
-    btn.textContent = "Generando folios y ticket CAD...";
+    btn.textContent = "Generando Orden y Ticket...";
 
-    const datos = {
+    const payload = {
         accion: "crear_orden_maquinado",
-        cliente: document.getElementById("txtCliente").value.trim(),
-        cantidad: document.getElementById("txtCantidad").value,
-        fechaEntrega: document.getElementById("txtFechaEntrega").value,
-        descripcion: document.getElementById("txtDescripcion").value.trim(),
-        usuario: usuarioActivo.nombre
+        cliente: document.getElementById("cliente").value.trim(),
+        cantidad: document.getElementById("cantidad").value,
+        fechaEntrega: document.getElementById("fechaEntrega").value,
+        descripcion: document.getElementById("descripcion").value.trim(),
+        materialCliente: document.getElementById("chkMaterialCliente").checked,
+        usuario: usuarioActual
     };
 
     try {
         const res = await fetch(API_URL, {
             method: "POST",
-            body: JSON.stringify(datos)
+            body: JSON.stringify(payload)
         });
-        const resultado = await res.json();
+        const data = await res.json();
 
-        if (resultado.exito) {
-            alert(`✅ ¡Orden registrada con éxito!\n\nFolio de Orden: ${resultado.folioOM}\nTicket enviado a CAD: ${resultado.idTicket}`);
+        if (data.exito) {
+            alert(`✅ Orden creada con éxito!\n\nFolio Orden: ${data.folioOM}\nTicket CAD generado: ${data.idTicket}`);
             document.getElementById("formOrden").reset();
             cargarOrdenes();
         } else {
-            alert("❌ Error al guardar: " + resultado.error);
+            alert("❌ Error: " + data.error);
         }
-    } catch (error) {
-        alert("⚠️ Error de conexión con Google Sheets.");
+    } catch (err) {
+        alert("⚠️ Error de conexión: " + err.message);
     } finally {
         btn.disabled = false;
-        btn.textContent = "💾 Generar Orden y Enviar Ticket a CAD";
+        btn.textContent = "➕ Generar Orden y Enviar Ticket a CAD";
     }
 });
 

@@ -1,365 +1,434 @@
-﻿let paqueteActivo = null;
-let dirHandleRaizLocal = null;
-let dirHandleTempOM = null;
+﻿let ticketRevActivo = null;
+let dirHandleTemporal = null;
+let reqEnResolucion = null;
 
-function mostrarCarga(visible, msg = "Procesando...", submsg = "Por favor espera.") {
-    document.getElementById("textoCarga").textContent = msg;
-    document.getElementById("subtextoCarga").textContent = submsg;
-    document.getElementById("pantallaCarga").style.display = visible ? "flex" : "none";
+function base64AArrayBuffer(base64) {
+    const binaryString = atob(base64);
+    const len = binaryString.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+    }
+    return bytes.buffer;
 }
 
-function leerArchivoBase64(archivo) {
+function archivoABase64(file) {
     return new Promise((resolve, reject) => {
-        const lector = new FileReader();
-        lector.onload = () => {
-            resolve({
-                nombre: archivo.name,
-                tipo: archivo.type || "application/octet-stream",
-                base64: lector.result.split(",")[1]
-            });
+        const reader = new FileReader();
+        reader.onload = () => {
+            const base64 = reader.result.split(",")[1];
+            resolve({ nombre: file.name, tipo: file.type || "application/octet-stream", base64: base64 });
         };
-        lector.onerror = error => reject(error);
-        lector.readAsDataURL(archivo);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
     });
 }
 
-async function cargarPaquetesRevision() {
-    const tbody = document.getElementById("tablaRevision");
+// ==========================================
+// 1. PAQUETES PENDIENTES DE REVISIÓN
+// ==========================================
+async function cargarTicketsIngenieria() {
+    const tbody = document.getElementById("tablaTicketsIng");
     try {
         const res = await fetch(`${API_URL}?tabla=tickets_cad`);
         const tickets = await res.json();
-        const enRevision = tickets.filter(t => t.Estado_CAD === "En Revisión Ingeniería" || t.Estado_CAD === "En Edición Ingeniería");
+        const enRevision = tickets.filter(t => t.Estado === "En Revisión Ingeniería" || t.Estado === "En Edición Ingeniería");
 
         if (enRevision.length === 0) {
-            tbody.innerHTML = "<tr><td colspan='6'>✅ No hay paquetes pendientes por validar.</td></tr>";
+            tbody.innerHTML = "<tr><td colspan='6'>✅ No hay paquetes pendientes de revisión técnica.</td></tr>";
             return;
         }
 
         tbody.innerHTML = "";
         enRevision.forEach(t => {
+            const enEdicion = t.Estado === "En Edición Ingeniería";
             const tr = document.createElement("tr");
             tr.innerHTML = `
                 <td><strong>${t.ID_Ticket}</strong></td>
                 <td>${t.Folio_OM}</td>
-                <td>${String(t.Fecha_Entrega_Req).split("T")[0]}</td>
-                <td>${t.Descripcion}</td>
-                <td><strong>${t.Estado_CAD}</strong></td>
-                <td><button class="btn" onclick='auditarPaquete(${JSON.stringify(t)})'>Revisar / Editar</button></td>
+                <td>${t.Descripcion_Trabajo}</td>
+                <td>${String(t.Fecha_Entrega).split("T")[0]}</td>
+                <td><span class="badge ${enEdicion ? 'bg-edit' : 'bg-rev'}">${t.Estado}</span></td>
+                <td><button class="btn" onclick='abrirRevision(${JSON.stringify(t)})'>Revisar Paquete</button></td>
             `;
             tbody.appendChild(tr);
         });
     } catch (e) {
-        tbody.innerHTML = "<tr><td colspan='6'>⚠️ Error cargando revisiones.</td></tr>";
+        tbody.innerHTML = "<tr><td colspan='6'>⚠️ Error cargando tickets: " + e.message + "</td></tr>";
     }
 }
 
-async function auditarPaquete(ticket) {
-    paqueteActivo = ticket;
-    document.getElementById("panelAuditoria").style.display = "block";
-    document.getElementById("tituloAuditoria").textContent = `Auditando ${ticket.ID_Ticket} — Orden ${ticket.Folio_OM}`;
-    document.getElementById("linkCarpetaDrive").href = ticket.Link_Carpeta_Drive;
+async function abrirRevision(ticket) {
+    ticketRevActivo = ticket;
+    document.getElementById("panelRevision").style.display = "block";
+    document.getElementById("tituloRevActivo").textContent = `Revisando ${ticket.ID_Ticket} (${ticket.Folio_OM}) — ${ticket.Descripcion_Trabajo}`;
+    document.getElementById("linkCarpetaDrive").href = ticket.Link_Carpeta_Drive || "#";
+    document.getElementById("txtObservacionesIng").value = "";
 
-    // Mostrar botón Check-In si ya estaba en modo edición local
-    if (ticket.Estado_CAD === "En Edición Ingeniería") {
-        document.getElementById("btnCheckOut").style.display = "none";
-        document.getElementById("btnCheckIn").style.display = "inline-block";
-    } else {
-        document.getElementById("btnCheckOut").style.display = "inline-block";
-        document.getElementById("btnCheckIn").style.display = "none";
-    }
+    const enEdicion = ticket.Estado === "En Edición Ingeniería";
+    document.getElementById("btnCheckOut").style.display = enEdicion ? "none" : "inline-block";
+    document.getElementById("archivosCheckIn").style.display = enEdicion ? "inline-block" : "none";
+    document.getElementById("btnCheckIn").style.display = enEdicion ? "inline-block" : "none";
+    document.getElementById("msgCheckOut").textContent = enEdicion
+        ? "⚠️ Este paquete está en Check-Out. Sube los archivos corregidos desde tu carpeta temporal para liberarlo."
+        : "";
 
-    await recargarTablasAuditoria();
+    cancelarEdicionRevReq();
+    await cargarDetallesRevision();
 }
 
-async function recargarTablasAuditoria() {
-    mostrarCarga(true, "Cargando pasos CAM y materiales...");
-    try {
-        const resCam = await fetch(`${API_URL}?tabla=operaciones_cam`);
-        const pasos = (await resCam.json()).filter(p => p.Folio_OM === paqueteActivo.Folio_OM);
-        const tbodyPasos = document.getElementById("tablaPasosIng");
-        tbodyPasos.innerHTML = pasos.length ? "" : "<tr><td colspan='7'>Sin pasos CAM registrados.</td></tr>";
-        pasos.forEach(p => {
-            tbodyPasos.innerHTML += `<tr>
-                <td><strong>${p.Pieza}</strong></td><td>${p.Num_Paso}</td><td>${p.Tiempo_Estimado_Min} min</td>
-                <td><a href="${p.Link_Hoja_Taller}" target="_blank">📄 Ver HTML</a></td>
-                <td><a href="${p.Link_Archivo_NC}" target="_blank">⚙️ Ver .NC</a></td>
-                <td>${p.Comentarios || "-"}</td>
-                <td style="white-space:nowrap;">
-                    <button class="btn btn-editar" onclick='abrirEditPasoIng(${JSON.stringify(p)})'>✏️</button>
-                    <button class="btn btn-eliminar" onclick="eliminarPasoIng('${p.ID_Paso}')">🗑️</button>
-                </td>
-            </tr>`;
-        });
-
-        const resReq = await fetch(`${API_URL}?tabla=requisiciones`);
-        const reqs = (await resReq.json()).filter(r => r.Folio_OM === paqueteActivo.Folio_OM);
-        const tbodyReq = document.getElementById("tablaReqIng");
-        tbodyReq.innerHTML = reqs.length ? "" : "<tr><td colspan='5'>Sin materiales solicitados.</td></tr>";
-        reqs.forEach(r => {
-            tbodyReq.innerHTML += `<tr>
-                <td><strong>${r.Material}</strong></td><td>${r.Medidas_Bruto}</td><td>${r.Cantidad}</td><td>${r.Comentarios || "-"}</td>
-                <td style="white-space:nowrap;">
-                    <button class="btn btn-editar" onclick='abrirEditReqIng(${JSON.stringify(r)})'>✏️</button>
-                    <button class="btn btn-eliminar" onclick="eliminarReqIng('${r.ID_Req}')">🗑️</button>
-                </td>
-            </tr>`;
-        });
-    } finally {
-        mostrarCarga(false);
-    }
-}
-
-// --- CHECK-OUT A CARPETA TEMPORAL EN ESCRITORIO ---
-async function extraerAEscritorio() {
+async function hacerCheckOut() {
     if (!window.showDirectoryPicker) {
-        return alert("Tu navegador no soporta acceso directo a carpetas locales. Usa Chrome o Edge actualizado.");
+        return alert("⚠️ Tu navegador no soporta carpetas locales directas. Usa Google Chrome o Microsoft Edge.");
     }
-
     try {
-        alert("Selecciona tu Escritorio (o carpeta de trabajo) donde el sistema creará la carpeta temporal TEMP_" + paqueteActivo.Folio_OM);
-        dirHandleRaizLocal = await window.showDirectoryPicker({ mode: "readwrite" });
-        const nombreCarpetaTemp = "TEMP_" + paqueteActivo.Folio_OM;
-        dirHandleTempOM = await dirHandleRaizLocal.getDirectoryHandle(nombreCarpetaTemp, { create: true });
+        alert("Selecciona o crea una carpeta vacía en tu PC/Escritorio donde se descargarán los archivos de Inventor para editar.");
+        dirHandleTemporal = await window.showDirectoryPicker({ mode: "readwrite" });
 
-        mostrarCarga(true, "Extrayendo archivos de Inventor y bloqueando nube...", "Descargando a " + nombreCarpetaTemp);
+        const btn = document.getElementById("btnCheckOut");
+        btn.disabled = true;
+        btn.textContent = "⏳ Extrayendo archivos de Drive...";
 
         const res = await fetch(API_URL, {
             method: "POST",
             body: JSON.stringify({
                 accion: "checkout_ingenieria",
-                idTicket: paqueteActivo.ID_Ticket,
-                folioOM: paqueteActivo.Folio_OM
+                idTicket: ticketRevActivo.ID_Ticket,
+                folioOM: ticketRevActivo.Folio_OM
             })
         });
         const data = await res.json();
+        if (!data.exito) throw new Error(data.error);
 
-        if (!data.exito) throw new Error("No se pudieron extraer los archivos.");
-
-        for (let i = 0; i < data.archivos.length; i++) {
-            const arch = data.archivos[i];
-            mostrarCarga(true, `Guardando en escritorio (${i + 1} de ${data.archivos.length})...`, arch.nombre);
-            const byteCharacters = atob(arch.base64);
-            const byteNumbers = new Array(byteCharacters.length);
-            for (let j = 0; j < byteCharacters.length; j++) {
-                byteNumbers[j] = byteCharacters.charCodeAt(j);
-            }
-            const byteArray = new Uint8Array(byteNumbers);
-
-            const fileHandle = await dirHandleTempOM.getFileHandle(arch.nombre, { create: true });
+        for (const arch of data.archivos) {
+            const fileHandle = await dirHandleTemporal.getFileHandle(arch.nombre, { create: true });
             const writable = await fileHandle.createWritable();
-            await writable.write(byteArray);
+            await writable.write(base64AArrayBuffer(arch.base64));
             await writable.close();
         }
 
+        alert(`✅ Check-Out completado. Se guardaron ${data.archivos.length} archivos en tu carpeta seleccionada y quedaron bloqueados en Drive.`);
         document.getElementById("btnCheckOut").style.display = "none";
+        document.getElementById("archivosCheckIn").style.display = "inline-block";
         document.getElementById("btnCheckIn").style.display = "inline-block";
-        alert(`✅ Se descargaron ${data.archivos.length} archivos en la carpeta "${nombreCarpetaTemp}" de tu equipo.\n\nLos archivos quedaron retirados temporalmente de la nube. Edítalos en Inventor, guarda cambios y luego presiona "Subir Carpeta Actualizada".`);
-    } catch (err) {
-        if (err.name !== "AbortError") alert("⚠️ Error en Check-Out: " + err.message);
+        document.getElementById("msgCheckOut").textContent = "🔒 Archivos en edición local. Selecciona los archivos corregidos arriba y presiona Check-In al terminar.";
+        cargarTicketsIngenieria();
+    } catch (e) {
+        if (e.name !== "AbortError") alert("⚠️ Error en Check-Out: " + e.message);
     } finally {
-        mostrarCarga(false);
+        document.getElementById("btnCheckOut").disabled = false;
+        document.getElementById("btnCheckOut").textContent = "📥 Check-Out: Extraer Archivos a Carpeta Temporal";
     }
 }
 
-// --- CHECK-IN DESDE CARPETA TEMPORAL EN ESCRITORIO ---
-async function subirActualizadosDesdeEscritorio() {
+async function hacerCheckIn() {
+    const input = document.getElementById("archivosCheckIn");
+    const archivos = input.files;
+    if (archivos.length === 0) return alert("⚠️ Selecciona los archivos corregidos de tu carpeta temporal antes de hacer Check-In.");
+
+    const btn = document.getElementById("btnCheckIn");
+    const msg = document.getElementById("msgCheckOut");
+    btn.disabled = true;
+
     try {
-        if (!dirHandleTempOM) {
-            alert("Selecciona la carpeta temporal TEMP_" + paqueteActivo.Folio_OM + " de tu Escritorio.");
-            dirHandleTempOM = await window.showDirectoryPicker({ mode: "readwrite" });
-        }
-
-        const archivosParaSubir = [];
-        for await (const entry of dirHandleTempOM.values()) {
-            if (entry.kind === "file") {
-                const nombre = entry.name.toLowerCase();
-                if (nombre.endsWith(".bak") || nombre.endsWith(".lck") || nombre.startsWith("~$")) continue;
-                const file = await entry.getFile();
-                archivosParaSubir.push(file);
-            }
-        }
-
-        if (archivosParaSubir.length === 0) {
-            return alert("⚠️ No se encontraron archivos válidos dentro de la carpeta temporal.");
-        }
-
-        mostrarCarga(true, `Subiendo archivos actualizados (0 de ${archivosParaSubir.length})...`);
-        for (let i = 0; i < archivosParaSubir.length; i++) {
-            const f = archivosParaSubir[i];
-            mostrarCarga(true, `Subiendo archivo ${i + 1} de ${archivosParaSubir.length}...`, f.name);
-            const codificado = await leerArchivoBase64(f);
-
-            await fetch(API_URL, {
+        for (let i = 0; i < archivos.length; i++) {
+            msg.textContent = `⏳ Subiendo archivo corregido ${i + 1} de ${archivos.length}: ${archivos[i].name}...`;
+            const fileObj = await archivoABase64(archivos[i]);
+            const res = await fetch(API_URL, {
                 method: "POST",
                 body: JSON.stringify({
                     accion: "subir_archivo_diseno_individual",
-                    folioOM: paqueteActivo.Folio_OM,
-                    subcarpeta: "Diseno_Inventor",
-                    archivo: codificado
+                    folioOM: ticketRevActivo.Folio_OM,
+                    archivo: fileObj
                 })
             });
+            const data = await res.json();
+            if (!data.exito) throw new Error(data.error);
         }
 
-        mostrarCarga(true, "Limpiando carpeta temporal y liberando versión actualizada...");
         await fetch(API_URL, {
             method: "POST",
             body: JSON.stringify({
                 accion: "checkin_ingenieria_completado",
-                idTicket: paqueteActivo.ID_Ticket,
-                folioOM: paqueteActivo.Folio_OM
+                idTicket: ticketRevActivo.ID_Ticket,
+                folioOM: ticketRevActivo.Folio_OM
             })
         });
 
-        // Borrar carpeta temporal del escritorio si tenemos el handle padre
-        if (dirHandleRaizLocal) {
-            try { await dirHandleRaizLocal.removeEntry("TEMP_" + paqueteActivo.Folio_OM, { recursive: true }); } catch (e) { }
+        if (dirHandleTemporal) {
+            try {
+                for await (const entry of dirHandleTemporal.values()) {
+                    if (entry.kind === "file") await dirHandleTemporal.removeEntry(entry.name);
+                }
+            } catch (errClean) { }
         }
 
-        dirHandleTempOM = null;
-        document.getElementById("btnCheckIn").style.display = "none";
+        alert("✅ Check-In completado. Archivos actualizados en Drive y carpeta temporal limpiada.");
+        input.value = "";
+        input.style.display = "none";
+        btn.style.display = "none";
         document.getElementById("btnCheckOut").style.display = "inline-block";
-        alert("✅ Archivos actualizados en la nube y carpeta temporal eliminada de tu equipo. Ya puedes aprobar el paquete.");
-    } catch (err) {
-        if (err.name !== "AbortError") alert("⚠️ Error al actualizar archivos: " + err.message);
+        msg.textContent = "";
+        cargarTicketsIngenieria();
+    } catch (e) {
+        alert("⚠️ Error en Check-In: " + e.message);
     } finally {
-        mostrarCarga(false);
+        btn.disabled = false;
     }
 }
 
-// --- EDICIÓN DIRECTA DE PASOS Y MATERIALES POR INGENIERÍA ---
-function abrirEditPasoIng(p) {
-    document.getElementById("formEditPasoIng").style.display = "grid";
-    document.getElementById("ingEditIdPaso").value = p.ID_Paso;
-    document.getElementById("ingTxtPieza").value = p.Pieza;
-    document.getElementById("ingTxtNumPaso").value = p.Num_Paso;
-    document.getElementById("ingTxtTiempo").value = p.Tiempo_Estimado_Min;
-    document.getElementById("ingTxtComPaso").value = p.Comentarios || "";
+async function cargarDetallesRevision() {
+    const [resCam, resReq] = await Promise.all([
+        fetch(`${API_URL}?tabla=operaciones_cam`),
+        fetch(`${API_URL}?tabla=requisiciones`)
+    ]);
+    const pasos = (await resCam.json()).filter(p => p.Folio_OM === ticketRevActivo.Folio_OM);
+    const reqs = (await resReq.json()).filter(r => r.Folio_OM === ticketRevActivo.Folio_OM);
+
+    const tbodyCam = document.getElementById("revTablaCam");
+    tbodyCam.innerHTML = pasos.length ? "" : "<tr><td colspan='6'>Sin pasos CAM registrados.</td></tr>";
+    pasos.forEach(p => {
+        tbodyCam.innerHTML += `<tr>
+            <td>${p.Pieza}</td>
+            <td>Paso ${p.Numero_Paso}</td>
+            <td><a href="${p.Archivo_Hoja_Taller}" target="_blank">📄 Ver Hoja</a></td>
+            <td><a href="${p.Archivo_Programa_NC}" target="_blank">⚙️ Ver NC</a></td>
+            <td>${p.Tiempo_Estimado_Min} min</td>
+            <td>${p.Comentarios || ""}</td>
+        </tr>`;
+    });
+
+    const tbodyReq = document.getElementById("revTablaReq");
+    tbodyReq.innerHTML = reqs.length ? "" : "<tr><td colspan='6'>Sin requisiciones de material.</td></tr>";
+    reqs.forEach(r => {
+        tbodyReq.innerHTML += `<tr>
+            <td>${r.ID_Req}</td>
+            <td>${r.Material}</td>
+            <td>${r.Medidas_Bruto}</td>
+            <td>${r.Cantidad}</td>
+            <td>${r.Comentarios || ""}</td>
+            <td style="white-space:nowrap;">
+                <button class="btn btn-naranja" onclick='prepararEdicionRevReq(${JSON.stringify(r)})'>✏️</button>
+                <button class="btn btn-rojo" onclick="eliminarRevReq('${r.ID_Req}')">🗑️</button>
+            </td>
+        </tr>`;
+    });
 }
 
-document.getElementById("formEditPasoIng").addEventListener("submit", async function (e) {
+function prepararEdicionRevReq(r) {
+    document.getElementById("revEditReqId").value = r.ID_Req;
+    document.getElementById("revReqMaterial").value = r.Material;
+    document.getElementById("revReqMedidas").value = r.Medidas_Bruto;
+    document.getElementById("revReqCantidad").value = r.Cantidad;
+    document.getElementById("revReqComentarios").value = r.Comentarios || "";
+    document.getElementById("btnGuardarRevReq").textContent = "💾 Actualizar";
+    document.getElementById("btnGuardarRevReq").className = "btn btn-naranja";
+    document.getElementById("btnCancelarRevReq").style.display = "inline-block";
+}
+
+function cancelarEdicionRevReq() {
+    document.getElementById("formRevReq").reset();
+    document.getElementById("revEditReqId").value = "";
+    document.getElementById("btnGuardarRevReq").textContent = "➕ Agregar Material";
+    document.getElementById("btnGuardarRevReq").className = "btn";
+    document.getElementById("btnCancelarRevReq").style.display = "none";
+}
+
+document.getElementById("formRevReq").addEventListener("submit", async function (e) {
     e.preventDefault();
-    const fHtml = document.getElementById("ingFileHtml").files[0];
-    const fNc = document.getElementById("ingFileNc").files[0];
-
-    if (fHtml && !fHtml.name.toLowerCase().endsWith(".html") && !fHtml.name.toLowerCase().endsWith(".htm")) {
-        return alert("⚠️ La hoja de taller debe ser .html");
-    }
-    if (fNc && !fNc.name.toLowerCase().endsWith(".nc")) {
-        return alert("⚠️ El archivo postprocesado debe ser .nc");
-    }
-
-    mostrarCarga(true, "Guardando cambios de Ingeniería en paso CAM...");
-    try {
-        await fetch(API_URL, {
-            method: "POST",
-            body: JSON.stringify({
-                accion: "editar_paso_cam",
-                idPaso: document.getElementById("ingEditIdPaso").value,
-                folioOM: paqueteActivo.Folio_OM,
-                pieza: document.getElementById("ingTxtPieza").value.trim(),
-                numPaso: document.getElementById("ingTxtNumPaso").value.trim(),
-                tiempoEst: document.getElementById("ingTxtTiempo").value,
-                comentarios: document.getElementById("ingTxtComPaso").value.trim(),
-                archivoHtml: fHtml ? await leerArchivoBase64(fHtml) : null,
-                archivoNc: fNc ? await leerArchivoBase64(fNc) : null
-            })
-        });
-        document.getElementById("formEditPasoIng").reset();
-        document.getElementById("formEditPasoIng").style.display = "none";
-        await recargarTablasAuditoria();
-    } finally {
-        mostrarCarga(false);
-    }
+    const idEditar = document.getElementById("revEditReqId").value;
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: idEditar ? "editar_requisicion" : "agregar_requisicion",
+            idReq: idEditar,
+            folioOM: ticketRevActivo.Folio_OM,
+            material: document.getElementById("revReqMaterial").value.trim(),
+            medidas: document.getElementById("revReqMedidas").value.trim(),
+            cantidad: document.getElementById("revReqCantidad").value,
+            comentarios: document.getElementById("revReqComentarios").value.trim()
+        })
+    });
+    cancelarEdicionRevReq();
+    await cargarDetallesRevision();
 });
 
-async function eliminarPasoIng(idPaso) {
-    if (!confirm("¿Eliminar este paso CAM?")) return;
-    mostrarCarga(true, "Eliminando paso...");
-    try {
-        await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "eliminar_paso_cam", idPaso: idPaso }) });
-        await recargarTablasAuditoria();
-    } finally {
-        mostrarCarga(false);
-    }
+async function eliminarRevReq(idReq) {
+    if (!confirm("¿Eliminar esta requisición?")) return;
+    await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "eliminar_requisicion", idReq }) });
+    await cargarDetallesRevision();
 }
 
-function abrirEditReqIng(r) {
-    document.getElementById("formEditReqIng").style.display = "grid";
-    document.getElementById("ingEditIdReq").value = r.ID_Req;
-    document.getElementById("ingTxtMaterial").value = r.Material;
-    document.getElementById("ingTxtMedidas").value = r.Medidas_Bruto;
-    document.getElementById("ingTxtCant").value = r.Cantidad;
-    document.getElementById("ingTxtComReq").value = r.Comentarios || "";
+async function aprobarPaquete() {
+    if (!confirm(`¿Confirmas aprobar técnicamente el paquete ${ticketRevActivo.Folio_OM} y liberarlo a Planeación?`)) return;
+    const btn = document.getElementById("btnAprobarIng");
+    btn.disabled = true;
+    btn.textContent = "Liberando...";
+
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "aprobar_ingenieria",
+            idTicket: ticketRevActivo.ID_Ticket,
+            folioOM: ticketRevActivo.Folio_OM
+        })
+    });
+    alert(`✅ Paquete ${ticketRevActivo.Folio_OM} aprobado y enviado a Planeación.`);
+    document.getElementById("panelRevision").style.display = "none";
+    btn.disabled = false;
+    btn.textContent = "✅ Aprobar Paquete y Liberar a Planeación";
+    cargarTicketsIngenieria();
+    cargarControlRequisicionesLiberadas();
 }
 
-document.getElementById("formEditReqIng").addEventListener("submit", async function (e) {
-    e.preventDefault();
-    mostrarCarga(true, "Actualizando material...");
+async function rechazarPaquete() {
+    const obs = document.getElementById("txtObservacionesIng").value.trim();
+    if (!obs) return alert("⚠️ Escribe el motivo del rechazo en el cuadro de Observaciones antes de devolverlo a CAD.");
+
+    const btn = document.getElementById("btnRechazarIng");
+    btn.disabled = true;
+    btn.textContent = "Devolviendo a CAD...";
+
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "rechazar_ingenieria",
+            idTicket: ticketRevActivo.ID_Ticket,
+            folioOM: ticketRevActivo.Folio_OM,
+            observaciones: obs
+        })
+    });
+    alert(`↩️ Paquete ${ticketRevActivo.Folio_OM} devuelto a CAD con tus observaciones.`);
+    document.getElementById("panelRevision").style.display = "none";
+    btn.disabled = false;
+    btn.textContent = "❌ Rechazar y Devolver a CAD";
+    cargarTicketsIngenieria();
+}
+
+// ==========================================
+// 2. CONTROL DE REQUISICIONES LIBERADAS (DUDAS & STOP-ORDER)
+// ==========================================
+async function cargarControlRequisicionesLiberadas() {
+    const tbody = document.getElementById("tablaControlReq");
     try {
-        await fetch(API_URL, {
-            method: "POST",
-            body: JSON.stringify({
-                accion: "editar_requisicion",
-                idReq: document.getElementById("ingEditIdReq").value,
-                material: document.getElementById("ingTxtMaterial").value.trim(),
-                medidas: document.getElementById("ingTxtMedidas").value.trim(),
-                cantidad: document.getElementById("ingTxtCant").value,
-                comentarios: document.getElementById("ingTxtComReq").value.trim()
-            })
+        const res = await fetch(`${API_URL}?tabla=requisiciones`);
+        const reqs = await res.json();
+        const liberadas = reqs.filter(r => r.Estado_Material !== "Pendiente Aprobación Ing");
+
+        if (liberadas.length === 0) {
+            tbody.innerHTML = "<tr><td colspan='8'>No hay requisiciones liberadas aún.</td></tr>";
+            return;
+        }
+
+        tbody.innerHTML = "";
+        liberadas.reverse().forEach(r => {
+            const esDudaCompras = r.Estado_Material === "Devuelto a Ing (Duda Compras)";
+            const esModAutorizada = r.Estado_Material === "Modificación Autorizada por Compras";
+            const yaDetenida = r.Estado_Material === "DETENIDA - Solicitud Cambio Ing";
+            const yaEnRack = r.Estado_Material === "En Rack Producción";
+
+            let claseBadge = "bg-rev";
+            if (esDudaCompras || esModAutorizada) claseBadge = "bg-edit";
+            if (yaDetenida) claseBadge = "bg-stop";
+            if (yaEnRack) claseBadge = "bg-ok";
+
+            let botonAccion = `<span style="color:#64748b; font-size:12px;">🔒 Bloqueada</span>`;
+            if (esDudaCompras || esModAutorizada) {
+                botonAccion = `<button class="btn btn-naranja" onclick='abrirResolverReq(${JSON.stringify(r)})'>✏️ Responder / Ajustar</button>`;
+            } else if (!yaDetenida && !yaEnRack) {
+                botonAccion = `<button class="btn btn-rojo" onclick="solicitarDetencionCambio('${r.ID_Req}')">🛑 Solicitar Modificación</button>`;
+            } else if (yaDetenida) {
+                botonAccion = `<span style="color:#991b1b; font-weight:bold; font-size:12px;">⏳ Esperando autorización Compras</span>`;
+            }
+
+            tbody.innerHTML += `
+                <tr>
+                    <td><strong>${r.ID_Req}</strong></td>
+                    <td>${r.Folio_OM}</td>
+                    <td><strong>${r.Material}</strong></td>
+                    <td>${r.Medidas_Bruto}</td>
+                    <td>${r.Cantidad}</td>
+                    <td><span class="badge ${claseBadge}">${r.Estado_Material}</span></td>
+                    <td style="font-size:12px;">${r.Comentarios || "-"}</td>
+                    <td style="white-space:nowrap;">${botonAccion}</td>
+                </tr>
+            `;
         });
-        document.getElementById("formEditReqIng").reset();
-        document.getElementById("formEditReqIng").style.display = "none";
-        await recargarTablasAuditoria();
-    } finally {
-        mostrarCarga(false);
+    } catch (e) {
+        tbody.innerHTML = "<tr><td colspan='8'>⚠️ Error cargando requisiciones: " + e.message + "</td></tr>";
     }
+}
+
+async function solicitarDetencionCambio(idReq) {
+    const motivo = prompt(`🛑 SOLICITUD DE DETENCIÓN (STOP-ORDER) para ${idReq}\n\nDescribe qué modificación o cancelación necesitas hacer antes de que Compras lo pida:`);
+    if (!motivo || motivo.trim() === "") return;
+
+    const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "solicitar_cambio_requisicion_ing",
+            idReq: idReq,
+            motivo: motivo.trim()
+        })
+    });
+    const data = await res.json();
+    if (data.exito) {
+        alert(`🛑 Solicitud enviada. La requisición ${idReq} quedó CONGELADA en Compras hasta que autoricen el cambio.`);
+        await cargarControlRequisicionesLiberadas();
+    }
+}
+
+function abrirResolverReq(req) {
+    reqEnResolucion = req;
+    document.getElementById("panelResolverReq").style.display = "block";
+    document.getElementById("tituloResolverReq").textContent = `Ajustar y Devolver a Compras: ${req.ID_Req} (${req.Folio_OM})`;
+    document.getElementById("historialResolverReq").innerHTML = `<strong>Bitácora:</strong> ${req.Comentarios || "Sin comentarios"}`;
+    document.getElementById("resMaterial").value = req.Material;
+    document.getElementById("resMedidas").value = req.Medidas_Bruto;
+    document.getElementById("resCantidad").value = req.Cantidad;
+    document.getElementById("resRespuesta").value = "";
+}
+
+document.getElementById("formResolverReq").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    if (!reqEnResolucion) return;
+
+    const btn = document.getElementById("btnEnviarResReq");
+    btn.disabled = true;
+    btn.textContent = "Guardando...";
+
+    // 1. Actualizar valores de material/medidas/cantidad
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "editar_requisicion",
+            idReq: reqEnResolucion.ID_Req,
+            material: document.getElementById("resMaterial").value.trim(),
+            medidas: document.getElementById("resMedidas").value.trim(),
+            cantidad: document.getElementById("resCantidad").value,
+            comentarios: reqEnResolucion.Comentarios || ""
+        })
+    });
+
+    // 2. Devolver a Compras con la respuesta
+    const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "reenviar_requisicion_a_compras",
+            idReq: reqEnResolucion.ID_Req,
+            respuesta: document.getElementById("resRespuesta").value.trim()
+        })
+    });
+    const data = await res.json();
+    if (data.exito) {
+        alert(`✅ Requisición ${reqEnResolucion.ID_Req} actualizada y devuelta a Compras.`);
+        document.getElementById("panelResolverReq").style.display = "none";
+        reqEnResolucion = null;
+        await cargarControlRequisicionesLiberadas();
+    }
+    btn.disabled = false;
+    btn.textContent = "✅ Guardar y Devolver a Compras";
 });
 
-async function eliminarReqIng(idReq) {
-    if (!confirm("¿Eliminar este material?")) return;
-    mostrarCarga(true, "Eliminando material...");
-    try {
-        await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "eliminar_requisicion", idReq: idReq }) });
-        await recargarTablasAuditoria();
-    } finally {
-        mostrarCarga(false);
-    }
-}
-
-async function dictaminar(accion) {
-    if (!paqueteActivo) return;
-    if (document.getElementById("btnCheckIn").style.display === "inline-block") {
-        return alert("⚠️ Tienes archivos extraídos en tu escritorio. Primero presiona 'Subir Carpeta Actualizada (Check-In)' antes de dictaminar.");
-    }
-
-    const obs = document.getElementById("txtObservaciones").value.trim();
-    if (accion === "rechazar_ingenieria" && !obs) {
-        return alert("⚠️ Escribe en observaciones qué debe corregir CAD antes de rechazar.");
-    }
-
-    mostrarCarga(true, accion === "aprobar_ingenieria" ? "Cerrando ticket y liberando a Planeación/Compras..." : "Devolviendo ticket a CAD...");
-    try {
-        await fetch(API_URL, {
-            method: "POST",
-            body: JSON.stringify({
-                accion: accion,
-                idTicket: paqueteActivo.ID_Ticket,
-                folioOM: paqueteActivo.Folio_OM,
-                observaciones: obs
-            })
-        });
-
-        alert(accion === "aprobar_ingenieria"
-            ? "✅ Paquete APROBADO. Ticket cerrado y orden enviada a Planeación y Compras."
-            : "❌ Paquete RECHAZADO. El ticket regresó a la bandeja de CAD con tus observaciones.");
-
-        document.getElementById("panelAuditoria").style.display = "none";
-        document.getElementById("txtObservaciones").value = "";
-        paqueteActivo = null;
-        await cargarPaquetesRevision();
-    } finally {
-        mostrarCarga(false);
-    }
-}
-
-cargarPaquetesRevision();
+cargarTicketsIngenieria();
+cargarControlRequisicionesLiberadas();
