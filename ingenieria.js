@@ -1,6 +1,21 @@
-﻿let ticketRevActivo = null;
+﻿const usuarioActual = JSON.parse(sessionStorage.getItem("sesionTaller")).nombre;
+let ticketRevActivo = null;
 let dirHandleTemporal = null;
 let reqEnResolucion = null;
+
+function obtenerEstadoTicket(t) {
+    return String(t.Estado_CAD || t.Estado || "").trim();
+}
+function obtenerDescripcionTicket(t) {
+    return t.Descripcion || t.Descripcion_Trabajo || "";
+}
+function obtenerFechaEntregaTicket(t) {
+    const f = t.Fecha_Entrega_Solicitada || t.Fecha_Entrega_Cliente || t.Fecha_Entrega || "";
+    return String(f).split("T")[0];
+}
+function obtenerLinkDriveTicket(t) {
+    return t.Link_Carpeta_Drive || t.Link_Carpeta_Di || "#";
+}
 
 function base64AArrayBuffer(base64) {
     const binaryString = atob(base64);
@@ -24,48 +39,61 @@ function archivoABase64(file) {
     });
 }
 
+async function inicializarIngenieria() {
+    const tbodyIng = document.getElementById("tablaTicketsIng");
+    const tbodyCtrl = document.getElementById("tablaControlReq");
+    try {
+        const todo = await cargarTodoTaller();
+        mostrarBannerEcoGlobal(todo.ordenes, "Ingenieria", usuarioActual, inicializarIngenieria);
+
+        renderizarTicketsIngenieria(todo.tickets_cad);
+        renderizarControlRequisiciones(todo.requisiciones);
+    } catch (e) {
+        tbodyIng.innerHTML = "<tr><td colspan='6'>⚠️ Error cargando datos: " + e.message + "</td></tr>";
+        tbodyCtrl.innerHTML = "<tr><td colspan='8'>⚠️ Error cargando datos: " + e.message + "</td></tr>";
+    }
+}
+
 // ==========================================
 // 1. PAQUETES PENDIENTES DE REVISIÓN
 // ==========================================
-async function cargarTicketsIngenieria() {
+function renderizarTicketsIngenieria(tickets) {
     const tbody = document.getElementById("tablaTicketsIng");
-    try {
-        const res = await fetch(`${API_URL}?tabla=tickets_cad`);
-        const tickets = await res.json();
-        const enRevision = tickets.filter(t => t.Estado === "En Revisión Ingeniería" || t.Estado === "En Edición Ingeniería");
+    const enRevision = (tickets || []).filter(t => {
+        const est = obtenerEstadoTicket(t);
+        return est === "En Revisión Ingeniería" || est === "En Edición Ingeniería";
+    });
 
-        if (enRevision.length === 0) {
-            tbody.innerHTML = "<tr><td colspan='6'>✅ No hay paquetes pendientes de revisión técnica.</td></tr>";
-            return;
-        }
-
-        tbody.innerHTML = "";
-        enRevision.forEach(t => {
-            const enEdicion = t.Estado === "En Edición Ingeniería";
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-                <td><strong>${t.ID_Ticket}</strong></td>
-                <td>${t.Folio_OM}</td>
-                <td>${t.Descripcion_Trabajo}</td>
-                <td>${String(t.Fecha_Entrega).split("T")[0]}</td>
-                <td><span class="badge ${enEdicion ? 'bg-edit' : 'bg-rev'}">${t.Estado}</span></td>
-                <td><button class="btn" onclick='abrirRevision(${JSON.stringify(t)})'>Revisar Paquete</button></td>
-            `;
-            tbody.appendChild(tr);
-        });
-    } catch (e) {
-        tbody.innerHTML = "<tr><td colspan='6'>⚠️ Error cargando tickets: " + e.message + "</td></tr>";
+    if (enRevision.length === 0) {
+        tbody.innerHTML = "<tr><td colspan='6'>✅ No hay paquetes pendientes de revisión técnica.</td></tr>";
+        return;
     }
+
+    tbody.innerHTML = "";
+    enRevision.forEach(t => {
+        const est = obtenerEstadoTicket(t);
+        const enEdicion = est === "En Edición Ingeniería";
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td><strong>${t.ID_Ticket}</strong></td>
+            <td>${t.Folio_OM}</td>
+            <td>${obtenerDescripcionTicket(t)}</td>
+            <td>${obtenerFechaEntregaTicket(t)}</td>
+            <td><span class="badge ${enEdicion ? 'bg-edit' : 'bg-rev'}">${est}</span></td>
+            <td><button class="btn" onclick='abrirRevision(${JSON.stringify(t)})'>Revisar Paquete</button></td>
+        `;
+        tbody.appendChild(tr);
+    });
 }
 
 async function abrirRevision(ticket) {
     ticketRevActivo = ticket;
     document.getElementById("panelRevision").style.display = "block";
-    document.getElementById("tituloRevActivo").textContent = `Revisando ${ticket.ID_Ticket} (${ticket.Folio_OM}) — ${ticket.Descripcion_Trabajo}`;
-    document.getElementById("linkCarpetaDrive").href = ticket.Link_Carpeta_Drive || "#";
+    document.getElementById("tituloRevActivo").textContent = `Revisando ${ticket.ID_Ticket} (${ticket.Folio_OM}) — ${obtenerDescripcionTicket(ticket)}`;
+    document.getElementById("linkCarpetaDrive").href = obtenerLinkDriveTicket(ticket);
     document.getElementById("txtObservacionesIng").value = "";
 
-    const enEdicion = ticket.Estado === "En Edición Ingeniería";
+    const enEdicion = obtenerEstadoTicket(ticket) === "En Edición Ingeniería";
     document.getElementById("btnCheckOut").style.display = enEdicion ? "none" : "inline-block";
     document.getElementById("archivosCheckIn").style.display = enEdicion ? "inline-block" : "none";
     document.getElementById("btnCheckIn").style.display = enEdicion ? "inline-block" : "none";
@@ -112,7 +140,7 @@ async function hacerCheckOut() {
         document.getElementById("archivosCheckIn").style.display = "inline-block";
         document.getElementById("btnCheckIn").style.display = "inline-block";
         document.getElementById("msgCheckOut").textContent = "🔒 Archivos en edición local. Selecciona los archivos corregidos arriba y presiona Check-In al terminar.";
-        cargarTicketsIngenieria();
+        inicializarIngenieria();
     } catch (e) {
         if (e.name !== "AbortError") alert("⚠️ Error en Check-Out: " + e.message);
     } finally {
@@ -169,7 +197,7 @@ async function hacerCheckIn() {
         btn.style.display = "none";
         document.getElementById("btnCheckOut").style.display = "inline-block";
         msg.textContent = "";
-        cargarTicketsIngenieria();
+        inicializarIngenieria();
     } catch (e) {
         alert("⚠️ Error en Check-In: " + e.message);
     } finally {
@@ -178,12 +206,9 @@ async function hacerCheckIn() {
 }
 
 async function cargarDetallesRevision() {
-    const [resCam, resReq] = await Promise.all([
-        fetch(`${API_URL}?tabla=operaciones_cam`),
-        fetch(`${API_URL}?tabla=requisiciones`)
-    ]);
-    const pasos = (await resCam.json()).filter(p => p.Folio_OM === ticketRevActivo.Folio_OM);
-    const reqs = (await resReq.json()).filter(r => r.Folio_OM === ticketRevActivo.Folio_OM);
+    const todo = await cargarTodoTaller();
+    const pasos = (todo.operaciones_cam || []).filter(p => p.Folio_OM === ticketRevActivo.Folio_OM);
+    const reqs = (todo.requisiciones || []).filter(r => r.Folio_OM === ticketRevActivo.Folio_OM);
 
     const tbodyCam = document.getElementById("revTablaCam");
     tbodyCam.innerHTML = pasos.length ? "" : "<tr><td colspan='6'>Sin pasos CAM registrados.</td></tr>";
@@ -277,8 +302,7 @@ async function aprobarPaquete() {
     document.getElementById("panelRevision").style.display = "none";
     btn.disabled = false;
     btn.textContent = "✅ Aprobar Paquete y Liberar a Planeación";
-    cargarTicketsIngenieria();
-    cargarControlRequisicionesLiberadas();
+    await inicializarIngenieria();
 }
 
 async function rechazarPaquete() {
@@ -302,61 +326,55 @@ async function rechazarPaquete() {
     document.getElementById("panelRevision").style.display = "none";
     btn.disabled = false;
     btn.textContent = "❌ Rechazar y Devolver a CAD";
-    cargarTicketsIngenieria();
+    await inicializarIngenieria();
 }
 
 // ==========================================
 // 2. CONTROL DE REQUISICIONES LIBERADAS (DUDAS & STOP-ORDER)
 // ==========================================
-async function cargarControlRequisicionesLiberadas() {
+function renderizarControlRequisiciones(reqs) {
     const tbody = document.getElementById("tablaControlReq");
-    try {
-        const res = await fetch(`${API_URL}?tabla=requisiciones`);
-        const reqs = await res.json();
-        const liberadas = reqs.filter(r => r.Estado_Material !== "Pendiente Aprobación Ing");
+    const liberadas = (reqs || []).filter(r => r.Estado_Material !== "Pendiente Aprobación Ing");
 
-        if (liberadas.length === 0) {
-            tbody.innerHTML = "<tr><td colspan='8'>No hay requisiciones liberadas aún.</td></tr>";
-            return;
+    if (liberadas.length === 0) {
+        tbody.innerHTML = "<tr><td colspan='8'>No hay requisiciones liberadas aún.</td></tr>";
+        return;
+    }
+
+    tbody.innerHTML = "";
+    liberadas.reverse().forEach(r => {
+        const esDudaCompras = r.Estado_Material === "Devuelto a Ing (Duda Compras)";
+        const esModAutorizada = r.Estado_Material === "Modificación Autorizada por Compras";
+        const yaDetenida = r.Estado_Material === "DETENIDA - Solicitud Cambio Ing";
+        const yaEnRack = r.Estado_Material === "En Rack Producción";
+
+        let claseBadge = "bg-rev";
+        if (esDudaCompras || esModAutorizada) claseBadge = "bg-edit";
+        if (yaDetenida) claseBadge = "bg-stop";
+        if (yaEnRack) claseBadge = "bg-ok";
+
+        let botonAccion = `<span style="color:#64748b; font-size:12px;">🔒 Bloqueada</span>`;
+        if (esDudaCompras || esModAutorizada) {
+            botonAccion = `<button class="btn btn-naranja" onclick='abrirResolverReq(${JSON.stringify(r)})'>✏️ Responder / Ajustar</button>`;
+        } else if (!yaDetenida && !yaEnRack) {
+            botonAccion = `<button class="btn btn-rojo" onclick="solicitarDetencionCambio('${r.ID_Req}')">🛑 Solicitar Modificación</button>`;
+        } else if (yaDetenida) {
+            botonAccion = `<span style="color:#991b1b; font-weight:bold; font-size:12px;">⏳ Esperando autorización Compras</span>`;
         }
 
-        tbody.innerHTML = "";
-        liberadas.reverse().forEach(r => {
-            const esDudaCompras = r.Estado_Material === "Devuelto a Ing (Duda Compras)";
-            const esModAutorizada = r.Estado_Material === "Modificación Autorizada por Compras";
-            const yaDetenida = r.Estado_Material === "DETENIDA - Solicitud Cambio Ing";
-            const yaEnRack = r.Estado_Material === "En Rack Producción";
-
-            let claseBadge = "bg-rev";
-            if (esDudaCompras || esModAutorizada) claseBadge = "bg-edit";
-            if (yaDetenida) claseBadge = "bg-stop";
-            if (yaEnRack) claseBadge = "bg-ok";
-
-            let botonAccion = `<span style="color:#64748b; font-size:12px;">🔒 Bloqueada</span>`;
-            if (esDudaCompras || esModAutorizada) {
-                botonAccion = `<button class="btn btn-naranja" onclick='abrirResolverReq(${JSON.stringify(r)})'>✏️ Responder / Ajustar</button>`;
-            } else if (!yaDetenida && !yaEnRack) {
-                botonAccion = `<button class="btn btn-rojo" onclick="solicitarDetencionCambio('${r.ID_Req}')">🛑 Solicitar Modificación</button>`;
-            } else if (yaDetenida) {
-                botonAccion = `<span style="color:#991b1b; font-weight:bold; font-size:12px;">⏳ Esperando autorización Compras</span>`;
-            }
-
-            tbody.innerHTML += `
-                <tr>
-                    <td><strong>${r.ID_Req}</strong></td>
-                    <td>${r.Folio_OM}</td>
-                    <td><strong>${r.Material}</strong></td>
-                    <td>${r.Medidas_Bruto}</td>
-                    <td>${r.Cantidad}</td>
-                    <td><span class="badge ${claseBadge}">${r.Estado_Material}</span></td>
-                    <td style="font-size:12px;">${r.Comentarios || "-"}</td>
-                    <td style="white-space:nowrap;">${botonAccion}</td>
-                </tr>
-            `;
-        });
-    } catch (e) {
-        tbody.innerHTML = "<tr><td colspan='8'>⚠️ Error cargando requisiciones: " + e.message + "</td></tr>";
-    }
+        tbody.innerHTML += `
+            <tr>
+                <td><strong>${r.ID_Req}</strong></td>
+                <td>${r.Folio_OM}</td>
+                <td><strong>${r.Material}</strong></td>
+                <td>${r.Medidas_Bruto}</td>
+                <td>${r.Cantidad}</td>
+                <td><span class="badge ${claseBadge}">${r.Estado_Material}</span></td>
+                <td style="font-size:12px;">${r.Comentarios || "-"}</td>
+                <td style="white-space:nowrap;">${botonAccion}</td>
+            </tr>
+        `;
+    });
 }
 
 async function solicitarDetencionCambio(idReq) {
@@ -374,7 +392,7 @@ async function solicitarDetencionCambio(idReq) {
     const data = await res.json();
     if (data.exito) {
         alert(`🛑 Solicitud enviada. La requisición ${idReq} quedó CONGELADA en Compras hasta que autoricen el cambio.`);
-        await cargarControlRequisicionesLiberadas();
+        await inicializarIngenieria();
     }
 }
 
@@ -397,7 +415,6 @@ document.getElementById("formResolverReq").addEventListener("submit", async func
     btn.disabled = true;
     btn.textContent = "Guardando...";
 
-    // 1. Actualizar valores de material/medidas/cantidad
     await fetch(API_URL, {
         method: "POST",
         body: JSON.stringify({
@@ -410,7 +427,6 @@ document.getElementById("formResolverReq").addEventListener("submit", async func
         })
     });
 
-    // 2. Devolver a Compras con la respuesta
     const res = await fetch(API_URL, {
         method: "POST",
         body: JSON.stringify({
@@ -424,11 +440,10 @@ document.getElementById("formResolverReq").addEventListener("submit", async func
         alert(`✅ Requisición ${reqEnResolucion.ID_Req} actualizada y devuelta a Compras.`);
         document.getElementById("panelResolverReq").style.display = "none";
         reqEnResolucion = null;
-        await cargarControlRequisicionesLiberadas();
+        await inicializarIngenieria();
     }
     btn.disabled = false;
     btn.textContent = "✅ Guardar y Devolver a Compras";
 });
 
-cargarTicketsIngenieria();
-cargarControlRequisicionesLiberadas();
+inicializarIngenieria();

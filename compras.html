@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Compras - Gestión de Requisiciones y Control de Cambios</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Compras - Gestión de Materia Prima</title>
     <script>
         const sesion = sessionStorage.getItem("sesionTaller");
         if (!sesion) window.location.replace("index.html");
@@ -42,7 +45,7 @@
         }
 
         .contenedor {
-            max-width: 1260px;
+            max-width: 1200px;
             margin: 25px auto;
             padding: 0 20px;
         }
@@ -73,31 +76,12 @@
             color: #334155;
         }
 
-        .badge {
-            padding: 4px 8px;
+        select, input {
+            padding: 7px;
+            border: 1px solid #cbd5e1;
             border-radius: 6px;
-            font-weight: 600;
-            font-size: 12px;
-        }
-
-        .bg-autorizado {
-            background: #fef3c7;
-            color: #92400e;
-        }
-
-        .bg-ordenado {
-            background: #dbeafe;
-            color: #1e40af;
-        }
-
-        .bg-stop {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-
-        .bg-recibido {
-            background: #dcfce7;
-            color: #166534;
+            font-size: 13px;
+            width: 100%;
         }
 
         .btn {
@@ -115,105 +99,76 @@
             background: #16a34a;
         }
 
-        .btn-naranja {
-            background: #d97706;
-        }
-
         .btn-rojo {
             background: #dc2626;
         }
 
-        .grid-form {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 12px;
-            margin-top: 10px;
-        }
-
-        input, select {
-            width: 100%;
-            padding: 9px;
-            border: 1px solid #cbd5e1;
-            border-radius: 6px;
-            font-size: 13px;
-        }
-
-        label {
-            display: block;
-            font-size: 12px;
-            font-weight: 600;
-            color: #475569;
-            margin-bottom: 4px;
-        }
-
-        .panel-edicion {
-            display: none;
-            border-top: 4px solid #2563eb;
+        .btn-naranja {
+            background: #d97706;
         }
     </style>
 </head>
 <body>
 
     <div class="navbar">
-        <h2>🛒 Compras — Requisiciones de Material en Bruto</h2>
-        <button class="btn-volver" onclick="window.location.href='menu.html'">⬅ Volver al Menú</button>
+        <h2>🛒 Compras — Abastecimiento de Materia Prima</h2>
+        <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
     </div>
 
     <div class="contenedor">
-        <div class="card">
-            <h3 style="margin-top:0;">Requisiciones Confirmadas por Planeación para Compra</h3>
-            <div style="overflow-x:auto;">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>ID Req</th>
-                            <th>Orden (OM)</th>
-                            <th>Material</th>
-                            <th>Medidas en Bruto</th>
-                            <th>Cant.</th>
-                            <th>Bitácora / Comentarios</th>
-                            <th>Estatus</th>
-                            <th>Datos OC / Entrega</th>
-                            <th>Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tablaRequisiciones">
-                        <tr><td colspan="9">Cargando requisiciones...</td></tr>
-                    </tbody>
-                </table>
-            </div>
+        <div id="seccionAlertasCambio" class="card" style="display:none; border-left: 5px solid #dc2626; background:#fef2f2;">
+            <h3 style="margin-top:0; color:#991b1b;">🛑 Solicitudes de Detención / Cambio desde Ingeniería</h3>
+            <p style="font-size:13px; color:#7f1d1d;">Ingeniería pidió detener estas partidas. Si aún no las ordenas o puedes cancelarlas con el proveedor, autoriza la modificación; de lo contrario, rechaza el cambio.</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID Req</th>
+                        <th>Orden (OM)</th>
+                        <th>Material y Medidas</th>
+                        <th>Cant.</th>
+                        <th>Motivo de Ingeniería</th>
+                        <th>Resolución Compras</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaAlertasCambio"></tbody>
+            </table>
         </div>
 
-        <div id="panelGestionCompra" class="card panel-edicion">
-            <h3 id="tituloReqActiva" style="margin-top:0; color:#1e40af;">Gestionar Orden de Compra</h3>
-            <form id="formCompra" class="grid-form">
-                <div>
-                    <label>Estatus de Compra *</label>
-                    <select id="selEstadoMat" required>
-                        <option value="En Cotización / Compra">En Cotización / Compra</option>
-                        <option value="Ordenado a Proveedor">Ordenado a Proveedor (Con OC)</option>
-                    </select>
-                </div>
-                <div>
-                    <label>N° Orden de Compra (OC) *</label>
-                    <input type="text" id="txtNumOC" placeholder="Ej. OC-2026-084" required>
-                </div>
-                <div>
-                    <label>Proveedor *</label>
-                    <input type="text" id="txtProveedor" placeholder="Ej. Aceros Especiales SA" required>
-                </div>
-                <div>
-                    <label>Fecha Promesa Llegada *</label>
-                    <input type="date" id="txtFechaLlegada" required>
-                </div>
-                <div style="display:flex; align-items:flex-end;">
-                    <button type="submit" id="btnGuardarCompra" class="btn btn-verde" style="width:100%; padding:10px;">💾 Guardar Orden de Compra</button>
-                </div>
-            </form>
+        <div class="card">
+            <h3 style="margin-top:0;">Requisiciones Autorizadas para Compra</h3>
+            <p style="font-size:13px; color:#64748b;">Si encuentras una duda técnica o medida ambigua antes de comprar, usa el botón <strong>❓ Duda a Ing</strong> para devolver la partida a Ingeniería.</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID Req</th>
+                        <th>Orden (OM)</th>
+                        <th>Material</th>
+                        <th>Medidas Bruto</th>
+                        <th>Cant.</th>
+                        <th>Comentarios / Notas</th>
+                        <th>Estado Compra</th>
+                        <th>Proveedor / OC</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaCompras">
+                    <tr><td colspan="9">⏳ Cargando requisiciones...</td></tr>
+                </tbody>
+            </table>
         </div>
     </div>
 
-    <script src="config.js"></script>
-    <script src="compras.js"></script>
+    <script>
+        (function () {
+            const s = document.createElement("script");
+            s.src = "config.js?v=" + Date.now();
+            s.onload = function () {
+                const s2 = document.createElement("script");
+                s2.src = "compras.js?v=" + Date.now();
+                document.body.appendChild(s2);
+            };
+            document.body.appendChild(s);
+        })();
+    </script>
 </body>
 </html>

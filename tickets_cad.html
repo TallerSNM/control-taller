@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tickets a CAD-CAM - Solicitudes Directas</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Tickets Directos a CAD / CAM</title>
     <script>
         const sesion = sessionStorage.getItem("sesionTaller");
         if (!sesion) window.location.replace("index.html");
@@ -78,7 +81,7 @@
         }
 
         .btn {
-            padding: 10px 16px;
+            padding: 8px 14px;
             border: none;
             border-radius: 8px;
             font-weight: bold;
@@ -90,6 +93,7 @@
 
             .btn:disabled {
                 background-color: #94a3b8;
+                cursor: not-allowed;
             }
 
         .btn-verde {
@@ -151,65 +155,106 @@
             white-space: pre-wrap;
             font-size: 13px;
             line-height: 1.5;
-            margin-bottom: 12px;
+            margin-bottom: 14px;
         }
 
         .panel-detalle {
             display: none;
             border-top: 4px solid #2563eb;
         }
+
+        .caja-archivos {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 16px;
+        }
+
+        .overlay-carga {
+            position: fixed;
+            inset: 0;
+            background: rgba(15,23,42,0.72);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            z-index: 9999;
+        }
+
+        .spinner {
+            width: 52px;
+            height: 52px;
+            border: 5px solid rgba(255,255,255,0.25);
+            border-top-color: #38bdf8;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-bottom: 14px;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
     </style>
 </head>
 <body>
 
+    <div id="overlayCarga" class="overlay-carga">
+        <div class="spinner"></div>
+        <div id="txtOverlay" style="font-size:16px; font-weight:bold;">Procesando...</div>
+    </div>
+
     <div class="navbar">
-        <h2>🎫 Solicitudes Directas a CAD / CAM</h2>
-        <button class="btn-volver" onclick="window.location.href='menu.html'">⬅ Volver al Menú</button>
+        <h2>🎫 Tickets Directos a CAD / CAM</h2>
+        <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
     </div>
 
     <div class="contenedor">
         <div class="card">
-            <h3 style="margin-top:0;">Nueva Solicitud Interna a CAD-CAM</h3>
+            <h3 style="margin-top:0;">Nueva Solicitud Directa de Diseño / CAD-CAM</h3>
             <form id="formTicketInt">
                 <div class="grid-form">
                     <div>
-                        <label>Título / Pieza / Utillaje *</label>
-                        <input type="text" id="txtTitulo" required placeholder="Ej. Mordazas blandas para torno CNC">
+                        <label>Título del Trabajo / Pieza *</label>
+                        <input type="text" id="tituloTck" required placeholder="Ej. Mordazas blandas para torno CNC">
                     </div>
                     <div>
                         <label>Prioridad *</label>
-                        <select id="selPrioridad" required>
+                        <select id="prioridadTck" required>
                             <option value="Normal">Normal</option>
                             <option value="Urgente">🔥 Urgente</option>
                         </select>
                     </div>
                     <div>
-                        <label>Fecha en la que se requiere *</label>
-                        <input type="date" id="txtFechaSol" required>
+                        <label>Fecha Requerida *</label>
+                        <input type="date" id="fechaSolTck" required>
                     </div>
                     <div>
-                        <label>Archivos de Referencia (Opcional: PDF, Foto, STEP)</label>
-                        <input type="file" id="fileRef" multiple>
+                        <label>Archivos de Referencia (Bocetos, planos, fotos)</label>
+                        <input type="file" id="archivosRefTck" multiple>
                     </div>
                 </div>
                 <div style="margin-top: 14px;">
-                    <label>Descripción detallada del trabajo requerido *</label>
-                    <textarea id="txtDesc" rows="2" required placeholder="Especifica medidas, tolerancias, tipo de archivo esperado (plano 2D, modelo 3D o programa NC)..."></textarea>
+                    <label>Descripción Detallada del Requerimiento *</label>
+                    <textarea id="descTck" rows="2" required placeholder="Especifica medidas, tolerancias, máquina destino o detalles clave..."></textarea>
                 </div>
-                <button type="submit" id="btnEnviarTicket" class="btn" style="margin-top:15px;">📨 Enviar Ticket a CAD-CAM</button>
+                <button type="submit" id="btnCrearTck" class="btn" style="margin-top:15px;">📨 Enviar Ticket a CAD-CAM</button>
             </form>
         </div>
 
         <div class="card">
-            <h3 style="margin-top:0;">Historial y Seguimiento de Tickets a CAD</h3>
+            <h3 style="margin-top:0;">Historial de Tickets Internos a CAD-CAM</h3>
             <div style="overflow-x:auto;">
                 <table>
                     <thead>
                         <tr>
                             <th>ID Ticket</th>
-                            <th>Creación</th>
+                            <th>Fecha</th>
                             <th>Solicitante</th>
-                            <th>Título / Trabajo</th>
+                            <th>Título</th>
                             <th>Prioridad</th>
                             <th>Fecha Solicitada</th>
                             <th>Compromiso CAD</th>
@@ -218,30 +263,298 @@
                         </tr>
                     </thead>
                     <tbody id="tablaTicketsInt">
-                        <tr><td colspan="9">Cargando tickets...</td></tr>
+                        <tr><td colspan="9">⏳ Cargando tickets...</td></tr>
                     </tbody>
                 </table>
             </div>
         </div>
 
-        <div id="panelChatTicket" class="card panel-detalle">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                <h3 id="tituloChatTck" style="margin:0; color:#1e40af;">Detalle de Ticket</h3>
-                <a id="linkCarpetaTck" href="#" target="_blank" class="btn btn-verde" style="text-decoration:none;">📂 Ver Carpeta y Entregables en Drive</a>
-            </div>
-            <p id="infoFechasTck" style="font-size:13px; color:#475569; margin:10px 0;"></p>
+        <div id="panelChatTck" class="card panel-detalle">
+            <h3 id="tituloChatTck" style="margin-top:0; color:#1e40af;">Detalle de Ticket</h3>
+            <p id="infoFechasTck" style="font-size:13px; color:#475569; margin:10px 0 15px 0;"></p>
 
-            <h4>💬 Bitácora de Comunicación con CAD-CAM</h4>
-            <div id="cajaChatTck" class="chat-box"></div>
-
-            <div style="display:flex; gap:10px;">
-                <input type="text" id="txtNuevoMsg" placeholder="Escribe un comentario o aclaración para CAD-CAM...">
-                <button type="button" id="btnEnviarMsg" class="btn" onclick="enviarMensajeChat()">Enviar Mensaje</button>
+            <div class="caja-archivos">
+                <h4 style="margin:0 0 8px 0; color:#166534;">📁 Archivos Adjuntos y Entregables de CAD (Descarga Directa)</h4>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Archivo</th>
+                            <th>Categoría</th>
+                            <th>Tamaño</th>
+                            <th>Descarga</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaArchivosTck">
+                        <tr><td colspan="4">Cargando archivos...</td></tr>
+                    </tbody>
+                </table>
             </div>
+
+            <h4 style="margin-bottom:6px;">💬 Bitácora de Comunicación con CAD-CAM</h4>
+            <div id="cajaChat" class="chat-box"></div>
+
+            <div class="grid-form">
+                <div style="grid-column: span 2;">
+                    <label>Nuevo Comentario / Respuesta para CAD-CAM</label>
+                    <input type="text" id="nuevoMsgChat" placeholder="Escribe un mensaje aquí...">
+                </div>
+                <div>
+                    <label>Adjuntar Archivo Extra (Opcional)</label>
+                    <input type="file" id="archivoExtraChat">
+                </div>
+            </div>
+            <button type="button" id="btnEnviarMsgChat" class="btn" style="margin-top:12px;" onclick="enviarMensajeTicket()">💬 Enviar Mensaje</button>
         </div>
     </div>
 
-    <script src="config.js"></script>
-    <script src="tickets_cad.js"></script>
+    <script>
+        const API_TCK = "https://script.google.com/macros/s/AKfycbyNHqkVvSP-0MWYRoISFK7l7_jm2A9O0jhJZVJplqVtKdetIm_eVven2z0Kjb7AmMiB/exec";
+        const usuarioActual = usr.nombre;
+        let ticketActivo = null;
+        let listaTicketsCache = [];
+
+        function mostrarOverlay(mostrar, texto = "Procesando...") {
+            const ov = document.getElementById("overlayCarga");
+            document.getElementById("txtOverlay").textContent = texto;
+            ov.style.display = mostrar ? "flex" : "none";
+        }
+
+        function archivoABase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve({
+                    nombre: file.name,
+                    tipo: file.type || "application/octet-stream",
+                    base64: reader.result.split(",")[1]
+                });
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function formatearFecha(valor) {
+            if (!valor) return "-";
+            const s = String(valor);
+            return s.includes("T") ? s.split("T")[0] : s.substring(0, 16);
+        }
+
+        async function cargarTicketsInternos() {
+            const tbody = document.getElementById("tablaTicketsInt");
+            try {
+                const res = await fetch(`${API_TCK}?tabla=tickets_internos_cad&t=${Date.now()}`, { cache: "no-store" });
+                const lista = await res.json();
+                listaTicketsCache = Array.isArray(lista) ? lista : [];
+
+                if (listaTicketsCache.length === 0) {
+                    tbody.innerHTML = "<tr><td colspan='9'>No hay tickets internos registrados aún.</td></tr>";
+                    return;
+                }
+
+                tbody.innerHTML = "";
+                [...listaTicketsCache].reverse().forEach(t => {
+                    let claseBadge = "bg-pend";
+                    if (t.Estado === "Fecha Confirmada por CAD") claseBadge = "bg-conf";
+                    if (t.Estado === "Reprogramado por CAD") claseBadge = "bg-reprog";
+                    if (t.Estado === "Entregado / Cerrado") claseBadge = "bg-listo";
+
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+                            <td><strong>${t.ID_Ticket_Int}</strong></td>
+                            <td>${formatearFecha(t.Fecha_Creacion)}</td>
+                            <td>${t.Solicitante}</td>
+                            <td><strong>${t.Titulo_Pieza}</strong></td>
+                            <td>${t.Prioridad === "Urgente" ? "🔥 Urgente" : "Normal"}</td>
+                            <td>${formatearFecha(t.Fecha_Solicitada)}</td>
+                            <td><strong>${formatearFecha(t.Fecha_Compromiso_CAD)}</strong></td>
+                            <td><span class="badge ${claseBadge}">${t.Estado}</span></td>
+                            <td><button type="button" class="btn" onclick="abrirDetalleTicket('${t.ID_Ticket_Int}')">Ver / Chat</button></td>
+                        `;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) {
+                tbody.innerHTML = "<tr><td colspan='9'>⚠️ Error cargando tickets: " + e.message + "</td></tr>";
+            }
+        }
+
+        async function abrirDetalleTicket(idTicket) {
+            const t = listaTicketsCache.find(x => String(x.ID_Ticket_Int).trim() === String(idTicket).trim());
+            if (!t) return alert("⚠️ No se encontró el ticket: " + idTicket);
+
+            ticketActivo = t;
+            const panel = document.getElementById("panelChatTck");
+            panel.style.display = "block";
+            document.getElementById("tituloChatTck").textContent = `${t.ID_Ticket_Int} — ${t.Titulo_Pieza}`;
+            document.getElementById("infoFechasTck").innerHTML = `
+                    <strong>Solicitado por:</strong> ${t.Solicitante} &nbsp;|&nbsp;
+                    <strong>Fecha Solicitada:</strong> ${formatearFecha(t.Fecha_Solicitada)} &nbsp;|&nbsp;
+                    <strong>Compromiso CAD:</strong> <span style="color:#1e40af; font-weight:bold;">${formatearFecha(t.Fecha_Compromiso_CAD)}</span> &nbsp;|&nbsp;
+                    <strong>Estado:</strong> ${t.Estado}
+                `;
+            document.getElementById("cajaChat").textContent = t.Bitacora_Chat || "Sin mensajes registrados.";
+            panel.scrollIntoView({ behavior: "smooth" });
+
+            await cargarArchivosTicket(t.ID_Ticket_Int);
+        }
+
+        async function cargarArchivosTicket(idTicket) {
+            const tbody = document.getElementById("tablaArchivosTck");
+            tbody.innerHTML = "<tr><td colspan='4'>⏳ Buscando archivos del ticket...</td></tr>";
+            try {
+                const res = await fetch(API_TCK, {
+                    method: "POST",
+                    body: JSON.stringify({ accion: "listar_archivos_carpeta", folioOM: idTicket })
+                });
+                const data = await res.json();
+                if (!data.exito || !data.archivos || data.archivos.length === 0) {
+                    tbody.innerHTML = "<tr><td colspan='4'>Sin archivos adjuntos todavía.</td></tr>";
+                    return;
+                }
+
+                tbody.innerHTML = "";
+                data.archivos.forEach(a => {
+                    const etiqueta = a.carpeta === "Entregables_CAD" ? "✅ Entregable CAD" : "📎 Referencia Solicitante";
+                    tbody.innerHTML += `
+                            <tr>
+                                <td><strong>${a.nombre}</strong></td>
+                                <td>${etiqueta}</td>
+                                <td>${a.tamanoKB} KB</td>
+                                <td><button type="button" class="btn btn-verde" onclick="descargarArchivoDirecto('${a.id}', '${a.nombre}')">⬇️ Descargar</button></td>
+                            </tr>
+                        `;
+                });
+            } catch (e) {
+                tbody.innerHTML = "<tr><td colspan='4'>⚠️ Error al listar archivos: " + e.message + "</td></tr>";
+            }
+        }
+
+        async function descargarArchivoDirecto(fileId, nombreArchivo) {
+            mostrarOverlay(true, `⬇️ Descargando ${nombreArchivo}...`);
+            try {
+                const res = await fetch(API_TCK, {
+                    method: "POST",
+                    body: JSON.stringify({ accion: "descargar_archivo_drive", fileId: fileId })
+                });
+                const data = await res.json();
+                if (!data.exito) throw new Error(data.error);
+
+                const byteChars = atob(data.base64);
+                const byteNums = new Array(byteChars.length);
+                for (let i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
+                const blob = new Blob([new Uint8Array(byteNums)], { type: data.tipo });
+
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = data.nombre;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            } catch (e) {
+                alert("⚠️ Error al descargar: " + e.message);
+            } finally {
+                mostrarOverlay(false);
+            }
+        }
+
+        document.getElementById("formTicketInt").addEventListener("submit", async function (e) {
+            e.preventDefault();
+            const btn = document.getElementById("btnCrearTck");
+            btn.disabled = true;
+            mostrarOverlay(true, "⏳ Registrando ticket...");
+
+            try {
+                const res = await fetch(API_TCK, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        accion: "crear_ticket_interno_cad",
+                        solicitante: usuarioActual,
+                        titulo: document.getElementById("tituloTck").value.trim(),
+                        prioridad: document.getElementById("prioridadTck").value,
+                        fechaSolicitada: document.getElementById("fechaSolTck").value,
+                        descripcion: document.getElementById("descTck").value.trim()
+                    })
+                });
+                const data = await res.json();
+                if (!data.exito) throw new Error(data.error);
+
+                const archivos = document.getElementById("archivosRefTck").files;
+                for (let i = 0; i < archivos.length; i++) {
+                    mostrarOverlay(true, `📎 Subiendo archivo ${i + 1} de ${archivos.length}: ${archivos[i].name}...`);
+                    const fileObj = await archivoABase64(archivos[i]);
+                    await fetch(API_TCK, {
+                        method: "POST",
+                        body: JSON.stringify({
+                            accion: "subir_archivo_diseno_individual",
+                            folioOM: data.idTicket,
+                            subcarpeta: "Referencias_Solicitante",
+                            archivo: fileObj
+                        })
+                    });
+                }
+
+                document.getElementById("formTicketInt").reset();
+                await cargarTicketsInternos();
+                mostrarOverlay(false);
+                alert(`✅ Ticket ${data.idTicket} enviado a CAD-CAM.`);
+            } catch (err) {
+                mostrarOverlay(false);
+                alert("⚠️ Error: " + err.message);
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        async function enviarMensajeTicket() {
+            if (!ticketActivo) return;
+            const input = document.getElementById("nuevoMsgChat");
+            const msg = input.value.trim();
+            const arch = document.getElementById("archivoExtraChat").files[0];
+            if (!msg && !arch) return alert("⚠️ Escribe un comentario o selecciona un archivo.");
+
+            const btn = document.getElementById("btnEnviarMsgChat");
+            btn.disabled = true;
+            mostrarOverlay(true, "💬 Enviando respuesta...");
+
+            try {
+                if (arch) {
+                    const fileObj = await archivoABase64(arch);
+                    await fetch(API_TCK, {
+                        method: "POST",
+                        body: JSON.stringify({
+                            accion: "subir_archivo_diseno_individual",
+                            folioOM: ticketActivo.ID_Ticket_Int,
+                            subcarpeta: "Referencias_Solicitante",
+                            archivo: fileObj
+                        })
+                    });
+                }
+
+                const res = await fetch(API_TCK, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        accion: "responder_ticket_interno_cad",
+                        idTicket: ticketActivo.ID_Ticket_Int,
+                        usuario: usuarioActual,
+                        mensaje: msg || `Adjuntó archivo: ${arch.name}`
+                    })
+                });
+                const data = await res.json();
+                if (data.exito) {
+                    input.value = "";
+                    document.getElementById("archivoExtraChat").value = "";
+                    await cargarTicketsInternos();
+                    await abrirDetalleTicket(ticketActivo.ID_Ticket_Int);
+                }
+            } catch (e) {
+                alert("⚠️ Error: " + e.message);
+            } finally {
+                mostrarOverlay(false);
+                btn.disabled = false;
+            }
+        }
+
+        cargarTicketsInternos();
+    </script>
 </body>
 </html>

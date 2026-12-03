@@ -1,10 +1,12 @@
-﻿let reqSeleccionada = null;
+﻿const usuarioActual = JSON.parse(sessionStorage.getItem("sesionTaller")).nombre;
+let reqSeleccionada = null;
 
 async function cargarRequisiciones() {
     const tbody = document.getElementById("tablaRequisiciones");
     try {
-        const res = await fetch(`${API_URL}?tabla=requisiciones`);
-        const reqs = await res.json();
+        const todo = await cargarTodoTaller();
+        mostrarBannerEcoGlobal(todo.ordenes, "Compras", usuarioActual, cargarRequisiciones);
+        const reqs = todo.requisiciones || [];
 
         const estadosCompras = [
             "Autorizado Compras",

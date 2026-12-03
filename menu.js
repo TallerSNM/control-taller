@@ -1,92 +1,37 @@
-﻿const sesionGuardada = sessionStorage.getItem("sesionTaller");
+﻿const sesionActual = JSON.parse(sessionStorage.getItem("sesionTaller"));
+document.getElementById("nombreUsuario").textContent = sesionActual.nombre;
 
-if (!sesionGuardada) {
-    window.location.replace("index.html");
-}
-
-const usuarioActivo = JSON.parse(sesionGuardada);
-const elSaludo = document.getElementById("saludoUsuario");
-if (elSaludo) {
-    elSaludo.textContent = `Bienvenido, ${usuarioActivo.nombre}`;
-}
-
-const catalogoModulos = [
-    {
-        permiso: "Ventas",
-        titulo: "Ventas / Órdenes",
-        descripcion: "Dar de alta órdenes de maquinado y fechas de entrega.",
-        icono: "📋",
-        ruta: "ventas.html"
-    },
-    {
-        permiso: "Tickets CAD",
-        titulo: "Tickets a CAD-CAM",
-        descripcion: "Solicitar planos, modelado o programas sin orden de venta.",
-        icono: "🎫",
-        ruta: "tickets_cad.html"
-    },
-    {
-        permiso: "CAD",
-        titulo: "Diseño CAD / CAM",
-        descripcion: "Bandeja de tickets, programas CNC y requisición de material.",
-        icono: "🖥️",
-        ruta: "cad.html"
-    },
-    {
-        permiso: "Ingenieria",
-        titulo: "Ingeniería",
-        descripcion: "Validación técnica, liberación de planos y control de cambios.",
-        icono: "⚙️",
-        ruta: "ingenieria.html"
-    },
-    {
-        permiso: "Compras",
-        titulo: "Compras",
-        descripcion: "Cotización, órdenes de compra y seguimiento de proveedores.",
-        icono: "🛒",
-        ruta: "compras.html"
-    },
-    {
-        permiso: "Planeacion",
-        titulo: "Planeación",
-        descripcion: "Filtro de sobrantes, etiquetado en rack y carga de máquinas.",
-        icono: "📅",
-        ruta: "planeacion.html"
-    },
-    {
-        permiso: "Produccion",
-        titulo: "Producción",
-        descripcion: "Ejecución en máquina, hojas de proceso y reporte de piezas.",
-        icono: "🏭",
-        ruta: "produccion.html"
-    }
+const modulos = [
+    { clave: "Ventas", titulo: "Ventas", desc: "Crear órdenes de maquinado y gestionar cambios (ECO).", url: "ventas.html", icono: "📋" },
+    { clave: "Tickets CAD", titulo: "Tickets a CAD-CAM", desc: "Solicitudes internas de diseño directo y seguimiento.", url: "tickets_cad.html", icono: "🎫" },
+    { clave: "CAD", titulo: "Diseño CAD / CAM", desc: "Paquetes 3D, hojas de taller, código NC y requisiciones.", url: "cad.html", icono: "🖥️" },
+    { clave: "Ingenieria", titulo: "Ingeniería", desc: "Revisión técnica, edición Check-Out y aprobación.", url: "ingenieria.html", icono: "📐" },
+    { clave: "Compras", titulo: "Compras", desc: "Cotización, órdenes de compra y dudas con Ingeniería.", url: "compras.html", icono: "🛒" },
+    { clave: "Planeacion", titulo: "Planeación", desc: "Control de sobrantes, rack de material y programación.", url: "planeacion.html", icono: "📅" },
+    { clave: "Produccion", titulo: "Producción en Piso", desc: "Consulta de hojas NC, planos y reporte de piezas.", url: "produccion.html", icono: "⚙️" }
 ];
 
-const grid = document.getElementById("gridModulos");
-let tieneAlgunPermiso = false;
+const contenedor = document.getElementById("gridModulos");
+contenedor.innerHTML = "";
 
-catalogoModulos.forEach(mod => {
-    if (usuarioActivo.permisos && usuarioActivo.permisos[mod.permiso] === true) {
-        tieneAlgunPermiso = true;
+modulos.forEach(m => {
+    if (sesionActual.permisos && sesionActual.permisos[m.clave]) {
         const tarjeta = document.createElement("div");
         tarjeta.className = "card-modulo";
         tarjeta.innerHTML = `
-            <div class="icono">${mod.icono}</div>
-            <h3>${mod.titulo}</h3>
-            <p>${mod.descripcion}</p>
+            <div style="font-size: 32px; margin-bottom: 10px;">${m.icono}</div>
+            <h3>${m.titulo}</h3>
+            <p>${m.desc}</p>
         `;
+        // Agrega ?v=Date.now() para obligar al navegador de cualquier usuario a descargar siempre la versión más reciente
         tarjeta.onclick = () => {
-            window.location.href = mod.ruta;
+            window.location.href = `${m.url}?v=${Date.now()}`;
         };
-        grid.appendChild(tarjeta);
+        contenedor.appendChild(tarjeta);
     }
 });
 
-if (!tieneAlgunPermiso) {
-    grid.innerHTML = "<p>No tienes módulos asignados. Cierra sesión y vuelve a entrar para refrescar permisos.</p>";
-}
-
 function cerrarSesion() {
     sessionStorage.removeItem("sesionTaller");
-    window.location.replace("index.html");
+    window.location.replace(`index.html?v=${Date.now()}`);
 }

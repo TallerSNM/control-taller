@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>CAD / CAM - Gestión de Paquetes y Tickets</title>
     <script>
         const sesion = sessionStorage.getItem("sesionTaller");
@@ -42,7 +45,7 @@
         }
 
         .contenedor {
-            max-width: 1200px;
+            max-width: 1220px;
             margin: 25px auto;
             padding: 0 20px;
         }
@@ -122,11 +125,6 @@
             color: #991b1b;
         }
 
-        .bg-conf {
-            background: #dbeafe;
-            color: #1e40af;
-        }
-
         .panel-trabajo {
             display: none;
             border-top: 4px solid #2563eb;
@@ -179,6 +177,41 @@
             display: none;
         }
 
+        .ficha-orden {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 18px;
+        }
+
+        .ficha-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .ficha-dato {
+            background: white;
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid #dbeafe;
+        }
+
+            .ficha-dato span {
+                display: block;
+                font-size: 11px;
+                color: #64748b;
+                text-transform: uppercase;
+                font-weight: bold;
+            }
+
+            .ficha-dato strong {
+                font-size: 15px;
+                color: #0f172a;
+            }
+
         .chat-box {
             background: #f8fafc;
             border: 1px solid #cbd5e1;
@@ -191,38 +224,80 @@
             line-height: 1.5;
             margin-bottom: 12px;
         }
+
+        .overlay-carga {
+            position: fixed;
+            inset: 0;
+            background: rgba(15,23,42,0.72);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            z-index: 9999;
+        }
+
+        .spinner {
+            width: 52px;
+            height: 52px;
+            border: 5px solid rgba(255,255,255,0.25);
+            border-top-color: #38bdf8;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-bottom: 14px;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
     </style>
 </head>
 <body>
 
+    <div id="overlayCarga" class="overlay-carga">
+        <div class="spinner"></div>
+        <div id="txtOverlay" style="font-size:16px; font-weight:bold;">Procesando...</div>
+    </div>
+
     <div class="navbar">
         <h2>🖥️ Diseño CAD / CAM — Bandeja de Trabajo</h2>
-        <button class="btn-volver" onclick="window.location.href='menu.html'">⬅ Volver al Menú</button>
+        <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
     </div>
 
     <div class="contenedor">
+        <div id="zonaBannerEco"></div>
+
         <div class="card">
             <h3 style="margin-top:0;">1. Órdenes de Maquinado (Ventas)</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Ticket</th>
-                        <th>Orden (OM)</th>
-                        <th>Proyecto</th>
-                        <th>Entrega</th>
-                        <th>Estado</th>
-                        <th>Acción</th>
-                    </tr>
-                </thead>
-                <tbody id="tablaTickets">
-                    <tr><td colspan="6">Cargando tickets de órdenes...</td></tr>
-                </tbody>
-            </table>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Ticket</th>
+                            <th>Orden (OM)</th>
+                            <th>Cliente</th>
+                            <th>Proyecto</th>
+                            <th>Cant. Piezas</th>
+                            <th>Entrega</th>
+                            <th>Estado</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaTickets">
+                        <tr><td colspan="8">⏳ Cargando tickets de órdenes...</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
 
         <div id="panelTrabajo" class="card panel-trabajo">
             <h3 id="tituloTicketActivo" style="margin-top:0; color:#1e40af;">Trabajando en Ticket</h3>
             <div id="boxRechazo" class="alerta-rechazo"></div>
+
+            <!-- FICHA TÉCNICA COMPLETA DE LA ORDEN DE VENTAS -->
+            <div id="fichaOrdenCad" class="ficha-orden"></div>
 
             <div class="seccion-titulo">1. Archivos de Diseño 3D y Planos (Inventor)</div>
             <div style="background:#f8fafc; padding:15px; border-radius:8px; border:1px dashed #94a3b8;">
@@ -312,17 +387,14 @@
                     </tr>
                 </thead>
                 <tbody id="tablaTicketsInternos">
-                    <tr><td colspan="8">Cargando tickets internos...</td></tr>
+                    <tr><td colspan="8">⏳ Cargando tickets internos...</td></tr>
                 </tbody>
             </table>
         </div>
 
         <div id="panelTicketInterno" class="card panel-int">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                <h3 id="tituloTckInt" style="margin:0; color:#0f766e;">Gestionando Ticket Interno</h3>
-                <a id="linkDriveTckInt" href="#" target="_blank" class="btn btn-gris" style="text-decoration:none;">📂 Abrir Carpeta en Drive</a>
-            </div>
-            <p id="descTckInt" style="background:#f0fdfa; padding:10px; border-radius:6px; border:1px solid #99f6e4; font-size:13px;"></p>
+            <h3 id="tituloTckInt" style="margin-top:0; color:#0f766e;">Gestionando Ticket Interno</h3>
+            <div id="descTckInt" style="background:#f0fdfa; padding:12px; border-radius:6px; border:1px solid #99f6e4; font-size:13px; margin-bottom:14px;"></div>
 
             <h4>💬 Bitácora / Chat con Solicitante</h4>
             <div id="chatTckInt" class="chat-box"></div>
@@ -353,7 +425,681 @@
         </div>
     </div>
 
-    <script src="config.js"></script>
-    <script src="cad.js"></script>
+    <script>
+        const API_CAD = "https://script.google.com/macros/s/AKfycbyNHqkVvSP-0MWYRoISFK7l7_jm2A9O0jhJZVJplqVtKdetIm_eVven2z0Kjb7AmMiB/exec";
+        const usuarioActual = usr.nombre;
+        let ticketActivo = null;
+        let ticketInternoActivo = null;
+        let ordenesCacheCad = [];
+        let listaTicketsOmCache = [];
+        let listaTicketsIntCache = [];
+
+        function mostrarOverlay(mostrar, texto = "Procesando...") {
+            const ov = document.getElementById("overlayCarga");
+            document.getElementById("txtOverlay").textContent = texto;
+            ov.style.display = mostrar ? "flex" : "none";
+        }
+
+        function archivoABase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve({
+                    nombre: file.name,
+                    tipo: file.type || "application/octet-stream",
+                    base64: reader.result.split(",")[1]
+                });
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function parsearEco(ecoRaw) {
+            if (!ecoRaw) return null;
+            try {
+                const obj = JSON.parse(String(ecoRaw));
+                if (obj && typeof obj === "object" && obj.estado) return obj;
+            } catch (e) { }
+            const txt = String(ecoRaw);
+            if (txt.includes("ACTIVO")) {
+                return { revision: 1, estado: "ACTIVO", motivo: txt, detalleDiseno: "", estadoPrevio: "En Diseño CAD", requeridos: ["CAD"], respuestas: {}, dudasPendientes: {}, chat: [txt] };
+            }
+            return null;
+        }
+
+        function renderizarBannerEcoCad(ordenes) {
+            const zona = document.getElementById("zonaBannerEco");
+            zona.innerHTML = "";
+            // Se oculta si CAD ya aprobó/rechazó O si envió una duda que Ventas aún no contesta
+            const pendientes = (ordenes || []).filter(o => {
+                const eco = parsearEco(o.Cambios_ECO);
+                if (!eco || eco.estado === "CERRADO") return false;
+                if (!Array.isArray(eco.requeridos) || !eco.requeridos.includes("CAD")) return false;
+                const resp = eco.respuestas ? eco.respuestas["CAD"] : null;
+                const duda = eco.dudasPendientes ? eco.dudasPendientes["CAD"] : null;
+                return !resp && !duda;
+            });
+
+            if (pendientes.length === 0) return;
+
+            let html = `<div style="background:#fef2f2; border:2px solid #dc2626; padding:18px; border-radius:10px; margin-bottom:22px; box-shadow:0 4px 10px rgba(220,38,38,0.12);">
+                        <h3 style="margin:0 0 10px 0; color:#991b1b;">🚨 ALERTA DE CAMBIO DE CLIENTE (ECO) — REQUIERE RESPUESTA DE CAD</h3>`;
+
+            pendientes.forEach(o => {
+                const eco = parsearEco(o.Cambios_ECO);
+                const chatTexto = (eco.chat || []).join("\n");
+                const fechaOrig = String(o.Fecha_Entrega).split("T")[0];
+                html += `
+                            <div style="background:white; border:1px solid #fecaca; border-radius:8px; padding:14px; margin-top:10px;">
+                                <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;">
+                                    <div style="max-width:750px;">
+                                        <strong style="color:#991b1b; font-size:15px;">${o.Folio_OM} — ${o.Cliente} (Rev. ${eco.revision || 1})</strong>
+                                        <div style="margin-top:6px; font-size:13px; color:#1e293b;"><strong>Motivo:</strong> ${eco.motivo}</div>
+                                        ${eco.detalleDiseno ? `<div style="margin-top:4px; background:#fffbeb; border:1px solid #fde68a; padding:8px; border-radius:6px; font-size:13px; color:#78350f;"><strong>📐 Especificación Técnica del Nuevo Diseño:</strong><br>${eco.detalleDiseno}</div>` : ""}
+                                        <div style="margin-top:6px; font-size:12px; color:#334155;">
+                                            <strong>Cantidad:</strong> ${o.Cantidad_Piezas} pzas &rarr; <span style="color:#dc2626; font-weight:bold;">${eco.propuestaCantidad || o.Cantidad_Piezas} pzas</span> &nbsp;|&nbsp;
+                                            <strong>Entrega:</strong> ${fechaOrig} &rarr; <span style="color:#dc2626; font-weight:bold;">${eco.propuestaFecha || fechaOrig}</span>
+                                        </div>
+                                        <div id="archivosEcoBanner_${o.Folio_OM}" style="margin-top:6px; font-size:12px;"></div>
+                                    </div>
+                                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                                        <button type="button" class="btn btn-verde" onclick="responderEcoCad('${o.Folio_OM}', true)">✅ Aprobar Cambio</button>
+                                        <button type="button" class="btn btn-rojo" onclick="responderEcoCad('${o.Folio_OM}', false)">❌ Rechazar / Objeción</button>
+                                    </div>
+                                </div>
+                                <div style="margin-top:12px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px;">
+                                    <div style="font-size:12px; font-weight:bold; color:#475569; margin-bottom:6px;">💬 Bitácora / Chat (Si envías una duda se notificará a Ventas y se ocultará este aviso hasta su respuesta):</div>
+                                    <pre style="margin:0 0 8px 0; white-space:pre-wrap; font-family:inherit; font-size:12px; color:#0f172a; max-height:130px; overflow-y:auto;">${chatTexto}</pre>
+                                    <div style="display:flex; gap:8px;">
+                                        <input type="text" id="msgEco_${o.Folio_OM}" placeholder="Escribir duda para Ventas..." style="flex:1; padding:7px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+                                        <button type="button" class="btn" onclick="enviarChatEcoCad('${o.Folio_OM}')">❓ Enviar Duda a Ventas</button>
+                                    </div>
+                                </div>
+                            </div>`;
+            });
+            html += `</div>`;
+            zona.innerHTML = html;
+
+            pendientes.forEach(o => cargarArchivosCarpetaOM(o.Folio_OM, `archivosEcoBanner_${o.Folio_OM}`, "ECO_Referencias"));
+        }
+
+        async function cargarArchivosCarpetaOM(folioOM, contenedorId, filtroCarpeta = null) {
+            const el = document.getElementById(contenedorId);
+            if (!el) return;
+            try {
+                const res = await fetch(API_CAD, {
+                    method: "POST",
+                    body: JSON.stringify({ accion: "listar_archivos_carpeta", folioOM: folioOM })
+                });
+                const data = await res.json();
+                let lista = data.archivos || [];
+                if (filtroCarpeta) {
+                    lista = lista.filter(a => a.carpeta === filtroCarpeta);
+                } else {
+                    lista = lista.filter(a => a.carpeta === "Referencias_Ventas" || a.carpeta === "ECO_Referencias");
+                }
+                if (lista.length > 0) {
+                    const titulo = filtroCarpeta === "ECO_Referencias" ? "📎 Archivos de Referencia ECO:" : "📁 Archivos Adjuntos de Ventas (Descarga Directa):";
+                    el.innerHTML = `<strong>${titulo}</strong> ` +
+                        lista.map(a => `<button type="button" class="btn btn-gris" style="margin:3px 4px; padding:4px 9px;" onclick="descargarArchivoDirectoCad('${a.id}')">⬇️ ${a.nombre} (${a.carpeta === 'ECO_Referencias' ? 'ECO' : 'Orden'})</button>`).join("");
+                }
+            } catch (e) { }
+        }
+
+        async function responderEcoCad(folioOM, aprobado) {
+            const promptTxt = aprobado
+                ? `✅ APROBAR CAMBIO (ECO) en ${folioOM}\n\nComentario opcional (ej. "Ajustado en modelo 3D"):`
+                : `❌ RECHAZAR / OBJETAR CAMBIO (ECO) en ${folioOM}\n\nEscribe el motivo obligatorio por el cual no se puede aceptar:`;
+            const mensaje = prompt(promptTxt);
+            if (mensaje === null) return;
+            if (!aprobado && mensaje.trim() === "") return alert("⚠️ Debes escribir el motivo del rechazo.");
+
+            mostrarOverlay(true, "Guardando respuesta ECO...");
+            await fetch(API_CAD, {
+                method: "POST",
+                body: JSON.stringify({
+                    accion: "responder_eco_departamento",
+                    folioOM: folioOM,
+                    departamento: "CAD",
+                    usuario: usuarioActual,
+                    aprobado: aprobado,
+                    mensaje: mensaje.trim()
+                })
+            });
+            await inicializarBandejaCad();
+            mostrarOverlay(false);
+        }
+
+        async function enviarChatEcoCad(folioOM) {
+            const input = document.getElementById(`msgEco_${folioOM}`);
+            if (!input || !input.value.trim()) return;
+            mostrarOverlay(true, "Enviando duda a Ventas...");
+            await fetch(API_CAD, {
+                method: "POST",
+                body: JSON.stringify({
+                    accion: "mensaje_chat_eco",
+                    folioOM: folioOM,
+                    area: "CAD",
+                    usuario: usuarioActual,
+                    mensaje: input.value.trim()
+                })
+            });
+            await inicializarBandejaCad();
+            mostrarOverlay(false);
+            alert("❓ Duda enviada a Ventas. Se ocultó la notificación en tu pantalla hasta que Ventas responda.");
+        }
+
+        function verBitacoraEcoCad(folioOM) {
+            const o = ordenesCacheCad.find(x => String(x.Folio_OM).trim() === String(folioOM).trim());
+            if (!o) return;
+            const eco = parsearEco(o.Cambios_ECO);
+            if (!eco) return;
+            alert(`💬 BITÁCORA ECO — ${folioOM}\n\n${(eco.chat || []).join("\n")}`);
+        }
+
+        function obtenerEstadoTicket(t) { return String(t.Estado_CAD || t.Estado || "").trim(); }
+        function obtenerDescripcionTicket(t) { return t.Descripcion_Trabajo || t.Descripcion || ""; }
+        function obtenerFechaEntregaTicket(t) {
+            const f = t.Fecha_Entrega || t.Fecha_Entrega_Solicitada || t.Fecha_Entrega_Cliente || "";
+            return String(f).split("T")[0];
+        }
+
+        async function inicializarBandejaCad() {
+            const tbodyOm = document.getElementById("tablaTickets");
+            const tbodyInt = document.getElementById("tablaTicketsInternos");
+            try {
+                const res = await fetch(`${API_CAD}?tabla=todo&t=${Date.now()}`, { cache: "no-store" });
+                const todo = await res.json();
+                if (todo.error) throw new Error(todo.error);
+
+                ordenesCacheCad = todo.ordenes || [];
+                renderizarBannerEcoCad(ordenesCacheCad);
+
+                const ordenesConEco = new Set(
+                    ordenesCacheCad
+                        .filter(o => String(o.Estado_General).includes("ECO"))
+                        .map(o => String(o.Folio_OM).trim())
+                );
+
+                listaTicketsOmCache = todo.tickets_cad || [];
+                const pendientes = listaTicketsOmCache.filter(t => {
+                    const est = obtenerEstadoTicket(t);
+                    return est === "Pendiente CAD" || est === "Rechazado por Ing";
+                });
+
+                if (pendientes.length === 0) {
+                    tbodyOm.innerHTML = "<tr><td colspan='8'>✅ No tienes órdenes de maquinado pendientes.</td></tr>";
+                } else {
+                    tbodyOm.innerHTML = "";
+                    pendientes.forEach(t => {
+                        const est = obtenerEstadoTicket(t);
+                        const esRechazo = est === "Rechazado por Ing";
+                        const tieneEco = ordenesConEco.has(String(t.Folio_OM).trim());
+                        const ordenObj = ordenesCacheCad.find(o => String(o.Folio_OM).trim() === String(t.Folio_OM).trim());
+
+                        const clienteTxt = ordenObj ? ordenObj.Cliente : "-";
+                        const cantPiezasTxt = ordenObj ? ordenObj.Cantidad_Piezas : "-";
+                        const descCompleta = ordenObj ? ordenObj.Proyecto_Descripcion : obtenerDescripcionTicket(t);
+                        const fechaEntrega = ordenObj ? String(ordenObj.Fecha_Entrega).split("T")[0] : obtenerFechaEntregaTicket(t);
+
+                        const btnBitacora = tieneEco && ordenObj
+                            ? ` <button type="button" class="btn btn-gris" onclick="verBitacoraEcoCad('${t.Folio_OM}')">💬 Bitácora</button>`
+                            : "";
+
+                        const tr = document.createElement("tr");
+                        if (tieneEco) {
+                            tr.style.backgroundColor = "#fee2e2";
+                            tr.style.borderLeft = "5px solid #dc2626";
+                        }
+                        tr.innerHTML = `
+                                    <td><strong>${t.ID_Ticket}</strong> ${tieneEco ? '<span style="color:#dc2626;font-weight:bold;">🚨 ECO</span>' : ''}</td>
+                                    <td>${t.Folio_OM}</td>
+                                    <td><strong>${clienteTxt}</strong></td>
+                                    <td style="white-space:pre-wrap;">${descCompleta}</td>
+                                    <td><strong style="font-size:14px; color:#1e40af;">${cantPiezasTxt} pzas</strong></td>
+                                    <td>${fechaEntrega}</td>
+                                    <td><span class="badge ${esRechazo || tieneEco ? 'bg-rechazado' : 'bg-pendiente'}">${tieneEco ? ordenObj.Estado_General : est}</span></td>
+                                    <td style="white-space:nowrap;"><button type="button" class="btn" onclick="abrirTicket('${t.ID_Ticket}')">Abrir Paquete</button>${btnBitacora}</td>
+                                `;
+                        tbodyOm.appendChild(tr);
+                    });
+                }
+
+                listaTicketsIntCache = todo.tickets_internos_cad || [];
+                const activosInt = listaTicketsIntCache.filter(t => t.Estado !== "Entregado / Cerrado");
+
+                if (activosInt.length === 0) {
+                    tbodyInt.innerHTML = "<tr><td colspan='8'>✅ No tienes tickets internos pendientes.</td></tr>";
+                } else {
+                    tbodyInt.innerHTML = "";
+                    activosInt.forEach(t => {
+                        const tr = document.createElement("tr");
+                        tr.innerHTML = `
+                                    <td><strong>${t.ID_Ticket_Int}</strong></td>
+                                    <td>${t.Solicitante}</td>
+                                    <td><strong>${t.Titulo_Pieza}</strong></td>
+                                    <td>${t.Prioridad === "Urgente" ? "🔥 Urgente" : "Normal"}</td>
+                                    <td>${String(t.Fecha_Solicitada).split("T")[0]}</td>
+                                    <td><strong>${String(t.Fecha_Compromiso_CAD).split("T")[0]}</strong></td>
+                                    <td><span class="badge bg-pendiente">${t.Estado}</span></td>
+                                    <td><button type="button" class="btn" onclick="abrirTicketInterno('${t.ID_Ticket_Int}')">Gestionar / Confirmar Fecha</button></td>
+                                `;
+                        tbodyInt.appendChild(tr);
+                    });
+                }
+            } catch (e) {
+                tbodyOm.innerHTML = "<tr><td colspan='8'>⚠️ Error cargando tickets: " + e.message + "</td></tr>";
+                tbodyInt.innerHTML = "<tr><td colspan='8'>⚠️ Error cargando tickets internos: " + e.message + "</td></tr>";
+            }
+        }
+
+        async function abrirTicket(idTicket) {
+            const ticket = listaTicketsOmCache.find(x => String(x.ID_Ticket).trim() === String(idTicket).trim());
+            if (!ticket) return;
+
+            ticketActivo = ticket;
+            const ordenObj = ordenesCacheCad.find(o => String(o.Folio_OM).trim() === String(ticket.Folio_OM).trim());
+
+            document.getElementById("panelTrabajo").style.display = "block";
+            document.getElementById("tituloTicketActivo").textContent = `Trabajando en ${ticket.ID_Ticket} (${ticket.Folio_OM})`;
+
+            const ficha = document.getElementById("fichaOrdenCad");
+            if (ordenObj) {
+                const matClienteEsSi = String(ordenObj.Material_Cliente || "").trim() === "Sí";
+                const eco = parsearEco(ordenObj.Cambios_ECO);
+                const bloqueEco = eco ? `
+                            <div style="margin-top:10px; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:10px; color:#991b1b; font-size:12px;">
+                                <strong>🚨 Historial de Cambios de Cliente (ECO):</strong>
+                                <pre style="margin:6px 0 0 0; white-space:pre-wrap; font-family:inherit;">${(eco.chat || []).join("\n")}</pre>
+                            </div>` : "";
+
+                ficha.innerHTML = `
+                            <div style="font-size:13px; font-weight:bold; color:#1e40af; margin-bottom:10px;">📋 DATOS COMPLETOS DE LA ORDEN DE MAQUINADO (VENTAS)</div>
+                            <div class="ficha-grid">
+                                <div class="ficha-dato"><span>Cliente</span><strong>${ordenObj.Cliente}</strong></div>
+                                <div class="ficha-dato" style="border-color:#93c5fd; background:#dbeafe;"><span>Cantidad de Piezas</span><strong style="font-size:18px; color:#1d4ed8;">${ordenObj.Cantidad_Piezas} piezas</strong></div>
+                                <div class="ficha-dato"><span>Material en Bruto</span><strong style="color:${matClienteEsSi ? '#15803d' : '#b45309'};">${matClienteEsSi ? '📦 Proporciona el Cliente' : '🛒 Comprar / Revisar Sobrante'}</strong></div>
+                                <div class="ficha-dato"><span>Fecha Entrega Compromiso</span><strong>${String(ordenObj.Fecha_Entrega).split("T")[0]}</strong></div>
+                                <div class="ficha-dato"><span>Ejecutivo Ventas</span><strong>${ordenObj.Usuario_Creador || "-"}</strong></div>
+                            </div>
+                            <div class="ficha-dato">
+                                <span>Descripción Completa del Proyecto / Pieza</span>
+                                <div style="margin-top:4px; font-size:14px; color:#0f172a; white-space:pre-wrap;">${ordenObj.Proyecto_Descripcion}</div>
+                                <div id="archivosVentasFicha_${ordenObj.Folio_OM}" style="margin-top:8px;"></div>
+                            </div>
+                            ${bloqueEco}
+                        `;
+                cargarArchivosCarpetaOM(ordenObj.Folio_OM, `archivosVentasFicha_${ordenObj.Folio_OM}`, null);
+            } else {
+                ficha.innerHTML = `<strong>Descripción:</strong> ${obtenerDescripcionTicket(ticket)}`;
+            }
+
+            const boxRechazo = document.getElementById("boxRechazo");
+            if (obtenerEstadoTicket(ticket) === "Rechazado por Ing" && ticket.Observaciones_Ing) {
+                boxRechazo.style.display = "block";
+                boxRechazo.innerHTML = `<strong>⚠️ Motivo de Rechazo de Ingeniería:</strong> ${ticket.Observaciones_Ing}`;
+            } else {
+                boxRechazo.style.display = "none";
+            }
+
+            cancelarEdicionCam();
+            cancelarEdicionReq();
+            await cargarDetallesOM();
+            document.getElementById("panelTrabajo").scrollIntoView({ behavior: "smooth" });
+        }
+
+        async function cargarDetallesOM() {
+            const res = await fetch(`${API_CAD}?tabla=todo&t=${Date.now()}`, { cache: "no-store" });
+            const todo = await res.json();
+            const pasos = (todo.operaciones_cam || []).filter(p => p.Folio_OM === ticketActivo.Folio_OM);
+            const reqs = (todo.requisiciones || []).filter(r => r.Folio_OM === ticketActivo.Folio_OM);
+
+            const tbodyCam = document.getElementById("tablaPasosCam");
+            tbodyCam.innerHTML = pasos.length ? "" : "<tr><td colspan='7'>Sin pasos CAM registrados aún.</td></tr>";
+            pasos.forEach(p => {
+                tbodyCam.innerHTML += `<tr>
+                            <td>${p.Pieza}</td>
+                            <td>Paso ${p.Numero_Paso}</td>
+                            <td><button type="button" class="btn btn-gris" onclick="descargarPorUrlDrive('${p.Archivo_Hoja_Taller}')">📄 Descargar Hoja</button></td>
+                            <td><button type="button" class="btn btn-gris" onclick="descargarPorUrlDrive('${p.Archivo_Programa_NC}')">⚙️ Descargar NC</button></td>
+                            <td>${p.Tiempo_Estimado_Min} min</td>
+                            <td>${p.Comentarios || ""}</td>
+                            <td style="white-space:nowrap;">
+                                <button type="button" class="btn btn-naranja" onclick='prepararEdicionCam(${JSON.stringify(p)})'>✏️</button>
+                                <button type="button" class="btn btn-rojo" onclick="eliminarPasoCam('${p.ID_Paso}')">🗑️</button>
+                            </td>
+                        </tr>`;
+            });
+
+            const tbodyReq = document.getElementById("tablaReq");
+            tbodyReq.innerHTML = reqs.length ? "" : "<tr><td colspan='7'>Sin requisiciones de material aún.</td></tr>";
+            reqs.forEach(r => {
+                tbodyReq.innerHTML += `<tr>
+                            <td>${r.ID_Req}</td>
+                            <td>${r.Material}</td>
+                            <td>${r.Medidas_Bruto}</td>
+                            <td>${r.Cantidad}</td>
+                            <td>${r.Estado_Material}</td>
+                            <td>${r.Comentarios || ""}</td>
+                            <td style="white-space:nowrap;">
+                                <button type="button" class="btn btn-naranja" onclick='prepararEdicionReq(${JSON.stringify(r)})'>✏️</button>
+                                <button type="button" class="btn btn-rojo" onclick="eliminarReq('${r.ID_Req}')">🗑️</button>
+                            </td>
+                        </tr>`;
+            });
+        }
+
+        async function descargarPorUrlDrive(url) {
+            const match = String(url || "").match(/[-\w]{25,}/);
+            if (!match) return alert("⚠️ Archivo no disponible.");
+            await descargarArchivoDirectoCad(match[0]);
+        }
+
+        async function descargarArchivoDirectoCad(fileId) {
+            mostrarOverlay(true, "⬇️ Descargando archivo...");
+            try {
+                const res = await fetch(API_CAD, {
+                    method: "POST",
+                    body: JSON.stringify({ accion: "descargar_archivo_drive", fileId: fileId })
+                });
+                const data = await res.json();
+                if (!data.exito) throw new Error(data.error);
+
+                const byteChars = atob(data.base64);
+                const byteNums = new Array(byteChars.length);
+                for (let i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
+                const blob = new Blob([new Uint8Array(byteNums)], { type: data.tipo });
+
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = data.nombre;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            } catch (e) {
+                alert("⚠️ Error al descargar archivo: " + e.message);
+            } finally {
+                mostrarOverlay(false);
+            }
+        }
+
+        function prepararEdicionCam(p) {
+            document.getElementById("editCamId").value = p.ID_Paso;
+            document.getElementById("camPieza").value = p.Pieza;
+            document.getElementById("camPaso").value = p.Numero_Paso;
+            document.getElementById("camTiempo").value = p.Tiempo_Estimado_Min;
+            document.getElementById("camComentarios").value = p.Comentarios || "";
+            document.getElementById("camArchivoHtml").required = false;
+            document.getElementById("camArchivoNc").required = false;
+            document.getElementById("reqHtml").textContent = "(opcional)";
+            document.getElementById("reqNc").textContent = "(opcional)";
+            document.getElementById("btnGuardarCam").textContent = "💾 Actualizar";
+            document.getElementById("btnGuardarCam").className = "btn btn-naranja";
+            document.getElementById("btnCancelarCam").style.display = "inline-block";
+        }
+
+        function cancelarEdicionCam() {
+            document.getElementById("formCam").reset();
+            document.getElementById("editCamId").value = "";
+            document.getElementById("camArchivoHtml").required = true;
+            document.getElementById("camArchivoNc").required = true;
+            document.getElementById("reqHtml").textContent = "*";
+            document.getElementById("reqNc").textContent = "*";
+            document.getElementById("btnGuardarCam").textContent = "➕ Agregar Paso";
+            document.getElementById("btnGuardarCam").className = "btn";
+            document.getElementById("btnCancelarCam").style.display = "none";
+        }
+
+        document.getElementById("formCam").addEventListener("submit", async function (e) {
+            e.preventDefault();
+            const btn = document.getElementById("btnGuardarCam");
+            btn.disabled = true;
+            mostrarOverlay(true, "Guardando paso CAM...");
+
+            const idEditar = document.getElementById("editCamId").value;
+            const fHtml = document.getElementById("camArchivoHtml").files[0];
+            const fNc = document.getElementById("camArchivoNc").files[0];
+
+            try {
+                const payload = {
+                    accion: idEditar ? "editar_paso_cam" : "agregar_paso_cam_archivo",
+                    idPaso: idEditar,
+                    folioOM: ticketActivo.Folio_OM,
+                    pieza: document.getElementById("camPieza").value.trim(),
+                    numPaso: document.getElementById("camPaso").value,
+                    tiempoEst: document.getElementById("camTiempo").value,
+                    comentarios: document.getElementById("camComentarios").value.trim(),
+                    archivoHtml: fHtml ? await archivoABase64(fHtml) : null,
+                    archivoNc: fNc ? await archivoABase64(fNc) : null
+                };
+                const res = await fetch(API_CAD, { method: "POST", body: JSON.stringify(payload) });
+                const data = await res.json();
+                if (!data.exito) alert("❌ Error: " + data.error);
+                cancelarEdicionCam();
+                await cargarDetallesOM();
+            } catch (err) {
+                alert("⚠️ Error: " + err.message);
+            } finally {
+                mostrarOverlay(false);
+                btn.disabled = false;
+            }
+        });
+
+        async function eliminarPasoCam(idPaso) {
+            if (!confirm("¿Eliminar este paso CAM?")) return;
+            mostrarOverlay(true, "Eliminando paso CAM...");
+            await fetch(API_CAD, { method: "POST", body: JSON.stringify({ accion: "eliminar_paso_cam", idPaso }) });
+            await cargarDetallesOM();
+            mostrarOverlay(false);
+        }
+
+        function prepararEdicionReq(r) {
+            document.getElementById("editReqId").value = r.ID_Req;
+            document.getElementById("reqMaterial").value = r.Material;
+            document.getElementById("reqMedidas").value = r.Medidas_Bruto;
+            document.getElementById("reqCantidad").value = r.Cantidad;
+            document.getElementById("reqComentarios").value = r.Comentarios || "";
+            document.getElementById("btnGuardarReq").textContent = "💾 Actualizar";
+            document.getElementById("btnGuardarReq").className = "btn btn-naranja";
+            document.getElementById("btnCancelarReq").style.display = "inline-block";
+        }
+
+        function cancelarEdicionReq() {
+            document.getElementById("formReq").reset();
+            document.getElementById("editReqId").value = "";
+            document.getElementById("btnGuardarReq").textContent = "➕ Pedir Material";
+            document.getElementById("btnGuardarReq").className = "btn";
+            document.getElementById("btnCancelarReq").style.display = "none";
+        }
+
+        document.getElementById("formReq").addEventListener("submit", async function (e) {
+            e.preventDefault();
+            const btn = document.getElementById("btnGuardarReq");
+            btn.disabled = true;
+            mostrarOverlay(true, "Guardando requisición...");
+            const idEditar = document.getElementById("editReqId").value;
+
+            const res = await fetch(API_CAD, {
+                method: "POST",
+                body: JSON.stringify({
+                    accion: idEditar ? "editar_requisicion" : "agregar_requisicion",
+                    idReq: idEditar,
+                    folioOM: ticketActivo.Folio_OM,
+                    material: document.getElementById("reqMaterial").value.trim(),
+                    medidas: document.getElementById("reqMedidas").value.trim(),
+                    cantidad: document.getElementById("reqCantidad").value,
+                    comentarios: document.getElementById("reqComentarios").value.trim()
+                })
+            });
+            const data = await res.json();
+            if (!data.exito) alert("❌ " + data.error);
+            cancelarEdicionReq();
+            await cargarDetallesOM();
+            mostrarOverlay(false);
+            btn.disabled = false;
+        });
+
+        async function eliminarReq(idReq) {
+            if (!confirm("¿Eliminar esta requisición de material?")) return;
+            mostrarOverlay(true, "Eliminando requisición...");
+            const res = await fetch(API_CAD, { method: "POST", body: JSON.stringify({ accion: "eliminar_requisicion", idReq }) });
+            const data = await res.json();
+            if (!data.exito) alert("❌ " + data.error);
+            await cargarDetallesOM();
+            mostrarOverlay(false);
+        }
+
+        async function enviarPaqueteAIngenieria() {
+            const inputArchivos = document.getElementById("archivosInventor");
+            const archivos = inputArchivos.files;
+            if (archivos.length === 0) return alert("⚠️ Selecciona al menos un archivo de diseño (.ipt, .iam, .idw, .pdf) antes de enviar.");
+
+            const btn = document.getElementById("btnEnviarIng");
+            btn.disabled = true;
+
+            try {
+                for (let i = 0; i < archivos.length; i++) {
+                    mostrarOverlay(true, `⏳ Subiendo archivo ${i + 1} de ${archivos.length}: ${archivos[i].name}...`);
+                    const fileObj = await archivoABase64(archivos[i]);
+                    const res = await fetch(API_CAD, {
+                        method: "POST",
+                        body: JSON.stringify({
+                            accion: "subir_archivo_diseno_individual",
+                            folioOM: ticketActivo.Folio_OM,
+                            archivo: fileObj
+                        })
+                    });
+                    const data = await res.json();
+                    if (!data.exito) throw new Error(data.error);
+                }
+
+                mostrarOverlay(true, "⏳ Finalizando entrega a Ingeniería...");
+                await fetch(API_CAD, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        accion: "finalizar_envio_ingenieria",
+                        idTicket: ticketActivo.ID_Ticket,
+                        folioOM: ticketActivo.Folio_OM
+                    })
+                });
+
+                alert(`✅ Paquete ${ticketActivo.Folio_OM} enviado a Ingeniería.`);
+                document.getElementById("panelTrabajo").style.display = "none";
+                inputArchivos.value = "";
+                await inicializarBandejaCad();
+            } catch (e) {
+                alert("⚠️ Error al subir archivos: " + e.message);
+            } finally {
+                mostrarOverlay(false);
+                btn.disabled = false;
+            }
+        }
+
+        async function abrirTicketInterno(idTicketInt) {
+            const t = listaTicketsIntCache.find(x => String(x.ID_Ticket_Int).trim() === String(idTicketInt).trim());
+            if (!t) return;
+
+            ticketInternoActivo = t;
+            const panel = document.getElementById("panelTicketInterno");
+            panel.style.display = "block";
+            document.getElementById("tituloTckInt").textContent = `${t.ID_Ticket_Int} — ${t.Titulo_Pieza} (Solicitado por: ${t.Solicitante})`;
+            document.getElementById("descTckInt").innerHTML = `
+                        <strong>Requerimiento:</strong> ${t.Descripcion} <br>
+                        <strong>Fecha solicitada:</strong> ${String(t.Fecha_Solicitada).split("T")[0]}
+                        <div id="listaArchivosTckIntCad" style="margin-top:10px; padding-top:8px; border-top:1px dashed #5eead4;">⏳ Buscando archivos adjuntos del solicitante...</div>
+                    `;
+            document.getElementById("chatTckInt").textContent = t.Bitacora_Chat || "";
+            document.getElementById("txtNuevaFechaCad").value = String(t.Fecha_Solicitada).split("T")[0];
+            panel.scrollIntoView({ behavior: "smooth" });
+
+            try {
+                const res = await fetch(API_CAD, {
+                    method: "POST",
+                    body: JSON.stringify({ accion: "listar_archivos_carpeta", folioOM: t.ID_Ticket_Int })
+                });
+                const data = await res.json();
+                const contArch = document.getElementById("listaArchivosTckIntCad");
+                if (!data.exito || !data.archivos || data.archivos.length === 0) {
+                    contArch.innerHTML = "<strong>Archivos adjuntos:</strong> Ninguno.";
+                } else {
+                    contArch.innerHTML = "<strong>📁 Archivos del ticket (Descarga directa):</strong><br>" +
+                        data.archivos.map(a => `<button type="button" class="btn btn-gris" style="margin:4px 6px 0 0;" onclick="descargarArchivoDirectoCad('${a.id}')">⬇️ ${a.nombre} (${a.carpeta})</button>`).join("");
+                }
+            } catch (e) { }
+        }
+
+        function toggleNuevaFechaCad() {
+            const tipo = document.getElementById("selTipoFechaCad").value;
+            document.getElementById("divNuevaFechaCad").style.display = tipo === "reprogramar" ? "block" : "none";
+        }
+
+        async function guardarRespuestaTicketInterno() {
+            if (!ticketInternoActivo) return;
+            const tipo = document.getElementById("selTipoFechaCad").value;
+            const msg = document.getElementById("txtMsgCadInt").value.trim();
+            if (!msg) return alert("⚠️ Escribe un mensaje o confirmación para el solicitante.");
+
+            let fechaCompromiso = String(ticketInternoActivo.Fecha_Solicitada).split("T")[0];
+            let nuevoEstado = "Fecha Confirmada por CAD";
+
+            if (tipo === "reprogramar") {
+                fechaCompromiso = document.getElementById("txtNuevaFechaCad").value;
+                if (!fechaCompromiso) return alert("⚠️ Selecciona la nueva fecha compromiso.");
+                nuevoEstado = "Reprogramado por CAD";
+            } else if (tipo === "entregado") {
+                fechaCompromiso = String(ticketInternoActivo.Fecha_Compromiso_CAD).split("T")[0];
+                nuevoEstado = "Entregado / Cerrado";
+            }
+
+            const btn = document.getElementById("btnResponderTckInt");
+            btn.disabled = true;
+            mostrarOverlay(true, "Guardando respuesta...");
+
+            try {
+                const archivos = document.getElementById("archivosEntregablesInt").files;
+                for (let i = 0; i < archivos.length; i++) {
+                    mostrarOverlay(true, `Subiendo entregable ${i + 1} de ${archivos.length}...`);
+                    const fileObj = await archivoABase64(archivos[i]);
+                    await fetch(API_CAD, {
+                        method: "POST",
+                        body: JSON.stringify({
+                            accion: "subir_archivo_diseno_individual",
+                            folioOM: ticketInternoActivo.ID_Ticket_Int,
+                            subcarpeta: "Entregables_CAD",
+                            archivo: fileObj
+                        })
+                    });
+                }
+
+                const res = await fetch(API_CAD, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        accion: "responder_ticket_interno_cad",
+                        idTicket: ticketInternoActivo.ID_Ticket_Int,
+                        usuario: usuarioActual,
+                        mensaje: `${msg} [Fecha compromiso: ${fechaCompromiso}]`,
+                        fechaCompromiso: fechaCompromiso,
+                        nuevoEstado: nuevoEstado
+                    })
+                });
+                const data = await res.json();
+                if (data.exito) {
+                    alert("✅ Respuesta y fecha compromiso guardadas.");
+                    document.getElementById("txtMsgCadInt").value = "";
+                    document.getElementById("archivosEntregablesInt").value = "";
+                    document.getElementById("panelTicketInterno").style.display = "none";
+                    await inicializarBandejaCad();
+                }
+            } catch (e) {
+                alert("⚠️ Error: " + e.message);
+            } finally {
+                mostrarOverlay(false);
+                btn.disabled = false;
+            }
+        }
+
+        inicializarBandejaCad();
+    </script>
 </body>
 </html>

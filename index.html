@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>Acceso - Control de Taller</title>
     <style>
         * {
@@ -89,7 +92,7 @@
         <form id="formLogin">
             <div class="campo">
                 <label for="txtUsuario">Nombre</label>
-                <input type="text" id="txtUsuario" placeholder="Ej. Carlos M" required>
+                <input type="text" id="txtUsuario" placeholder="Ej. admin" required>
             </div>
             <div class="campo">
                 <label for="txtPassword">Contraseña</label>
@@ -100,6 +103,17 @@
     </div>
 
     <script>
+        // Limpieza automática de caché del navegador al abrir el sistema
+        (async function limpiarCacheAutomatico() {
+            sessionStorage.clear();
+            if ("caches" in window) {
+                try {
+                    const nombres = await caches.keys();
+                    await Promise.all(nombres.map(n => caches.delete(n)));
+                } catch (e) { }
+            }
+        })();
+
         const URL_TALLER = "https://script.google.com/macros/s/AKfycbyNHqkVvSP-0MWYRoISFK7l7_jm2A9O0jhJZVJplqVtKdetIm_eVven2z0Kjb7AmMiB/exec";
 
         document.getElementById("formLogin").addEventListener("submit", async function (e) {
@@ -112,7 +126,7 @@
             btn.textContent = "Verificando...";
 
             try {
-                const respuesta = await fetch(`${URL_TALLER}?tabla=usuarios`);
+                const respuesta = await fetch(`${URL_TALLER}?tabla=usuarios&v=${Date.now()}`, { cache: "no-store" });
                 const usuarios = await respuesta.json();
 
                 if (usuarios.error) {
@@ -126,7 +140,7 @@
 
                 if (encontrado) {
                     sessionStorage.setItem("sesionTaller", JSON.stringify(encontrado));
-                    window.location.href = "menu.html";
+                    window.location.href = `menu.html?v=${Date.now()}`;
                 } else {
                     alert("❌ Usuario o contraseña incorrectos.");
                 }

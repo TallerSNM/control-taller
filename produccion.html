@@ -1,0 +1,227 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Producción en Piso - Ejecución CNC</title>
+    <script>
+        const sesion = sessionStorage.getItem("sesionTaller");
+        if (!sesion) window.location.replace("index.html");
+        const usr = JSON.parse(sesion);
+        if (!usr.permisos["Produccion"]) window.location.replace("menu.html");
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background-color: #f1f5f9;
+            margin: 0;
+            padding: 0;
+        }
+
+        .navbar {
+            background-color: #1e293b;
+            color: white;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .btn-volver {
+            background-color: #475569;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .contenedor {
+            max-width: 1200px;
+            margin: 25px auto;
+            padding: 0 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 25px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 13px;
+        }
+
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        th {
+            background-color: #f8fafc;
+            color: #334155;
+        }
+
+        .btn {
+            padding: 8px 14px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            color: white;
+            background: #2563eb;
+            font-size: 12px;
+        }
+
+        .btn-verde {
+            background: #16a34a;
+        }
+
+        .btn-naranja {
+            background: #d97706;
+        }
+
+        .panel-piso {
+            display: none;
+            border-top: 4px solid #16a34a;
+        }
+
+        .badge-rack {
+            background: #f3e8ff;
+            color: #6b21a8;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 12px;
+        }
+
+        .grid-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-top: 15px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 9px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <h2>⚙️ Producción en Piso — Ejecución y Reporte de Avance</h2>
+        <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
+    </div>
+
+    <div class="contenedor">
+        <div class="card">
+            <h3 style="margin-top:0;">Órdenes Programadas / En Maquinado</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Folio OM</th>
+                        <th>Cliente</th>
+                        <th>Proyecto</th>
+                        <th>Cant.</th>
+                        <th>Entrega</th>
+                        <th>Programación</th>
+                        <th>Ubicación Material (Rack)</th>
+                        <th>Estado</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaOrdenesPiso">
+                    <tr><td colspan="9">⏳ Cargando órdenes en piso...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="panelEjecucion" class="card panel-piso">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <h3 id="tituloOrdenPiso" style="margin:0; color:#15803d;">Ejecutando Orden</h3>
+                <a id="linkCarpetaPlanos" href="#" target="_blank" class="btn" style="text-decoration:none;">📂 Ver Planos y Modelos 3D en Drive</a>
+            </div>
+            <p id="infoMaterialRack" style="background:#f3e8ff; color:#581c87; padding:10px 14px; border-radius:8px; font-size:13px; margin-top:12px;"></p>
+
+            <h4 style="margin-bottom:5px;">1. Secuencia de Operaciones CAM (Hojas de Taller y Programas NC)</h4>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Pieza</th>
+                        <th>Paso</th>
+                        <th>Hoja de Taller</th>
+                        <th>Programa NC</th>
+                        <th>Tiempo Est.</th>
+                        <th>Setup / Comentarios</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaCamPiso"></tbody>
+            </table>
+
+            <h4 style="margin:25px 0 5px 0;">2. Reporte de Avance de Producción</h4>
+            <div class="grid-form" style="background:#f8fafc; padding:15px; border-radius:8px; border:1px solid #e2e8f0;">
+                <div>
+                    <label>Piezas Buenas Terminadas *</label>
+                    <input type="number" id="pzasBuenas" min="0" value="0">
+                </div>
+                <div>
+                    <label>Piezas Scrap / Retrabajo</label>
+                    <input type="number" id="pzasScrap" min="0" value="0">
+                </div>
+                <div>
+                    <label>Estado en Piso *</label>
+                    <select id="estadoPiso">
+                        <option value="En Maquinado">En Maquinado (Parcial)</option>
+                        <option value="Terminado / Calidad">✅ Terminado / Listo para Entrega</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Notas del Turno</label>
+                    <input type="text" id="notasTurno" placeholder="Ej. Terminado paso 1 en Haas VF2">
+                </div>
+            </div>
+            <button type="button" id="btnReportarPiso" class="btn btn-verde" style="margin-top:15px; padding:11px 20px;" onclick="reportarAvancePiso()">💾 Guardar Reporte de Producción</button>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const s = document.createElement("script");
+            s.src = "config.js?v=" + Date.now();
+            s.onload = function () {
+                const s2 = document.createElement("script");
+                s2.src = "produccion.js?v=" + Date.now();
+                document.body.appendChild(s2);
+            };
+            document.body.appendChild(s);
+        })();
+    </script>
+</body>
+</html>

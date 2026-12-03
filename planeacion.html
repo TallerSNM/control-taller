@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Planeación - Sobrantes, Etiquetado Rack y Programación</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Planeación - Control de Material y Programación</title>
     <script>
         const sesion = sessionStorage.getItem("sesionTaller");
         if (!sesion) window.location.replace("index.html");
@@ -42,7 +45,7 @@
         }
 
         .contenedor {
-            max-width: 1280px;
+            max-width: 1200px;
             margin: 25px auto;
             padding: 0 20px;
         }
@@ -73,30 +76,16 @@
             color: #334155;
         }
 
-        .badge {
-            padding: 4px 8px;
+        select, input {
+            padding: 7px;
+            border: 1px solid #cbd5e1;
             border-radius: 6px;
-            font-weight: 600;
-            font-size: 12px;
-        }
-
-        .bg-espera {
-            background: #fef3c7;
-            color: #92400e;
-        }
-
-        .bg-rack {
-            background: #dbeafe;
-            color: #1e40af;
-        }
-
-        .bg-produccion {
-            background: #dcfce7;
-            color: #166534;
+            font-size: 13px;
+            width: 100%;
         }
 
         .btn {
-            padding: 7px 11px;
+            padding: 7px 12px;
             border: none;
             border-radius: 6px;
             cursor: pointer;
@@ -106,158 +95,166 @@
             font-size: 12px;
         }
 
-            .btn:disabled {
-                background: #cbd5e1;
-                color: #64748b;
-                cursor: not-allowed;
-            }
+        .btn-verde {
+            background: #16a34a;
+        }
 
-        .btn-sobrante {
+        .btn-naranja {
+            background: #d97706;
+        }
+
+        .btn-morado {
             background: #7c3aed;
         }
 
-        .btn-ingreso {
-            background: #0d9488;
-        }
-
-        .btn-etiqueta {
-            background: #475569;
-        }
-
-        .btn-verde {
-            background: #16a34a;
-            width: 100%;
-            padding: 12px;
-            font-size: 14px;
-            margin-top: 15px;
-        }
-
-        .grid-form {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 12px;
-            margin-top: 10px;
-        }
-
-        input, select {
-            width: 100%;
-            padding: 9px;
-            border: 1px solid #cbd5e1;
+        .badge {
+            padding: 4px 8px;
             border-radius: 6px;
-            font-size: 13px;
-        }
-
-        label {
-            display: block;
-            font-size: 12px;
             font-weight: 600;
-            color: #475569;
-            margin-bottom: 4px;
+            font-size: 12px;
         }
 
-        .panel-detalle {
+        .bg-ok {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .bg-parcial {
+            background: #ffedd5;
+            color: #9a3412;
+        }
+
+        .bg-espera {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .bg-cliente {
+            background: #e0e7ff;
+            color: #3730a3;
+        }
+
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+
+            #areaEtiquetaImprimir, #areaEtiquetaImprimir * {
+                visibility: visible;
+            }
+
+            #areaEtiquetaImprimir {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                border: 2px solid #000;
+                padding: 20px;
+            }
+        }
+
+        #areaEtiquetaImprimir {
             display: none;
-            border-top: 4px solid #7c3aed;
+            background: white;
+            border: 2px dashed #0f172a;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
         }
     </style>
 </head>
 <body>
 
     <div class="navbar">
-        <h2>📅 Planeación — Control de Sobrantes, Rack y Liberación a Piso</h2>
-        <button class="btn-volver" onclick="window.location.href='menu.html'">⬅ Volver al Menú</button>
+        <h2>📅 Planeación — Control de Material en Rack y Programación</h2>
+        <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
     </div>
 
     <div class="contenedor">
-        <div class="card">
-            <h3 style="margin-top:0;">Órdenes Liberadas por Ingeniería</h3>
-            <div style="overflow-x:auto;">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Folio OM</th>
-                            <th>Cliente</th>
-                            <th>Proyecto</th>
-                            <th>Cant.</th>
-                            <th>Entrega Cliente</th>
-                            <th>Estatus</th>
-                            <th>Programación Actual</th>
-                            <th>Acción</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tablaOrdenesPlan">
-                        <tr><td colspan="8">Cargando órdenes...</td></tr>
-                    </tbody>
-                </table>
+        <div id="areaEtiquetaImprimir">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #000; padding-bottom:10px;">
+                <h2 style="margin:0;">🏷️ ETIQUETA DE IDENTIFICACIÓN DE MATERIAL</h2>
+                <button class="btn" onclick="window.print()">🖨️ Imprimir Etiqueta</button>
             </div>
+            <div id="contenidoEtiqueta" style="margin-top:15px; font-size:16px; line-height:1.6;"></div>
         </div>
 
-        <div id="panelProgramacion" class="card panel-detalle">
-            <h3 id="tituloPlanOM" style="margin-top:0; color:#581c87;">Gestión de Orden</h3>
+        <div class="card" style="border-top: 4px solid #d97706;">
+            <h3 style="margin-top:0; color:#b45309;">1. Revisión de Sobrante en Taller (Antes de Comprar)</h3>
+            <p style="font-size:13px; color:#64748b;">Si el sobrante cubre solo una parte, indica cuántas piezas cubres con sobrante: el sistema etiquetará ese lote y enviará automáticamente el faltante a Compras.</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID Req</th>
+                        <th>Orden (OM)</th>
+                        <th>Material</th>
+                        <th>Medidas Bruto</th>
+                        <th>Cant. Total</th>
+                        <th>Decisión de Sobrante</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaSobrantes">
+                    <tr><td colspan="6">⏳ Cargando materiales por revisar...</td></tr>
+                </tbody>
+            </table>
+        </div>
 
-            <div style="background:#f0fdfa; border:1px solid #99f6e4; padding:16px; border-radius:8px; margin-bottom:20px;">
-                <h4 style="margin:0 0 8px 0; color:#115e59;">📦 1. Filtro de Sobrantes, Recepción en Rack y Etiquetado</h4>
-                <p style="margin:0 0 10px 0; font-size:13px; color:#134e4a;">
-                    • <strong>Si viene de Ingeniería:</strong> Revisa si hay sobrante en taller (total o parcial) o mándalo a Compras.<br>
-                    • <strong>Si ya tiene OC o es Material de Cliente:</strong> Dale ingreso físico al Rack para generar su etiqueta <code>MAT-2026-XXX</code>.
-                </p>
-                <div style="overflow-x:auto;">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>ID Req</th>
-                                <th>Material</th>
-                                <th>Medidas</th>
-                                <th>Pedidas / Recibidas</th>
-                                <th>Info Compra / Origen</th>
-                                <th>Estatus</th>
-                                <th>Folio Etiqueta</th>
-                                <th>Ubicación Rack</th>
-                                <th>Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tablaMatPlan"></tbody>
-                    </table>
-                </div>
-            </div>
+        <div class="card" style="border-top: 4px solid #7c3aed;">
+            <h3 style="margin-top:0; color:#5b21b6;">2. Recepción de Material, Entregas Parciales y Etiquetado en Rack</h3>
+            <p style="font-size:13px; color:#64748b;">Registra ingresos completos o parciales. Cada ingreso genera un folio de etiqueta único y actualiza la ubicación en rack.</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID Req</th>
+                        <th>Orden (OM)</th>
+                        <th>Material / Medidas</th>
+                        <th>Avance Recibido</th>
+                        <th>Origen / Estado</th>
+                        <th>Ingreso Hoy (Pzas)</th>
+                        <th>Ubicación en Rack</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaRecepcionRack">
+                    <tr><td colspan="8">⏳ Cargando materiales en tránsito / rack...</td></tr>
+                </tbody>
+            </table>
+        </div>
 
-            <div style="background:#f8fafc; padding:14px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:20px;">
-                <h4 style="margin:0 0 6px 0;">⏱️ 2. Carga Estimada de Maquinado (CAM)</h4>
-                <p id="resumenCamPlan" style="margin:0; font-size:13px;"></p>
-            </div>
-
-            <h4>3. Programación de Máquina y Liberación (Total o Parcial)</h4>
-            <form id="formPlaneacion" class="grid-form">
-                <div>
-                    <label>Máquina / Centro de Trabajo *</label>
-                    <input type="text" id="txtMaquina" placeholder="Ej. Centro CNC Haas VF-2" required>
-                </div>
-                <div>
-                    <label>Operador Asignado *</label>
-                    <input type="text" id="txtOperador" placeholder="Ej. Juan Pérez" required>
-                </div>
-                <div>
-                    <label>Fecha Inicio en Máquina *</label>
-                    <input type="date" id="txtFechaInicio" required>
-                </div>
-                <div>
-                    <label>Alcance / Nota de Parcialidad</label>
-                    <input type="text" id="txtNotaParcial" placeholder="Ej. Lote completo / Solo Cuerpo Principal">
-                </div>
-                <div>
-                    <label>Estatus de Liberación *</label>
-                    <select id="selEstadoPlan" required>
-                        <option value="Programado (En Espera Material)">Programado (En Espera Material)</option>
-                        <option value="En Producción (Parcial)">⚡ Liberar Parcialidad a Producción</option>
-                        <option value="En Producción">🚀 Liberar Orden Completa a Producción</option>
-                    </select>
-                </div>
-            </form>
-            <button type="button" id="btnGuardarPlan" class="btn btn-verde" onclick="guardarProgramacion()">💾 Guardar Programación / Liberar a Piso</button>
+        <div class="card" style="border-top: 4px solid #16a34a;">
+            <h3 style="margin-top:0; color:#15803d;">3. Programación de Órdenes en Máquinas</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Folio OM</th>
+                        <th>Cliente</th>
+                        <th>Proyecto</th>
+                        <th>Cant.</th>
+                        <th>Entrega</th>
+                        <th>Estado Material</th>
+                        <th>Estado Orden</th>
+                        <th>Asignación Máquina / Fecha</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaPlaneacion">
+                    <tr><td colspan="9">⏳ Cargando órdenes...</td></tr>
+                </tbody>
+            </table>
         </div>
     </div>
 
-    <script src="config.js"></script>
-    <script src="planeacion.js"></script>
+    <script>
+        (function () {
+            const s = document.createElement("script");
+            s.src = "config.js?v=" + Date.now();
+            s.onload = function () {
+                const s2 = document.createElement("script");
+                s2.src = "planeacion.js?v=" + Date.now();
+                document.body.appendChild(s2);
+            };
+            document.body.appendChild(s);
+        })();
+    </script>
 </body>
 </html>

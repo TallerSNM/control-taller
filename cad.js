@@ -1,6 +1,8 @@
 ﻿const usuarioActual = JSON.parse(sessionStorage.getItem("sesionTaller")).nombre;
 let ticketActivo = null;
 let ticketInternoActivo = null;
+let listaTicketsOmCache = [];
+let listaTicketsIntCache = [];
 
 function archivoABase64(file) {
     return new Promise((resolve, reject) => {
@@ -14,47 +16,107 @@ function archivoABase64(file) {
     });
 }
 
-// ==========================================
-// SECCIÓN 1: ÓRDENES DE MAQUINADO (VENTAS)
-// ==========================================
-async function cargarTickets() {
-    const tbody = document.getElementById("tablaTickets");
-    try {
-        const res = await fetch(`${API_URL}?tabla=tickets_cad`);
-        const tickets = await res.json();
-        const pendientes = tickets.filter(t => t.Estado === "Pendiente CAD" || t.Estado === "Rechazado por Ing");
+function obtenerEstadoTicket(t) {
+    return String(t.Estado_CAD || t.Estado || "").trim();
+}
+function obtenerDescripcionTicket(t) {
+    return t.Descripcion_Trabajo || t.Descripcion || "";
+}
+function obtenerFechaEntregaTicket(t) {
+    const f = t.Fecha_Entrega || t.Fecha_Entrega_Solicitada || t.Fecha_Entrega_Cliente || "";
+    return String(f).split("T")[0];
+}
 
-        if (pendientes.length === 0) {
-            tbody.innerHTML = "<tr><td colspan='6'>✅ No tienes órdenes de maquinado pendientes.</td></tr>";
-            return;
+async function inicializarBandejaCad() {
+    const tbodyOm = document.getElementById("tablaTickets");
+    const tbodyInt = document.getElementById("tablaTicketsInternos");
+    try {
+        const res = await fetch(`${API_URL}?tabla=todo&t=${Date.now()}`, { cache: "no-store" });
+        const todo = await res.json();
+        if (todo.error) throw new Error(todo.error);
+
+        // Banner universal ECO con Aprobar / Rechazar y Chat
+        if (typeof mostrarBannerEcoGlobal === "function") {
+            mostrarBannerEcoGlobal(todo.ordenes || [], "CAD", usuarioActual, inicializarBandejaCad);
         }
 
-        tbody.innerHTML = "";
-        pendientes.forEach(t => {
-            const esRechazo = t.Estado === "Rechazado por Ing";
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-                <td><strong>${t.ID_Ticket}</strong></td>
-                <td>${t.Folio_OM}</td>
-                <td>${t.Descripcion_Trabajo}</td>
-                <td>${String(t.Fecha_Entrega).split("T")[0]}</td>
-                <td><span class="badge ${esRechazo ? 'bg-rechazado' : 'bg-pendiente'}">${t.Estado}</span></td>
-                <td><button class="btn" onclick='abrirTicket(${JSON.stringify(t)})'>Abrir Paquete</button></td>
-            `;
-            tbody.appendChild(tr);
+        const ordenesConEco = new Set(
+            (todo.ordenes || [])
+                .filter(o => String(o.Estado_General).includes("ECO"))
+                .map(o => String(o.Folio_OM).trim())
+        );
+
+        // Tabla 1: Órdenes de Maquinado (Ventas)
+        listaTicketsOmCache = todo.tickets_cad || [];
+        const pendientes = listaTicketsOmCache.filter(t => {
+            const est = obtenerEstadoTicket(t);
+            return est === "Pendiente CAD" || est === "Rechazado por Ing";
         });
+
+        if (pendientes.length === 0) {
+            tbodyOm.innerHTML = "<tr><td colspan='6'>✅ No tienes órdenes de maquinado pendientes.</td></tr>";
+        } else {
+            tbodyOm.innerHTML = "";
+            pendientes.forEach(t => {
+                const est = obtenerEstadoTicket(t);
+                const esRechazo = est === "Rechazado por Ing";
+                const tieneEco = ordenesConEco.has(String(t.Folio_OM).trim());
+                const tr = document.createElement("tr");
+                if (tieneEco) {
+                    tr.style.backgroundColor = "#fee2e2";
+                    tr.style.borderLeft = "5px solid #dc2626";
+                }
+                tr.innerHTML = `
+                    <td><strong>${t.ID_Ticket}</strong> ${tieneEco ? '<span style="color:#dc2626;font-weight:bold;">🚨 ECO</span>' : ''}</td>
+                    <td>${t.Folio_OM}</td>
+                    <td>${obtenerDescripcionTicket(t)}</td>
+                    <td>${obtenerFechaEntregaTicket(t)}</td>
+                    <td><span class="badge ${esRechazo || tieneEco ? 'bg-rechazado' : 'bg-pendiente'}">${tieneEco ? 'CAMBIO CLIENTE (ECO)' : est}</span></td>
+                    <td><button type="button" class="btn" onclick="abrirTicket('${t.ID_Ticket}')">Abrir Paquete</button></td>
+                `;
+                tbodyOm.appendChild(tr);
+            });
+        }
+
+        // Tabla 2: Tickets Internos Directos
+        listaTicketsIntCache = todo.tickets_internos_cad || [];
+        const activosInt = listaTicketsIntCache.filter(t => t.Estado !== "Entregado / Cerrado");
+
+        if (activosInt.length === 0) {
+            tbodyInt.innerHTML = "<tr><td colspan='8'>✅ No tienes tickets internos pendientes.</td></tr>";
+        } else {
+            tbodyInt.innerHTML = "";
+            activosInt.forEach(t => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td><strong>${t.ID_Ticket_Int}</strong></td>
+                    <td>${t.Solicitante}</td>
+                    <td><strong>${t.Titulo_Pieza}</strong></td>
+                    <td>${t.Prioridad === "Urgente" ? "🔥 Urgente" : "Normal"}</td>
+                    <td>${String(t.Fecha_Solicitada).split("T")[0]}</td>
+                    <td><strong>${String(t.Fecha_Compromiso_CAD).split("T")[0]}</strong></td>
+                    <td><span class="badge bg-pendiente">${t.Estado}</span></td>
+                    <td><button type="button" class="btn" onclick="abrirTicketInterno('${t.ID_Ticket_Int}')">Gestionar / Confirmar Fecha</button></td>
+                `;
+                tbodyInt.appendChild(tr);
+            });
+        }
     } catch (e) {
-        tbody.innerHTML = "<tr><td colspan='6'>⚠️ Error cargando tickets: " + e.message + "</td></tr>";
+        tbodyOm.innerHTML = "<tr><td colspan='6'>⚠️ Error cargando tickets: " + e.message + "</td></tr>";
+        tbodyInt.innerHTML = "<tr><td colspan='8'>⚠️ Error cargando tickets internos: " + e.message + "</td></tr>";
     }
 }
 
-async function abrirTicket(ticket) {
+async function abrirTicket(idTicket) {
+    const ticket = listaTicketsOmCache.find(x => String(x.ID_Ticket).trim() === String(idTicket).trim());
+    if (!ticket) return alert("⚠️ No se encontró el ticket " + idTicket);
+
     ticketActivo = ticket;
     document.getElementById("panelTrabajo").style.display = "block";
-    document.getElementById("tituloTicketActivo").textContent = `Trabajando en ${ticket.ID_Ticket} (${ticket.Folio_OM}) — ${ticket.Descripcion_Trabajo}`;
+    document.getElementById("tituloTicketActivo").textContent = `Trabajando en ${ticket.ID_Ticket} (${ticket.Folio_OM}) — ${obtenerDescripcionTicket(ticket)}`;
 
     const boxRechazo = document.getElementById("boxRechazo");
-    if (ticket.Estado === "Rechazado por Ing" && ticket.Observaciones_Ing) {
+    if (obtenerEstadoTicket(ticket) === "Rechazado por Ing" && ticket.Observaciones_Ing) {
         boxRechazo.style.display = "block";
         boxRechazo.innerHTML = `<strong>⚠️ Motivo de Rechazo de Ingeniería:</strong> ${ticket.Observaciones_Ing}`;
     } else {
@@ -64,15 +126,14 @@ async function abrirTicket(ticket) {
     cancelarEdicionCam();
     cancelarEdicionReq();
     await cargarDetallesOM();
+    document.getElementById("panelTrabajo").scrollIntoView({ behavior: "smooth" });
 }
 
 async function cargarDetallesOM() {
-    const [resCam, resReq] = await Promise.all([
-        fetch(`${API_URL}?tabla=operaciones_cam`),
-        fetch(`${API_URL}?tabla=requisiciones`)
-    ]);
-    const pasos = (await resCam.json()).filter(p => p.Folio_OM === ticketActivo.Folio_OM);
-    const reqs = (await resReq.json()).filter(r => r.Folio_OM === ticketActivo.Folio_OM);
+    const res = await fetch(`${API_URL}?tabla=todo&t=${Date.now()}`, { cache: "no-store" });
+    const todo = await res.json();
+    const pasos = (todo.operaciones_cam || []).filter(p => p.Folio_OM === ticketActivo.Folio_OM);
+    const reqs = (todo.requisiciones || []).filter(r => r.Folio_OM === ticketActivo.Folio_OM);
 
     const tbodyCam = document.getElementById("tablaPasosCam");
     tbodyCam.innerHTML = pasos.length ? "" : "<tr><td colspan='7'>Sin pasos CAM registrados aún.</td></tr>";
@@ -80,13 +141,13 @@ async function cargarDetallesOM() {
         tbodyCam.innerHTML += `<tr>
             <td>${p.Pieza}</td>
             <td>Paso ${p.Numero_Paso}</td>
-            <td><a href="${p.Archivo_Hoja_Taller}" target="_blank">📄 Ver Hoja</a></td>
-            <td><a href="${p.Archivo_Programa_NC}" target="_blank">⚙️ Ver NC</a></td>
+            <td><button type="button" class="btn btn-gris" onclick="descargarPorUrlDrive('${p.Archivo_Hoja_Taller}')">📄 Descargar Hoja</button></td>
+            <td><button type="button" class="btn btn-gris" onclick="descargarPorUrlDrive('${p.Archivo_Programa_NC}')">⚙️ Descargar NC</button></td>
             <td>${p.Tiempo_Estimado_Min} min</td>
             <td>${p.Comentarios || ""}</td>
             <td style="white-space:nowrap;">
-                <button class="btn btn-naranja" onclick='prepararEdicionCam(${JSON.stringify(p)})'>✏️</button>
-                <button class="btn btn-rojo" onclick="eliminarPasoCam('${p.ID_Paso}')">🗑️</button>
+                <button type="button" class="btn btn-naranja" onclick='prepararEdicionCam(${JSON.stringify(p)})'>✏️</button>
+                <button type="button" class="btn btn-rojo" onclick="eliminarPasoCam('${p.ID_Paso}')">🗑️</button>
             </td>
         </tr>`;
     });
@@ -102,11 +163,44 @@ async function cargarDetallesOM() {
             <td>${r.Estado_Material}</td>
             <td>${r.Comentarios || ""}</td>
             <td style="white-space:nowrap;">
-                <button class="btn btn-naranja" onclick='prepararEdicionReq(${JSON.stringify(r)})'>✏️</button>
-                <button class="btn btn-rojo" onclick="eliminarReq('${r.ID_Req}')">🗑️</button>
+                <button type="button" class="btn btn-naranja" onclick='prepararEdicionReq(${JSON.stringify(r)})'>✏️</button>
+                <button type="button" class="btn btn-rojo" onclick="eliminarReq('${r.ID_Req}')">🗑️</button>
             </td>
         </tr>`;
     });
+}
+
+async function descargarPorUrlDrive(url) {
+    const match = String(url || "").match(/[-\w]{25,}/);
+    if (!match) return alert("⚠️ Archivo no disponible.");
+    await descargarArchivoDirectoCad(match[0]);
+}
+
+async function descargarArchivoDirectoCad(fileId) {
+    try {
+        const res = await fetch(API_URL, {
+            method: "POST",
+            body: JSON.stringify({ accion: "descargar_archivo_drive", fileId: fileId })
+        });
+        const data = await res.json();
+        if (!data.exito) throw new Error(data.error);
+
+        const byteChars = atob(data.base64);
+        const byteNums = new Array(byteChars.length);
+        for (let i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
+        const blob = new Blob([new Uint8Array(byteNums)], { type: data.tipo });
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = data.nombre;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    } catch (e) {
+        alert("⚠️ Error al descargar archivo: " + e.message);
+    }
 }
 
 function prepararEdicionCam(p) {
@@ -171,7 +265,7 @@ document.getElementById("formCam").addEventListener("submit", async function (e)
 });
 
 async function eliminarPasoCam(idPaso) {
-    if (!confirm("¿Eliminar este paso CAM y sus archivos de Drive?")) return;
+    if (!confirm("¿Eliminar este paso CAM?")) return;
     await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "eliminar_paso_cam", idPaso }) });
     await cargarDetallesOM();
 }
@@ -235,163 +329,4 @@ async function enviarPaqueteAIngenieria() {
 
     const btn = document.getElementById("btnEnviarIng");
     const estadoTxt = document.getElementById("estadoSubida");
-    btn.disabled = true;
-    estadoTxt.style.display = "block";
-
-    try {
-        for (let i = 0; i < archivos.length; i++) {
-            estadoTxt.textContent = `⏳ Subiendo archivo ${i + 1} de ${archivos.length}: ${archivos[i].name}...`;
-            const fileObj = await archivoABase64(archivos[i]);
-            const res = await fetch(API_URL, {
-                method: "POST",
-                body: JSON.stringify({
-                    accion: "subir_archivo_diseno_individual",
-                    folioOM: ticketActivo.Folio_OM,
-                    archivo: fileObj
-                })
-            });
-            const data = await res.json();
-            if (!data.exito) throw new Error(data.error);
-        }
-
-        estadoTxt.textContent = "⏳ Finalizando entrega a Ingeniería...";
-        await fetch(API_URL, {
-            method: "POST",
-            body: JSON.stringify({
-                accion: "finalizar_envio_ingenieria",
-                idTicket: ticketActivo.ID_Ticket,
-                folioOM: ticketActivo.Folio_OM
-            })
-        });
-
-        alert(`✅ Paquete ${ticketActivo.Folio_OM} enviado a Ingeniería.`);
-        document.getElementById("panelTrabajo").style.display = "none";
-        inputArchivos.value = "";
-        cargarTickets();
-    } catch (e) {
-        alert("⚠️ Error al subir archivos: " + e.message);
-    } finally {
-        btn.disabled = false;
-        estadoTxt.style.display = "none";
-    }
-}
-
-// ==========================================
-// SECCIÓN 2: TICKETS INTERNOS DIRECTOS
-// ==========================================
-async function cargarTicketsInternosCad() {
-    const tbody = document.getElementById("tablaTicketsInternos");
-    try {
-        const res = await fetch(`${API_URL}?tabla=tickets_internos_cad`);
-        const lista = await res.json();
-        const activos = lista.filter(t => t.Estado !== "Entregado / Cerrado");
-
-        if (activos.length === 0) {
-            tbody.innerHTML = "<tr><td colspan='8'>✅ No tienes tickets internos pendientes.</td></tr>";
-            return;
-        }
-
-        tbody.innerHTML = "";
-        activos.forEach(t => {
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-                <td><strong>${t.ID_Ticket_Int}</strong></td>
-                <td>${t.Solicitante}</td>
-                <td><strong>${t.Titulo_Pieza}</strong></td>
-                <td>${t.Prioridad === "Urgente" ? "🔥 Urgente" : "Normal"}</td>
-                <td>${String(t.Fecha_Solicitada).split("T")[0]}</td>
-                <td><strong>${String(t.Fecha_Compromiso_CAD).split("T")[0]}</strong></td>
-                <td><span class="badge bg-pendiente">${t.Estado}</span></td>
-                <td><button class="btn" onclick='abrirTicketInterno(${JSON.stringify(t)})'>Gestionar / Confirmar Fecha</button></td>
-            `;
-            tbody.appendChild(tr);
-        });
-    } catch (e) {
-        tbody.innerHTML = "<tr><td colspan='8'>⚠️ Error cargando tickets internos: " + e.message + "</td></tr>";
-    }
-}
-
-function abrirTicketInterno(t) {
-    ticketInternoActivo = t;
-    document.getElementById("panelTicketInterno").style.display = "block";
-    document.getElementById("tituloTckInt").textContent = `${t.ID_Ticket_Int} — ${t.Titulo_Pieza} (Solicitado por: ${t.Solicitante})`;
-    document.getElementById("linkDriveTckInt").href = t.Link_Carpeta_Drive || "#";
-    document.getElementById("descTckInt").innerHTML = `<strong>Requerimiento:</strong> ${t.Descripcion} <br><strong>Fecha solicitada:</strong> ${String(t.Fecha_Solicitada).split("T")[0]}`;
-    document.getElementById("chatTckInt").textContent = t.Bitacora_Chat || "";
-    document.getElementById("txtNuevaFechaCad").value = String(t.Fecha_Solicitada).split("T")[0];
-}
-
-function toggleNuevaFechaCad() {
-    const tipo = document.getElementById("selTipoFechaCad").value;
-    document.getElementById("divNuevaFechaCad").style.display = tipo === "reprogramar" ? "block" : "none";
-}
-
-async function guardarRespuestaTicketInterno() {
-    if (!ticketInternoActivo) return;
-    const tipo = document.getElementById("selTipoFechaCad").value;
-    const msg = document.getElementById("txtMsgCadInt").value.trim();
-    if (!msg) return alert("⚠️ Escribe un mensaje o confirmación para el solicitante.");
-
-    let fechaCompromiso = String(ticketInternoActivo.Fecha_Solicitada).split("T")[0];
-    let nuevoEstado = "Fecha Confirmada por CAD";
-
-    if (tipo === "reprogramar") {
-        fechaCompromiso = document.getElementById("txtNuevaFechaCad").value;
-        if (!fechaCompromiso) return alert("⚠️ Selecciona la nueva fecha compromiso.");
-        nuevoEstado = "Reprogramado por CAD";
-    } else if (tipo === "entregado") {
-        fechaCompromiso = String(ticketInternoActivo.Fecha_Compromiso_CAD).split("T")[0];
-        nuevoEstado = "Entregado / Cerrado";
-    }
-
-    const btn = document.getElementById("btnResponderTckInt");
-    btn.disabled = true;
-    btn.textContent = "Guardando respuesta...";
-
-    try {
-        const archivos = document.getElementById("archivosEntregablesInt").files;
-        if (archivos.length > 0) {
-            for (let i = 0; i < archivos.length; i++) {
-                btn.textContent = `Subiendo entregable ${i + 1} de ${archivos.length}...`;
-                const fileObj = await archivoABase64(archivos[i]);
-                await fetch(API_URL, {
-                    method: "POST",
-                    body: JSON.stringify({
-                        accion: "subir_archivo_diseno_individual",
-                        folioOM: ticketInternoActivo.ID_Ticket_Int,
-                        subcarpeta: "Entregables_CAD",
-                        archivo: fileObj
-                    })
-                });
-            }
-        }
-
-        const res = await fetch(API_URL, {
-            method: "POST",
-            body: JSON.stringify({
-                accion: "responder_ticket_interno_cad",
-                idTicket: ticketInternoActivo.ID_Ticket_Int,
-                usuario: usuarioActual,
-                mensaje: `${msg} [Fecha compromiso: ${fechaCompromiso}]`,
-                fechaCompromiso: fechaCompromiso,
-                nuevoEstado: nuevoEstado
-            })
-        });
-        const data = await res.json();
-        if (data.exito) {
-            alert("✅ Respuesta y fecha compromiso guardadas.");
-            document.getElementById("txtMsgCadInt").value = "";
-            document.getElementById("archivosEntregablesInt").value = "";
-            document.getElementById("panelTicketInterno").style.display = "none";
-            await cargarTicketsInternosCad();
-        }
-    } catch (e) {
-        alert("⚠️ Error: " + e.message);
-    } finally {
-        btn.disabled = false;
-        btn.textContent = "💾 Confirmar Fecha / Enviar Respuesta y Archivos";
-    }
-}
-
-cargarTickets();
-cargarTicketsInternosCad();
+    btn.disabled =

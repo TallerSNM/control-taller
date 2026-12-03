@@ -1,19 +1,17 @@
-﻿let omSeleccionada = null;
+﻿const usuarioActual = JSON.parse(sessionStorage.getItem("sesionTaller")).nombre;
+let omSeleccionada = null;
 let todasRequisiciones = [];
 let todosPasosCam = [];
 
 async function cargarDatosPlaneacion() {
     const tbody = document.getElementById("tablaOrdenesPlan");
     try {
-        const [resOm, resReq, resCam] = await Promise.all([
-            fetch(`${API_URL}?tabla=ordenes`),
-            fetch(`${API_URL}?tabla=requisiciones`),
-            fetch(`${API_URL}?tabla=operaciones_cam`)
-        ]);
+        const todo = await cargarTodoTaller();
+        mostrarBannerEcoGlobal(todo.ordenes, "Planeacion", usuarioActual, cargarDatosPlaneacion);
 
-        const ordenes = await resOm.json();
-        todasRequisiciones = await resReq.json();
-        todosPasosCam = await resCam.json();
+        const ordenes = todo.ordenes || [];
+        todasRequisiciones = todo.requisiciones || [];
+        todosPasosCam = todo.operaciones_cam || [];
 
         const relevantes = ordenes.filter(o =>
             o.Estado_General === "En Planeación / Espera Material" ||
@@ -197,8 +195,8 @@ async function darIngresoARack(mat) {
 }
 
 async function refrescarRequisicionesOM() {
-    const resReq = await fetch(`${API_URL}?tabla=requisiciones`);
-    todasRequisiciones = await resReq.json();
+    const todo = await cargarTodoTaller();
+    todasRequisiciones = todo.requisiciones || [];
     renderizarTablaMaterialesOM();
 }
 

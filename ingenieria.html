@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ingeniería - Revisión, Control de Cambios y Liberación</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Ingeniería - Revisión y Edición Técnica</title>
     <script>
         const sesion = sessionStorage.getItem("sesionTaller");
         if (!sesion) window.location.replace("index.html");
@@ -42,7 +45,7 @@
         }
 
         .contenedor {
-            max-width: 1240px;
+            max-width: 1200px;
             margin: 25px auto;
             padding: 0 20px;
         }
@@ -74,7 +77,7 @@
         }
 
         .btn {
-            padding: 8px 13px;
+            padding: 8px 14px;
             border: none;
             border-radius: 6px;
             cursor: pointer;
@@ -101,44 +104,22 @@
             background: #d97706;
         }
 
-        .btn-morado {
-            background: #7c3aed;
-        }
-
         .btn-gris {
             background: #64748b;
         }
 
-        .badge {
-            padding: 4px 8px;
-            border-radius: 6px;
-            font-weight: 600;
-            font-size: 12px;
-        }
-
-        .bg-rev {
-            background: #e0e7ff;
-            color: #3730a3;
-        }
-
-        .bg-edit {
-            background: #fef3c7;
-            color: #92400e;
-        }
-
-        .bg-stop {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-
-        .bg-ok {
-            background: #dcfce7;
-            color: #166534;
-        }
-
         .panel-revision {
             display: none;
-            border-top: 4px solid #7c3aed;
+            border-top: 4px solid #0d9488;
+        }
+
+        .seccion-titulo {
+            background: #f8fafc;
+            padding: 10px 14px;
+            border-left: 4px solid #0d9488;
+            margin: 22px 0 12px 0;
+            font-weight: bold;
+            color: #0f172a;
         }
 
         .grid-form {
@@ -164,173 +145,173 @@
             margin-bottom: 4px;
         }
 
-        .seccion-titulo {
-            background: #f8fafc;
-            padding: 10px 14px;
-            border-left: 4px solid #7c3aed;
-            margin: 22px 0 12px 0;
-            font-weight: bold;
-            color: #0f172a;
+        .caja-checkout {
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 10px;
         }
 
-        .caja-checkout {
-            background: #f5f3ff;
-            border: 1px solid #ddd6fe;
-            padding: 16px;
+        .caja-checkin {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            padding: 15px;
             border-radius: 8px;
-            margin-bottom: 18px;
+            margin-top: 10px;
+            display: none;
+        }
+
+        .badge {
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 12px;
+        }
+
+        .bg-edicion {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .bg-revision {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .bg-duda {
+            background: #fee2e2;
+            color: #991b1b;
         }
     </style>
 </head>
 <body>
 
     <div class="navbar">
-        <h2>⚙️ Ingeniería — Revisión Técnica, Liberación y Control de Cambios</h2>
-        <button class="btn-volver" onclick="window.location.href='menu.html'">⬅ Volver al Menú</button>
+        <h2>📐 Ingeniería — Revisión y Edición Técnica</h2>
+        <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
     </div>
 
     <div class="contenedor">
-        <!-- SECCIÓN 1: PAQUETES PENDIENTES DE REVISIÓN -->
+        <div class="card" style="border-left: 4px solid #dc2626;">
+            <h3 style="margin-top:0; color:#991b1b;">⚠️ Requisiciones Devueltas por Compras (Duda Técnica)</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID Req</th>
+                        <th>Orden (OM)</th>
+                        <th>Material y Medidas</th>
+                        <th>Cant.</th>
+                        <th>Duda / Historial Compras</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaDudasCompras">
+                    <tr><td colspan="6">⏳ Revisando devoluciones de Compras...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
         <div class="card">
-            <h3 style="margin-top:0;">1. Paquetes CAD / CAM Pendientes de Revisión Técnica</h3>
+            <h3 style="margin-top:0;">Paquetes Técnicos en Revisión / Edición</h3>
             <table>
                 <thead>
                     <tr>
                         <th>Ticket</th>
                         <th>Orden (OM)</th>
                         <th>Proyecto</th>
-                        <th>Entrega</th>
                         <th>Estado</th>
+                        <th>Carpeta Drive</th>
                         <th>Acción</th>
                     </tr>
                 </thead>
-                <tbody id="tablaTicketsIng">
-                    <tr><td colspan="6">Cargando paquetes en revisión...</td></tr>
+                <tbody id="tablaRevision">
+                    <tr><td colspan="6">⏳ Cargando paquetes...</td></tr>
                 </tbody>
             </table>
         </div>
 
-        <!-- PANEL REVISIÓN DE PAQUETE -->
         <div id="panelRevision" class="card panel-revision">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                <h3 id="tituloRevActivo" style="margin:0; color:#581c87;">Revisando Paquete</h3>
-                <a id="linkCarpetaDrive" href="#" target="_blank" class="btn btn-gris" style="text-decoration:none;">📂 Ver Carpeta Completa en Drive</a>
+                <h3 id="tituloRev" style="margin:0; color:#0f766e;">Auditando Paquete</h3>
+                <a id="linkDriveRev" href="#" target="_blank" class="btn" style="text-decoration:none;">📂 Abrir Carpeta en Drive</a>
             </div>
 
-            <div class="caja-checkout" style="margin-top:15px;">
-                <h4 style="margin:0 0 8px 0; color:#4c1d95;">🔒 Edición Segura de Archivos Inventor (Check-Out / Check-In)</h4>
-                <p style="margin:0 0 12px 0; font-size:13px; color:#3b0764;">
-                    Si necesitas corregir modelos o planos en Inventor, extrae los archivos a una carpeta temporal en tu escritorio (se bloquearán en Drive mientras editas). Al terminar, súbelos de vuelta.
+            <div class="seccion-titulo">1. Edición Exclusiva de Archivos Inventor (Check-Out / Check-In)</div>
+            <div id="cajaCheckOut" class="caja-checkout">
+                <p style="margin:0 0 10px 0; font-size:13px; color:#92400e;">
+                    <strong>🔒 Control de Versiones Exclusivo:</strong> Si necesitas modificar los planos o modelos 3D, haz <strong>Check-Out</strong>. Los archivos de Drive se descargarán a tu PC y se bloquearán en la nube hasta que los vuelvas a subir.
                 </p>
-                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                    <button id="btnCheckOut" class="btn btn-morado" onclick="hacerCheckOut()">📥 Check-Out: Extraer Archivos a Carpeta Temporal</button>
-                    <input type="file" id="archivosCheckIn" multiple style="display:none; max-width:320px;">
-                    <button id="btnCheckIn" class="btn btn-verde" style="display:none;" onclick="hacerCheckIn()">📤 Check-In: Subir Corregidos y Liberar</button>
-                </div>
-                <p id="msgCheckOut" style="margin:8px 0 0 0; font-size:12px; font-weight:bold; color:#6d28d9;"></p>
+                <button type="button" id="btnCheckOut" class="btn btn-naranja" onclick="realizarCheckOut()">⬇️ Descargar para Editar (Check-Out Exclusivo)</button>
             </div>
 
-            <div class="seccion-titulo">Programas CAM y Hojas de Taller (.html / .nc)</div>
+            <div id="cajaCheckIn" class="caja-checkin">
+                <p style="margin:0 0 10px 0; font-size:13px; color:#166534;">
+                    <strong>✏️ Modo Edición Activo:</strong> Los archivos originales están bloqueados en cuarentena. Cuando termines tus cambios, selecciona los archivos actualizados y súbelos para liberar el paquete.
+                </p>
+                <input type="file" id="archivosCheckIn" multiple accept=".ipt,.iam,.idw,.dwg,.pdf,.step,.stp" style="margin-bottom:10px;">
+                <p id="estadoCheckIn" style="color:#16a34a; font-weight:bold; display:none;"></p>
+                <button type="button" id="btnCheckIn" class="btn btn-verde" onclick="realizarCheckIn()">⬆️ Subir Archivos Modificados y Desbloquear (Check-In)</button>
+            </div>
+
+            <div class="seccion-titulo">2. Secuencia CAM (Hojas de Taller .html y Código .nc)</div>
+            <form id="formCamIng" class="grid-form">
+                <input type="hidden" id="editCamIdIng">
+                <div><label>Pieza *</label><input type="text" id="camPiezaIng" required></div>
+                <div><label>Paso *</label><input type="number" id="camPasoIng" min="1" required></div>
+                <div><label>Hoja Taller (.html) <span id="reqHtmlIng">*</span></label><input type="file" id="camHtmlIng" accept=".html,.htm"></div>
+                <div><label>Código CNC (.nc) <span id="reqNcIng">*</span></label><input type="file" id="camNcIng" accept=".nc,.tap,.txt,.cnc"></div>
+                <div><label>Tiempo (min) *</label><input type="number" id="camTiempoIng" min="1" required></div>
+                <div><label>Comentarios</label><input type="text" id="camComIng"></div>
+                <div style="display:flex; align-items:flex-end; gap:6px;">
+                    <button type="submit" id="btnGuardarCamIng" class="btn" style="width:100%;">➕ Agregar Paso</button>
+                    <button type="button" id="btnCancelarCamIng" class="btn btn-gris" style="display:none;" onclick="cancelarEdicionCamIng()">✖</button>
+                </div>
+            </form>
             <table>
-                <thead>
-                    <tr>
-                        <th>Pieza</th>
-                        <th>Paso</th>
-                        <th>Hoja Taller</th>
-                        <th>Código NC</th>
-                        <th>Tiempo</th>
-                        <th>Comentarios</th>
-                    </tr>
-                </thead>
+                <thead><tr><th>Pieza</th><th>Paso</th><th>Hoja</th><th>NC</th><th>Min</th><th>Comentarios</th><th>Acciones</th></tr></thead>
                 <tbody id="revTablaCam"></tbody>
             </table>
 
-            <div class="seccion-titulo">Requisiciones de Material (Validar / Ajustar antes de Liberar)</div>
-            <form id="formRevReq" class="grid-form">
-                <input type="hidden" id="revEditReqId">
-                <div><label>Material *</label><input type="text" id="revReqMaterial" required></div>
-                <div><label>Medidas en Bruto *</label><input type="text" id="revReqMedidas" required></div>
-                <div><label>Cantidad *</label><input type="number" id="revReqCantidad" min="1" required></div>
-                <div><label>Comentarios</label><input type="text" id="revReqComentarios"></div>
+            <div class="seccion-titulo">3. Requisiciones de Material (Aprobación, Edición o Solicitud de Cambio a Compras)</div>
+            <form id="formReqIng" class="grid-form">
+                <input type="hidden" id="editReqIdIng">
+                <div><label>Material *</label><input type="text" id="reqMatIng" required></div>
+                <div><label>Medidas Bruto *</label><input type="text" id="reqMedIng" required></div>
+                <div><label>Cantidad *</label><input type="number" id="reqCantIng" min="1" required></div>
+                <div><label>Comentarios</label><input type="text" id="reqComIng"></div>
                 <div style="display:flex; align-items:flex-end; gap:6px;">
-                    <button type="submit" id="btnGuardarRevReq" class="btn" style="width:100%;">➕ Agregar Material</button>
-                    <button type="button" id="btnCancelarRevReq" class="btn btn-gris" style="display:none;" onclick="cancelarEdicionRevReq()">✖</button>
+                    <button type="submit" id="btnGuardarReqIng" class="btn" style="width:100%;">➕ Pedir Material</button>
+                    <button type="button" id="btnCancelarReqIng" class="btn btn-gris" style="display:none;" onclick="cancelarEdicionReqIng()">✖</button>
                 </div>
             </form>
-
             <table>
-                <thead>
-                    <tr>
-                        <th>ID Req</th>
-                        <th>Material</th>
-                        <th>Medidas</th>
-                        <th>Cant.</th>
-                        <th>Comentarios</th>
-                        <th>Acciones</th>
-                    </tr>
-                </thead>
+                <thead><tr><th>ID Req</th><th>Material</th><th>Medidas</th><th>Cant.</th><th>Estado Actual</th><th>Comentarios</th><th>Acciones</th></tr></thead>
                 <tbody id="revTablaReq"></tbody>
             </table>
 
-            <div style="margin-top:25px; background:#f8fafc; padding:20px; border-radius:8px; border:1px solid #cbd5e1;">
-                <h4 style="margin-top:0;">Dictamen Técnico de Ingeniería</h4>
-                <label>Observaciones (Obligatorio si se rechaza y devuelve a CAD)</label>
-                <textarea id="txtObservacionesIng" rows="2" placeholder="Ej. Ajustar tolerancia en barrenos de Ø 12 mm antes de liberar..."></textarea>
-                <div style="display:flex; gap:12px; margin-top:15px; flex-wrap:wrap;">
-                    <button id="btnAprobarIng" class="btn btn-verde" style="padding:12px 20px; font-size:14px;" onclick="aprobarPaquete()">
-                        ✅ Aprobar Paquete y Liberar a Planeación
-                    </button>
-                    <button id="btnRechazarIng" class="btn btn-rojo" style="padding:12px 20px; font-size:14px;" onclick="rechazarPaquete()">
-                        ❌ Rechazar y Devolver a CAD
-                    </button>
-                </div>
-            </div>
-        </div>
+            <div class="seccion-titulo">4. Dictamen Final de Ingeniería</div>
+            <label>Observaciones para CAD (obligatorio solo si rechazas el paquete):</label>
+            <textarea id="obsIngenieria" rows="2" placeholder="Ej. Corregir chaflán en cara B o ajustar profundidad de rosca..."></textarea>
 
-        <!-- SECCIÓN 2: CONTROL DE REQUISICIONES YA LIBERADAS (DUDAS COMPRAS & STOP-ORDER) -->
-        <div class="card">
-            <h3 style="margin-top:0; color:#b45309;">2. Control de Requisiciones Liberadas (Dudas de Compras y Solicitudes de Modificación)</h3>
-            <p style="font-size:13px; color:#475569; margin-top:0;">
-                Las requisiciones ya liberadas están bloqueadas para evitar compras duplicadas. Si necesitas cambiar o cancelar algo, presiona <strong>🛑 Solicitar Modificación</strong> para detener la compra primero.
-            </p>
-            <div style="overflow-x:auto;">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>ID Req</th>
-                            <th>Orden (OM)</th>
-                            <th>Material</th>
-                            <th>Medidas</th>
-                            <th>Cant.</th>
-                            <th>Estatus Actual</th>
-                            <th>Historial / Dudas Compras</th>
-                            <th>Acción Ingeniería</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tablaControlReq">
-                        <tr><td colspan="8">Cargando requisiciones liberadas...</td></tr>
-                    </tbody>
-                </table>
+            <div style="display:flex; gap:15px; justify-content:flex-end; margin-top:20px;">
+                <button type="button" class="btn btn-rojo" onclick="dictaminar('rechazar')">❌ Rechazar y Devolver a CAD</button>
+                <button type="button" id="btnAprobarIng" class="btn btn-verde" onclick="dictaminar('aprobar')">✅ Aprobar Paquete y Liberar a Planeación</button>
             </div>
-        </div>
-
-        <!-- PANEL EDICIÓN AUTORIZADA O RESPUESTA A DUDA DE COMPRAS -->
-        <div id="panelResolverReq" class="card" style="display:none; border-top:4px solid #d97706;">
-            <h3 id="tituloResolverReq" style="margin-top:0; color:#b45309;">Resolver Duda / Aplicar Modificación Autorizada</h3>
-            <p id="historialResolverReq" style="background:#fffbeb; border:1px solid #fde68a; padding:10px; border-radius:6px; font-size:13px;"></p>
-            <form id="formResolverReq" class="grid-form">
-                <div><label>Material *</label><input type="text" id="resMaterial" required></div>
-                <div><label>Medidas en Bruto *</label><input type="text" id="resMedidas" required></div>
-                <div><label>Cantidad *</label><input type="number" id="resCantidad" min="1" required></div>
-                <div><label>Respuesta / Aclaración para Compras *</label><input type="text" id="resRespuesta" placeholder="Ej. Se autoriza cambio a 2 1/8' o mantener medida" required></div>
-                <div style="display:flex; align-items:flex-end;">
-                    <button type="submit" id="btnEnviarResReq" class="btn btn-verde" style="width:100%; padding:10px;">✅ Guardar y Devolver a Compras</button>
-                </div>
-            </form>
         </div>
     </div>
 
-    <script src="config.js"></script>
-    <script src="ingenieria.js"></script>
+    <script>
+        (function () {
+            const s = document.createElement("script");
+            s.src = "config.js?v=" + Date.now();
+            s.onload = function () {
+                const s2 = document.createElement("script");
+                s2.src = "ingenieria.js?v=" + Date.now();
+                document.body.appendChild(s2);
+            };
+            document.body.appendChild(s);
+        })();
+    </script>
 </body>
 </html>
