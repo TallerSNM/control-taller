@@ -32,6 +32,8 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
         }
 
         .btn-volver {
@@ -45,7 +47,7 @@
         }
 
         .contenedor {
-            max-width: 1200px;
+            max-width: 1220px;
             margin: 25px auto;
             padding: 0 20px;
         }
@@ -91,8 +93,8 @@
             background: #16a34a;
         }
 
-        .btn-naranja {
-            background: #d97706;
+        .btn-gris {
+            background: #64748b;
         }
 
         .panel-piso {
@@ -100,13 +102,21 @@
             border-top: 4px solid #16a34a;
         }
 
-        .badge-rack {
-            background: #f3e8ff;
-            color: #6b21a8;
+        .badge {
             padding: 4px 8px;
             border-radius: 6px;
             font-weight: bold;
             font-size: 12px;
+        }
+
+        .bg-prod {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .bg-parcial {
+            background: #fef3c7;
+            color: #92400e;
         }
 
         .grid-form {
@@ -137,40 +147,56 @@
 
     <div class="navbar">
         <h2>⚙️ Producción en Piso — Ejecución y Reporte de Avance</h2>
-        <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
+        <div style="display:flex; gap:10px;">
+            <button class="btn" style="background:#0d9488;" onclick="window.location.href='disenos.html?v=' + Date.now()">📁 Ver Diseños (PDM)</button>
+            <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
+        </div>
     </div>
 
     <div class="contenedor">
         <div class="card">
-            <h3 style="margin-top:0;">Órdenes Programadas / En Maquinado</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Folio OM</th>
-                        <th>Cliente</th>
-                        <th>Proyecto</th>
-                        <th>Cant.</th>
-                        <th>Entrega</th>
-                        <th>Programación</th>
-                        <th>Ubicación Material (Rack)</th>
-                        <th>Estado</th>
-                        <th>Acción</th>
-                    </tr>
-                </thead>
-                <tbody id="tablaOrdenesPiso">
-                    <tr><td colspan="9">⏳ Cargando órdenes en piso...</td></tr>
-                </tbody>
-            </table>
+            <h3 style="margin-top:0;">Órdenes Liberadas a Producción</h3>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Folio OM</th>
+                            <th>Cliente</th>
+                            <th>Proyecto</th>
+                            <th>Cant.</th>
+                            <th>Programación</th>
+                            <th>Avance Actual</th>
+                            <th>Estado</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaOrdenesProd">
+                        <tr><td colspan="8">⏳ Cargando órdenes en piso...</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
 
         <div id="panelEjecucion" class="card panel-piso">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                <h3 id="tituloOrdenPiso" style="margin:0; color:#15803d;">Ejecutando Orden</h3>
-                <a id="linkCarpetaPlanos" href="#" target="_blank" class="btn" style="text-decoration:none;">📂 Ver Planos y Modelos 3D en Drive</a>
-            </div>
-            <p id="infoMaterialRack" style="background:#f3e8ff; color:#581c87; padding:10px 14px; border-radius:8px; font-size:13px; margin-top:12px;"></p>
+            <h3 id="tituloOmProd" style="margin-top:0; color:#15803d;">Ejecutando Orden</h3>
 
-            <h4 style="margin-bottom:5px;">1. Secuencia de Operaciones CAM (Hojas de Taller y Programas NC)</h4>
+            <div id="archivosPlanosProd" style="background:#eff6ff; border:1px solid #bfdbfe; padding:12px; border-radius:8px; margin-bottom:16px; font-size:13px;"></div>
+
+            <h4 style="margin-bottom:5px;">1. Material Etiquetado en Rack</h4>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Etiqueta</th>
+                        <th>Material</th>
+                        <th>Medidas</th>
+                        <th>Cantidad</th>
+                        <th>Ubicación en Rack</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaMatProd"></tbody>
+            </table>
+
+            <h4 style="margin:20px 0 5px 0;">2. Secuencia de Operaciones CAM (Hojas de Taller y Programas NC)</h4>
             <table>
                 <thead>
                     <tr>
@@ -182,32 +208,33 @@
                         <th>Setup / Comentarios</th>
                     </tr>
                 </thead>
-                <tbody id="tablaCamPiso"></tbody>
+                <tbody id="tablaCamProd"></tbody>
             </table>
 
-            <h4 style="margin:25px 0 5px 0;">2. Reporte de Avance de Producción</h4>
+            <h4 style="margin:25px 0 5px 0;">3. Reporte de Avance de Producción</h4>
             <div class="grid-form" style="background:#f8fafc; padding:15px; border-radius:8px; border:1px solid #e2e8f0;">
                 <div>
                     <label>Piezas Buenas Terminadas *</label>
-                    <input type="number" id="pzasBuenas" min="0" value="0">
+                    <input type="number" id="txtBuenas" min="0" value="0">
                 </div>
                 <div>
-                    <label>Piezas Scrap / Retrabajo</label>
-                    <input type="number" id="pzasScrap" min="0" value="0">
+                    <label>Piezas Scrap / Retrabajo *</label>
+                    <input type="number" id="txtScrap" min="0" value="0">
                 </div>
                 <div>
                     <label>Estado en Piso *</label>
-                    <select id="estadoPiso">
-                        <option value="En Maquinado">En Maquinado (Parcial)</option>
+                    <select id="selEstadoProd">
+                        <option value="En Producción (Parcial)">En Producción (Parcial)</option>
+                        <option value="En Producción">En Producción (En Curso)</option>
                         <option value="Terminado / Calidad">✅ Terminado / Listo para Entrega</option>
                     </select>
                 </div>
                 <div>
                     <label>Notas del Turno</label>
-                    <input type="text" id="notasTurno" placeholder="Ej. Terminado paso 1 en Haas VF2">
+                    <input type="text" id="txtNotasProd" placeholder="Ej. Terminado paso 1 en Haas VF2">
                 </div>
             </div>
-            <button type="button" id="btnReportarPiso" class="btn btn-verde" style="margin-top:15px; padding:11px 20px;" onclick="reportarAvancePiso()">💾 Guardar Reporte de Producción</button>
+            <button type="button" id="btnGuardarProd" class="btn btn-verde" style="margin-top:15px; padding:11px 20px;" onclick="guardarReporteProduccion()">💾 Guardar Reporte de Producción</button>
         </div>
     </div>
 

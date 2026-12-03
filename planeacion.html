@@ -4,14 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <meta http-equiv="Pragma" content="no-cache">
-    <meta http-equiv="Expires" content="0">
-    <title>Planeación - Control de Material y Programación</title>
+    <title>Planeación y Control de Piso - Taller</title>
     <script>
         const sesion = sessionStorage.getItem("sesionTaller");
         if (!sesion) window.location.replace("index.html");
         const usr = JSON.parse(sesion);
-        if (!usr.permisos["Planeacion"]) window.location.replace("menu.html");
+        if (!usr.permisos["Planeacion"] && !usr.permisos["Produccion"]) window.location.replace("menu.html");
     </script>
     <style>
         * {
@@ -32,6 +30,8 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
         }
 
         .btn-volver {
@@ -45,7 +45,7 @@
         }
 
         .contenedor {
-            max-width: 1200px;
+            max-width: 1280px;
             margin: 25px auto;
             padding: 0 20px;
         }
@@ -76,14 +76,6 @@
             color: #334155;
         }
 
-        select, input {
-            padding: 7px;
-            border: 1px solid #cbd5e1;
-            border-radius: 6px;
-            font-size: 13px;
-            width: 100%;
-        }
-
         .btn {
             padding: 7px 12px;
             border: none;
@@ -95,6 +87,11 @@
             font-size: 12px;
         }
 
+            .btn:disabled {
+                background: #94a3b8;
+                cursor: not-allowed;
+            }
+
         .btn-verde {
             background: #16a34a;
         }
@@ -103,8 +100,12 @@
             background: #d97706;
         }
 
-        .btn-morado {
-            background: #7c3aed;
+        .btn-rojo {
+            background: #dc2626;
+        }
+
+        .btn-gris {
+            background: #64748b;
         }
 
         .badge {
@@ -114,147 +115,347 @@
             font-size: 12px;
         }
 
-        .bg-ok {
+        .bg-rev {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .bg-rack {
             background: #dcfce7;
             color: #166534;
         }
 
         .bg-parcial {
-            background: #ffedd5;
-            color: #9a3412;
+            background: #e0f2fe;
+            color: #0369a1;
         }
 
-        .bg-espera {
-            background: #fef3c7;
-            color: #92400e;
+        .bg-prod {
+            background: #dbeafe;
+            color: #1e40af;
         }
 
-        .bg-cliente {
-            background: #e0e7ff;
-            color: #3730a3;
-        }
-
-        @media print {
-            body * {
-                visibility: hidden;
-            }
-
-            #areaEtiquetaImprimir, #areaEtiquetaImprimir * {
-                visibility: visible;
-            }
-
-            #areaEtiquetaImprimir {
-                position: fixed;
-                left: 0;
-                top: 0;
-                width: 100%;
-                border: 2px solid #000;
-                padding: 20px;
-            }
-        }
-
-        #areaEtiquetaImprimir {
+        .modal-panel {
             display: none;
-            background: white;
-            border: 2px dashed #0f172a;
-            padding: 20px;
-            border-radius: 10px;
-            margin-bottom: 20px;
+            border-top: 4px solid #2563eb;
+        }
+
+        .grid-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 9px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 4px;
+        }
+
+        .seccion-piso {
+            background: #f8fafc;
+            padding: 10px 14px;
+            border-left: 4px solid #0f172a;
+            margin: 18px 0 10px 0;
+            font-weight: bold;
+            color: #0f172a;
+        }
+
+        .caja-planos {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            padding: 14px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .caja-scrap {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            padding: 14px;
+            border-radius: 8px;
+            margin-top: 16px;
         }
     </style>
 </head>
 <body>
 
     <div class="navbar">
-        <h2>📅 Planeación — Control de Material en Rack y Programación</h2>
+        <h2>📅 Planeación, Materiales y Control de Piso</h2>
         <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
     </div>
 
     <div class="contenedor">
-        <div id="areaEtiquetaImprimir">
-            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #000; padding-bottom:10px;">
-                <h2 style="margin:0;">🏷️ ETIQUETA DE IDENTIFICACIÓN DE MATERIAL</h2>
-                <button class="btn" onclick="window.print()">🖨️ Imprimir Etiqueta</button>
+        <!-- 1. FILTRO DE SOBRANTES -->
+        <div class="card">
+            <h3 style="margin-top:0; color:#b45309;">1. Filtro de Sobrantes de Taller (Requisiciones Aprobadas por Ingeniería)</h3>
+            <p style="font-size:13px; color:#64748b; margin-top:-6px;">Verifica si existe sobrante físico antes de liberar la compra. Si usas sobrante total o parcial, se generará su folio de etiqueta en rack.</p>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID Req</th>
+                            <th>Orden (OM)</th>
+                            <th>Material</th>
+                            <th>Medidas</th>
+                            <th>Cant. Total</th>
+                            <th>Comentarios / Origen</th>
+                            <th>Decisión Planeación</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaSobrantes">
+                        <tr><td colspan="7">⏳ Cargando requisiciones...</td></tr>
+                    </tbody>
+                </table>
             </div>
-            <div id="contenidoEtiqueta" style="margin-top:15px; font-size:16px; line-height:1.6;"></div>
         </div>
 
-        <div class="card" style="border-top: 4px solid #d97706;">
-            <h3 style="margin-top:0; color:#b45309;">1. Revisión de Sobrante en Taller (Antes de Comprar)</h3>
-            <p style="font-size:13px; color:#64748b;">Si el sobrante cubre solo una parte, indica cuántas piezas cubres con sobrante: el sistema etiquetará ese lote y enviará automáticamente el faltante a Compras.</p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>ID Req</th>
-                        <th>Orden (OM)</th>
-                        <th>Material</th>
-                        <th>Medidas Bruto</th>
-                        <th>Cant. Total</th>
-                        <th>Decisión de Sobrante</th>
-                    </tr>
-                </thead>
-                <tbody id="tablaSobrantes">
-                    <tr><td colspan="6">⏳ Cargando materiales por revisar...</td></tr>
-                </tbody>
-            </table>
+        <div id="panelSobrante" class="card modal-panel">
+            <h3 id="tituloSobrante" style="margin-top:0; color:#1e40af;">Asignar Sobrante Físico</h3>
+            <form id="formSobrante" class="grid-form">
+                <div>
+                    <label>Cantidad cubierta con Sobrante *</label>
+                    <input type="number" id="sobCantidad" min="1" required>
+                </div>
+                <div>
+                    <label>Ubicación en Rack / Estante *</label>
+                    <input type="text" id="sobRack" placeholder="Ej. Rack A - Nivel 2" required>
+                </div>
+                <div style="display:flex; align-items:flex-end; gap:8px;">
+                    <button type="submit" id="btnConfirmarSobrante" class="btn btn-verde">🏷️ Generar Etiqueta y Reservar</button>
+                    <button type="button" class="btn btn-gris" onclick="document.getElementById('panelSobrante').style.display='none'">Cancelar</button>
+                </div>
+            </form>
         </div>
 
-        <div class="card" style="border-top: 4px solid #7c3aed;">
-            <h3 style="margin-top:0; color:#5b21b6;">2. Recepción de Material, Entregas Parciales y Etiquetado en Rack</h3>
-            <p style="font-size:13px; color:#64748b;">Registra ingresos completos o parciales. Cada ingreso genera un folio de etiqueta único y actualiza la ubicación en rack.</p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>ID Req</th>
-                        <th>Orden (OM)</th>
-                        <th>Material / Medidas</th>
-                        <th>Avance Recibido</th>
-                        <th>Origen / Estado</th>
-                        <th>Ingreso Hoy (Pzas)</th>
-                        <th>Ubicación en Rack</th>
-                        <th>Acción</th>
-                    </tr>
-                </thead>
-                <tbody id="tablaRecepcionRack">
-                    <tr><td colspan="8">⏳ Cargando materiales en tránsito / rack...</td></tr>
-                </tbody>
-            </table>
+        <!-- 2. RECEPCIÓN DE MATERIAL EN RACK -->
+        <div class="card">
+            <h3 style="margin-top:0; color:#0369a1;">2. Recepción de Material a Rack (Compras o Material de Cliente)</h3>
+            <p style="font-size:13px; color:#64748b; margin-top:-6px;">Registra entregas completas o parciales. Cada ingreso genera un folio único de etiqueta (MAT-2026-XXX).</p>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID Req</th>
+                            <th>Orden (OM)</th>
+                            <th>Origen</th>
+                            <th>Material / Medidas</th>
+                            <th>Avance Recibido</th>
+                            <th>Estado Actual</th>
+                            <th>Etiquetas / Ubicación</th>
+                            <th>Ingreso</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaRecepcion">
+                        <tr><td colspan="8">⏳ Cargando materiales en tránsito...</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
 
-        <div class="card" style="border-top: 4px solid #16a34a;">
-            <h3 style="margin-top:0; color:#15803d;">3. Programación de Órdenes en Máquinas</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Folio OM</th>
-                        <th>Cliente</th>
-                        <th>Proyecto</th>
-                        <th>Cant.</th>
-                        <th>Entrega</th>
-                        <th>Estado Material</th>
-                        <th>Estado Orden</th>
-                        <th>Asignación Máquina / Fecha</th>
-                        <th>Acción</th>
-                    </tr>
-                </thead>
-                <tbody id="tablaPlaneacion">
-                    <tr><td colspan="9">⏳ Cargando órdenes...</td></tr>
-                </tbody>
-            </table>
+        <div id="panelRecepcion" class="card modal-panel">
+            <h3 id="tituloRecepcion" style="margin-top:0; color:#0369a1;">Registrar Ingreso Físico a Rack</h3>
+            <form id="formRecepcion" class="grid-form">
+                <div>
+                    <label>Cantidad Recibida Hoy *</label>
+                    <input type="number" id="recCantidad" min="1" required>
+                </div>
+                <div>
+                    <label>Ubicación Física en Rack *</label>
+                    <input type="text" id="recRack" placeholder="Ej. Rack B - Charola 4" required>
+                </div>
+                <div style="display:flex; align-items:flex-end; gap:8px;">
+                    <button type="submit" id="btnConfirmarRecepcion" class="btn btn-verde">🏷️ Etiquetar e Ingresar</button>
+                    <button type="button" class="btn btn-gris" onclick="document.getElementById('panelRecepcion').style.display='none'">Cancelar</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- 3. PROGRAMACIÓN DE MÁQUINAS Y CONTROL EN PISO -->
+        <div class="card">
+            <h3 style="margin-top:0; color:#1e40af;">3. Programación de Máquinas, Ejecución en Piso y Control de Scrap</h3>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Orden (OM)</th>
+                            <th>Cliente / Proyecto</th>
+                            <th>Cant.</th>
+                            <th>Entrega</th>
+                            <th>Materiales en Rack</th>
+                            <th>Avance Actual</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaOrdenesPlan">
+                        <tr><td colspan="8">⏳ Cargando órdenes...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- PANEL PROGRAMAR MÁQUINA -->
+        <div id="panelProgramar" class="card modal-panel">
+            <h3 id="tituloProgramar" style="margin-top:0; color:#166534;">Asignar Máquina y Liberar a Piso</h3>
+            <div class="grid-form">
+                <div>
+                    <label>Tipo de Liberación *</label>
+                    <select id="selTipoLib">
+                        <option value="En Producción">✅ Liberación Total (Todo el material en rack)</option>
+                        <option value="En Producción Parcial">⚡ Liberación Parcial (Arrancar con parcialidad recibida)</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Máquina Asignada *</label>
+                    <input type="text" id="txtMaquina" placeholder="Ej. Centro Maquinado Haas VF-2" required>
+                </div>
+                <div>
+                    <label>Fecha Inicio Programada *</label>
+                    <input type="date" id="txtFechaInicio" required>
+                </div>
+                <div>
+                    <label>Notas / Turno</label>
+                    <input type="text" id="txtNotasPlan" placeholder="Turno matutino, prioridad alta">
+                </div>
+            </div>
+            <div style="margin-top:14px; display:flex; gap:10px;">
+                <button type="button" id="btnGuardarProg" class="btn btn-verde" onclick="guardarProgramacion()">🚀 Liberar Orden a Piso</button>
+                <button type="button" class="btn btn-gris" onclick="document.getElementById('panelProgramar').style.display='none'">Cancelar</button>
+            </div>
+        </div>
+
+        <!-- PANEL EJECUCIÓN EN PISO / PLANOS / SOPORTE URGENTE / AVANCE Y SCRAP -->
+        <div id="panelEjecucionPiso" class="card modal-panel" style="border-top-color:#16a34a;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <h3 id="tituloOmPiso" style="margin:0; color:#1e40af;">Ejecución en Piso</h3>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-rojo" onclick="abrirModalSoporteUrgente()">🚨 Soporte Urgente Máquina / Retrabajo (1 uso)</button>
+                    <button type="button" class="btn btn-gris" onclick="document.getElementById('panelEjecucionPiso').style.display='none'">✖ Cerrar Panel</button>
+                </div>
+            </div>
+
+            <!-- MODAL INTERNO SOPORTE URGENTE MÁQUINA -->
+            <div id="boxSoporteUrgente" style="display:none; background:#fef2f2; border:2px solid #dc2626; border-radius:10px; padding:16px; margin-top:14px;">
+                <h4 style="margin:0 0 8px 0; color:#991b1b;">🚨 Solicitar Programa Temporal de Retrabajo a CAD/CAM (Prioridad Paro de Máquina)</h4>
+                <p style="font-size:12px; color:#7f1d1d; margin:0 0 10px 0;">Este programa temporal es de un solo uso y no alterará la versión aprobada del diseño maestro.</p>
+                <div class="grid-form">
+                    <div>
+                        <label>Paso Afectado *</label>
+                        <select id="urgPasoAfectado"></select>
+                    </div>
+                    <div>
+                        <label>Motivo del Paro *</label>
+                        <select id="urgMotivo">
+                            <option value="Herramienta rota / Rescate de pieza">Herramienta rota / Rescate de pieza</option>
+                            <option value="Ajuste de RPM / Avance en máquina">Ajuste de RPM / Avance en máquina</option>
+                            <option value="Brincar operaciones ya ejecutadas">Brincar operaciones ya ejecutadas</option>
+                            <option value="Otro ajuste temporal">Otro ajuste temporal</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Detalle exacto para CAD/CAM *</label>
+                        <input type="text" id="urgDetalle" placeholder="Ej. Se quebró cortador 1/2 en caja central, continuar desde Z-12mm">
+                    </div>
+                </div>
+                <div style="margin-top:10px; display:flex; gap:8px;">
+                    <button type="button" id="btnEnviarUrgente" class="btn btn-rojo" onclick="enviarSolicitudUrgenteMaquina()">🚨 Enviar Alerta Inmediata a CAD/CAM</button>
+                    <button type="button" class="btn btn-gris" onclick="document.getElementById('boxSoporteUrgente').style.display='none'">Cancelar</button>
+                </div>
+            </div>
+
+            <div class="seccion-piso">1. Planos, Hojas de Taller y Programas Temporales de Retrabajo</div>
+            <div id="archivosPlanosPiso" class="caja-planos"></div>
+
+            <div class="seccion-piso">2. Material Etiquetado en Rack</div>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Folio Etiqueta</th>
+                            <th>Material</th>
+                            <th>Medidas</th>
+                            <th>Cant. en Rack</th>
+                            <th>Ubicación Física</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaMatPiso"></tbody>
+                </table>
+            </div>
+
+            <div class="seccion-piso">3. Ruta de Fabricación (Material Ligado por Paso, CNC, Convencional y Manual)</div>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Tipo / Pieza</th>
+                            <th>Paso</th>
+                            <th>Material Ligado</th>
+                            <th>Hoja / Plano / Ref.</th>
+                            <th>Código NC</th>
+                            <th>Tiempo Est.</th>
+                            <th>Comentarios / Setup</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaCamPiso"></tbody>
+                </table>
+            </div>
+
+            <div class="seccion-piso">4. Reporte de Avance y Manejo de Scrap (Sin regresar a CAD/CAM si el diseño está bien)</div>
+            <div class="grid-form">
+                <div><label>Piezas Buenas Terminadas *</label><input type="number" id="txtBuenasPiso" min="0" value="0"></div>
+                <div><label>Piezas Scrap / Dañadas *</label><input type="number" id="txtScrapPiso" min="0" value="0" onchange="toggleCajaReposicionScrap()"></div>
+                <div>
+                    <label>Estado de la Orden *</label>
+                    <select id="selEstadoPiso">
+                        <option value="En Producción">🔄 En Proceso (Sigue en máquina)</option>
+                        <option value="Terminado / Listo Entrega">✅ Terminado (100% Piezas Completas)</option>
+                    </select>
+                </div>
+                <div><label>Notas de Turno</label><input type="text" id="txtNotasPiso" placeholder="Sin novedades / acabado OK"></div>
+            </div>
+
+            <!-- REPOSICIÓN AUTOMÁTICA DE MATERIAL POR SCRAP -->
+            <div id="cajaReposicionScrap" class="caja-scrap" style="display:none;">
+                <strong style="color:#991b1b;">⚠️ Reposición de Material por Pieza Dañada (Scrap)</strong>
+                <p style="font-size:12px; color:#7f1d1d; margin:4px 0 10px 0;">
+                    Si el programa y diseño están bien, solicita aquí la reposición del material en bruto directo a Planeación/Compras sin molestar a CAD/CAM.
+                </p>
+                <div class="grid-form">
+                    <div>
+                        <label>Paso donde ocurrió el daño *</label>
+                        <select id="scrapPasoSelect"></select>
+                    </div>
+                    <div>
+                        <label>Material a Reponer (REQ-XXX) *</label>
+                        <select id="scrapMaterialSelect"></select>
+                    </div>
+                    <div>
+                        <label>Motivo del Scrap *</label>
+                        <input type="text" id="scrapMotivoInput" placeholder="Ej. Error de cero pieza en setup, se dañó 1 pieza">
+                    </div>
+                    <div style="display:flex; align-items:flex-end;">
+                        <button type="button" id="btnPedirReposicionScrap" class="btn btn-rojo" style="width:100%;" onclick="solicitarReposicionScrapPiso()">🔄 Generar Requisición de Reposición</button>
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" id="btnGuardarAvancePiso" class="btn btn-verde" style="margin-top:15px; padding:11px 20px;" onclick="guardarReporteAvancePiso()">💾 Guardar Reporte de Avance</button>
         </div>
     </div>
 
-    <script>
-        (function () {
-            const s = document.createElement("script");
-            s.src = "config.js?v=" + Date.now();
-            s.onload = function () {
-                const s2 = document.createElement("script");
-                s2.src = "planeacion.js?v=" + Date.now();
-                document.body.appendChild(s2);
-            };
-            document.body.appendChild(s);
-        })();
-    </script>
+    <script src="config.js"></script>
+    <script src="planeacion.js"></script>
 </body>
 </html>

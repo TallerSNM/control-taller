@@ -114,6 +114,7 @@
         <div id="gridModulos" class="grid-modulos"></div>
     </div>
 
+    <script src="config.js"></script>
     <script>
         (function iniciarMenu() {
             const sesionGuardada = sessionStorage.getItem("sesionTaller");
@@ -151,7 +152,7 @@
                 {
                     permiso: "CAD",
                     titulo: "Diseño CAD / CAM",
-                    descripcion: "Bandeja de tickets, programas CNC y requisición de material.",
+                    descripcion: "Bandeja de tickets, programas CNC, diseños PDM y soporte urgente.",
                     icono: "🖥️",
                     ruta: "cad.html"
                 },
@@ -171,17 +172,10 @@
                 },
                 {
                     permiso: "Planeacion",
-                    titulo: "Planeación",
-                    descripcion: "Filtro de sobrantes, etiquetado en rack y carga de máquinas.",
+                    titulo: "Planeación y Control de Piso",
+                    descripcion: "Filtro de sobrantes, rack, carga de máquinas, soporte urgente y avance/scrap.",
                     icono: "📅",
                     ruta: "planeacion.html"
-                },
-                {
-                    permiso: "Produccion",
-                    titulo: "Producción",
-                    descripcion: "Ejecución en máquina, hojas de proceso y reporte de piezas.",
-                    icono: "🏭",
-                    ruta: "produccion.html"
                 }
             ];
 
@@ -200,7 +194,7 @@
                             <p>${mod.descripcion}</p>
                         `;
                     tarjeta.onclick = () => {
-                        window.location.href = mod.ruta;
+                        window.location.href = `${mod.ruta}?v=${Date.now()}`;
                     };
                     grid.appendChild(tarjeta);
                 }
