@@ -255,7 +255,7 @@
             </div>
 
             <div style="background:#eff6ff; border:1px solid #bfdbfe; padding:12px; border-radius:8px; margin-top:14px; font-size:13px; color:#1e3a8a;">
-                <strong>💡 Flujo con <code>C:\CarpetaPuente</code>:</strong><br>
+                <strong>💡 Flujo con <code>C:\CarpetaPuente</code> (Límite técnico: máx. 18 MB por archivo individual):</strong><br>
                 1. Presiona <strong>🔒 Bloquear y Descargar a C:\CarpetaPuente</strong> (selecciona tu carpeta <code>C:\CarpetaPuente</code> cuando el navegador te lo pida).<br>
                 2. Trabaja tus archivos localmente dentro de <code>C:\CarpetaPuente\[Folio]</code>.<br>
                 3. Al terminar, presiona <strong>🔓 Liberar y Sobrescribir Servidor</strong> para subir toda tu carpeta local, reemplazar la versión anterior y eliminar la copia temporal local.
@@ -295,6 +295,9 @@
         const usuarioActual = usr.nombre;
         const esCad = !!usr.permisos["CAD"];
         const esAdmin = usuarioActual.toLowerCase() === "admin" || !!usr.permisos["Admin"];
+        const MAX_MB_ARCHIVO = 18;
+        const MAX_BYTES_ARCHIVO = MAX_MB_ARCHIVO * 1024 * 1024;
+
         let listaDisenos = [];
         let disenoSeleccionado = null;
 
@@ -318,7 +321,7 @@
         async function cargarDisenos() {
             const tbody = document.getElementById("tablaDisenos");
             try {
-                const res = await fetch(`${API_URL}?tabla=disenos_cad&t=${Date.now()}`, { cache: "no-store" });
+                const res = await fetch(`${API_URL}?tabla=disenos_cad&nocache=1&t=${Date.now()}`, { cache: "no-store" });
                 const data = await res.json();
                 if (data.error) throw new Error(data.error);
                 listaDisenos = data;
@@ -400,6 +403,7 @@
                     document.getElementById("formNuevoDiseno").reset();
                     document.getElementById("disCreadoPor").value = usuarioActual;
                     previsualizarFolio();
+                    invalidarCacheMemoriaLocal();
                     await cargarDisenos();
                     mostrarOverlay(false);
                     alert(`✅ Diseño creado con éxito:\n\n${data.folioDiseno}\n\nSubcarpetas creadas: CAD_CAM, POSTPROCESADOS, PLANOS, OTROS`);
@@ -556,6 +560,7 @@
                     await writable.close();
                 }
 
+                invalidarCacheMemoriaLocal();
                 await cargarDisenos();
                 await abrirDetalleDiseno(folio);
                 mostrarOverlay(false);
@@ -567,7 +572,7 @@
         }
 
         async function hacerCheckInPuente(folio) {
-            alert(`📂 Selecciona tu carpeta local:\n\nC:\\CarpetaPuente\n\nEl sistema leerá "${folio}", sobrescribirá las 4 subcarpetas en el servidor y eliminará la carpeta temporal local.`);
+            alert(`📂 Selecciona tu carpeta local:\n\nC:\\CarpetaPuente\n\nEl sistema validará el tamaño de tus archivos, sobrescribirá las 4 subcarpetas en el servidor y eliminará la carpeta temporal local.`);
             let dirPuente;
             try {
                 dirPuente = await window.showDirectoryPicker({ mode: "readwrite" });
@@ -575,17 +580,16 @@
                 return;
             }
 
-            mostrarOverlay(true, "🔄 Sincronizando y sobrescribiendo carpeta completa en servidor...");
+            mostrarOverlay(true, "🔍 Validando archivos locales antes de subir...");
             try {
                 const dirFolio = await dirPuente.getDirectoryHandle(folio, { create: false });
 
-                for (const sub of ["CAD_CAM", "POSTPROCESADOS", "PLANOS", "OTROS"]) {
-                    mostrarOverlay(true, `🧹 Limpiando subcarpeta remota ${sub} para sobrescritura...`);
-                    await fetch(API_URL, {
-                        method: "POST",
-                        body: JSON.stringify({ accion: "preparar_sobrescritura_diseno", folioDiseno: folio, subcarpeta: sub })
-                    });
+                // CANDADO DE SEGURIDAD: Escaneo previo de tamaño antes de tocar el servidor
+                const archivosPorSub = {};
+                const archivosExcedidos = [];
 
+                for (const sub of ["CAD_CAM", "POSTPROCESADOS", "PLANOS", "OTROS"]) {
+                    archivosPorSub[sub] = [];
                     let subHandle;
                     try {
                         subHandle = await dirFolio.getDirectoryHandle(sub, { create: false });
@@ -594,24 +598,54 @@
                     for await (const entry of subHandle.values()) {
                         if (entry.kind === "file") {
                             const file = await entry.getFile();
-                            mostrarOverlay(true, `⬆️ Subiendo a ${sub}: ${file.name}...`);
-                            const base64 = await new Promise((res, rej) => {
-                                const r = new FileReader();
-                                r.onload = () => res(r.result.split(",")[1]);
-                                r.onerror = rej;
-                                r.readAsDataURL(file);
-                            });
-
-                            await fetch(API_URL, {
-                                method: "POST",
-                                body: JSON.stringify({
-                                    accion: "subir_archivo_diseno_pdm",
-                                    folioDiseno: folio,
-                                    subcarpeta: sub,
-                                    archivo: { nombre: file.name, tipo: file.type, base64: base64 }
-                                })
-                            });
+                            if (file.size > MAX_BYTES_ARCHIVO) {
+                                const mb = (file.size / (1024 * 1024)).toFixed(1);
+                                archivosExcedidos.push(`• [${sub}] ${file.name} (${mb} MB)`);
+                            } else {
+                                archivosPorSub[sub].push(file);
+                            }
                         }
+                    }
+                }
+
+                if (archivosExcedidos.length > 0) {
+                    mostrarOverlay(false);
+                    alert(
+                        `🚫 SUBIDA BLOQUEADA POR TAMAÑO EXCEDIDO (Máximo ${MAX_MB_ARCHIVO} MB por archivo)\n\n` +
+                        `Los siguientes archivos superan el límite permitido:\n${archivosExcedidos.join("\n")}\n\n` +
+                        `El diseño en el servidor NO fue modificado y sigue protegido a tu nombre. Aligera, purga o comprime (.zip) esos archivos en C:\\CarpetaPuente\\${folio} e intenta nuevamente.`
+                    );
+                    return;
+                }
+
+                // Si todos cumplen el límite, proceder con la sobrescritura segura
+                for (const sub of ["CAD_CAM", "POSTPROCESADOS", "PLANOS", "OTROS"]) {
+                    mostrarOverlay(true, `🧹 Limpiando subcarpeta remota ${sub} para sobrescritura...`);
+                    await fetch(API_URL, {
+                        method: "POST",
+                        body: JSON.stringify({ accion: "preparar_sobrescritura_diseno", folioDiseno: folio, subcarpeta: sub })
+                    });
+
+                    const listaFiles = archivosPorSub[sub] || [];
+                    for (let idx = 0; idx < listaFiles.length; idx++) {
+                        const file = listaFiles[idx];
+                        mostrarOverlay(true, `⬆️ Subiendo a ${sub} (${idx + 1}/${listaFiles.length}): ${file.name}...`);
+                        const base64 = await new Promise((res, rej) => {
+                            const r = new FileReader();
+                            r.onload = () => res(r.result.split(",")[1]);
+                            r.onerror = rej;
+                            r.readAsDataURL(file);
+                        });
+
+                        await fetch(API_URL, {
+                            method: "POST",
+                            body: JSON.stringify({
+                                accion: "subir_archivo_diseno_pdm",
+                                folioDiseno: folio,
+                                subcarpeta: sub,
+                                archivo: { nombre: file.name, tipo: file.type, base64: base64 }
+                            })
+                        });
                     }
                 }
 
@@ -627,6 +661,7 @@
                     body: JSON.stringify({ accion: "checkin_diseno_cad", folioDiseno: folio, usuario: usuarioActual })
                 });
 
+                invalidarCacheMemoriaLocal();
                 await cargarDisenos();
                 await abrirDetalleDiseno(folio);
                 mostrarOverlay(false);
@@ -647,6 +682,7 @@
                 method: "POST",
                 body: JSON.stringify({ accion: "checkin_diseno_cad", folioDiseno: folio, usuario: usuarioActual })
             });
+            invalidarCacheMemoriaLocal();
             await cargarDisenos();
             if (disenoSeleccionado && disenoSeleccionado.Folio_Diseno === folio) {
                 await abrirDetalleDiseno(folio);

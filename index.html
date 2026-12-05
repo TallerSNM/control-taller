@@ -14,7 +14,8 @@
         }
 
         body {
-            background-color: #1e293b;
+            background-color: #0f172a;
+            background-image: radial-gradient(circle at top right, #1e293b, #0f172a);
             display: flex;
             justify-content: center;
             align-items: center;
@@ -25,23 +26,25 @@
 
         .login-box {
             background: white;
-            padding: 35px 30px;
-            border-radius: 14px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            padding: 36px 32px;
+            border-radius: 16px;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
             width: 100%;
-            max-width: 380px;
+            max-width: 390px;
             text-align: center;
+            border-top: 5px solid #2563eb;
         }
 
         h2 {
-            margin: 0 0 8px 0;
+            margin: 0 0 6px 0;
             color: #0f172a;
+            font-size: 22px;
         }
 
         p {
-            margin: 0 0 25px 0;
+            margin: 0 0 24px 0;
             color: #64748b;
-            font-size: 14px;
+            font-size: 13px;
         }
 
         .campo {
@@ -65,6 +68,12 @@
             font-size: 15px;
         }
 
+            input:focus {
+                outline: none;
+                border-color: #2563eb;
+                box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+            }
+
         button {
             width: 100%;
             padding: 12px;
@@ -72,11 +81,16 @@
             color: white;
             border: none;
             border-radius: 8px;
-            font-size: 16px;
+            font-size: 15px;
             font-weight: bold;
             cursor: pointer;
             margin-top: 5px;
+            transition: background 0.15s;
         }
+
+            button:hover {
+                background-color: #1d4ed8;
+            }
 
             button:disabled {
                 background-color: #94a3b8;
@@ -86,24 +100,23 @@
 <body>
 
     <div class="login-box">
-        <h2>🔧 Control de Taller</h2>
-        <p>Ingresa tu nombre de usuario y contraseña</p>
+        <h2>🔧 Control de Taller MES/PDM</h2>
+        <p>Ingresa tus credenciales operativas</p>
 
         <form id="formLogin">
             <div class="campo">
-                <label for="txtUsuario">Nombre</label>
-                <input type="text" id="txtUsuario" placeholder="Ej. admin" required>
+                <label for="txtUsuario">Usuario</label>
+                <input type="text" id="txtUsuario" placeholder="Ej. admin" required autocomplete="username">
             </div>
             <div class="campo">
                 <label for="txtPassword">Contraseña</label>
-                <input type="password" id="txtPassword" placeholder="••••••••" required>
+                <input type="password" id="txtPassword" placeholder="••••••••" required autocomplete="current-password">
             </div>
-            <button type="submit" id="btnEntrar">Entrar</button>
+            <button type="submit" id="btnEntrar">Iniciar Sesión</button>
         </form>
     </div>
 
     <script>
-        // Limpieza automática de caché del navegador al abrir el sistema
         (async function limpiarCacheAutomatico() {
             sessionStorage.clear();
             if ("caches" in window) {
@@ -116,6 +129,42 @@
 
         const URL_TALLER = "https://script.google.com/macros/s/AKfycbyNHqkVvSP-0MWYRoISFK7l7_jm2A9O0jhJZVJplqVtKdetIm_eVven2z0Kjb7AmMiB/exec";
 
+        function detectarDispositivoLogin() {
+            const ua = navigator.userAgent || "";
+            let so = "Windows / PC";
+            if (/Android/i.test(ua)) so = "Android Móvil/Tablet";
+            else if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) so = "iOS / iPadOS";
+            else if (/Mac/i.test(ua)) so = "MacOS";
+
+            let nav = "Navegador";
+            if (/Edg\//i.test(ua)) nav = "Edge";
+            else if (/Chrome\//i.test(ua)) nav = "Chrome";
+            else if (/Safari\//i.test(ua)) nav = "Safari";
+            else if (/Firefox\//i.test(ua)) nav = "Firefox";
+
+            return {
+                dispositivo: so,
+                navegador: nav,
+                resolucion: `${window.screen.width}x${window.screen.height}`
+            };
+        }
+
+        function registrarIntentoSilencioso(usuario, resultado) {
+            const info = detectarDispositivoLogin();
+            fetch(URL_TALLER, {
+                method: "POST",
+                keepalive: true,
+                body: JSON.stringify({
+                    accion: "registrar_intento_login",
+                    usuario: usuario,
+                    resultado: resultado,
+                    dispositivo: info.dispositivo,
+                    navegador: info.navegador,
+                    resolucion: info.resolucion
+                })
+            }).catch(() => { });
+        }
+
         document.getElementById("formLogin").addEventListener("submit", async function (e) {
             e.preventDefault();
             const usuarioInput = document.getElementById("txtUsuario").value.trim();
@@ -123,32 +172,37 @@
             const btn = document.getElementById("btnEntrar");
 
             btn.disabled = true;
-            btn.textContent = "Verificando...";
+            btn.textContent = "Verificando acceso...";
 
             try {
                 const respuesta = await fetch(`${URL_TALLER}?tabla=usuarios&v=${Date.now()}`, { cache: "no-store" });
                 const usuarios = await respuesta.json();
 
                 if (usuarios.error) {
+                    registrarIntentoSilencioso(usuarioInput, "ERROR_SERVIDOR");
                     alert("⚠️ Error en Google Sheets: " + usuarios.error);
                     return;
                 }
 
+                const usuarioExiste = usuarios.find(u => String(u.nombre).toLowerCase() === usuarioInput.toLowerCase());
                 const encontrado = usuarios.find(
                     u => String(u.nombre).toLowerCase() === usuarioInput.toLowerCase() && String(u.contrasena) === passInput
                 );
 
                 if (encontrado) {
+                    registrarIntentoSilencioso(encontrado.nombre, "LOGIN_EXITOSO");
                     sessionStorage.setItem("sesionTaller", JSON.stringify(encontrado));
                     window.location.href = `menu.html?v=${Date.now()}`;
                 } else {
+                    const motivoFallo = usuarioExiste ? "CONTRASENA_INCORRECTA" : "USUARIO_INEXISTENTE";
+                    registrarIntentoSilencioso(usuarioInput, motivoFallo);
                     alert("❌ Usuario o contraseña incorrectos.");
                 }
             } catch (error) {
                 alert("⚠️ Error de conexión: " + error.message);
             } finally {
                 btn.disabled = false;
-                btn.textContent = "Entrar";
+                btn.textContent = "Iniciar Sesión";
             }
         });
     </script>

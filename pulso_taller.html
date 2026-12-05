@@ -1,0 +1,795 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <title>Pulso Operativo en Vivo - Taller</title>
+    <script>
+        const sesion = sessionStorage.getItem("sesionTaller");
+        if (!sesion) window.location.replace("index.html");
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+
+        body {
+            background-color: #f1f5f9;
+            margin: 0;
+            padding: 0;
+            color: #0f172a;
+        }
+
+        .navbar {
+            background-color: #0f172a;
+            color: white;
+            padding: 14px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            border-bottom: 3px solid #38bdf8;
+        }
+
+            .navbar h2 {
+                margin: 0;
+                font-size: 19px;
+            }
+
+        .btn-volver {
+            background-color: #334155;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .contenedor {
+            max-width: 1340px;
+            margin: 22px auto;
+            padding: 0 20px 40px 20px;
+        }
+
+        /* BANNER PANORÁMICO DINÁMICO EN TIEMPO REAL */
+        .banner-pulso {
+            background: #0b1120;
+            color: #e2e8f0;
+            border-radius: 14px;
+            padding: 20px 22px;
+            margin-bottom: 24px;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.25);
+            border: 1px solid #1e293b;
+        }
+
+        .pulso-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        .reloj-live-badge {
+            background: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            color: #38bdf8;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-family: monospace;
+            font-size: 12px;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .punto-pulso {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #22c55e;
+            animation: parpadeo 1.2s infinite;
+        }
+
+        @keyframes parpadeo {
+            0%, 100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.25;
+            }
+        }
+
+        .tickers-bar {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+            margin-bottom: 14px;
+        }
+
+        .ticker-pill {
+            background: #131c31;
+            border: 1px solid #1e293b;
+            border-radius: 8px;
+            padding: 8px 13px;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+            .ticker-pill strong {
+                font-size: 15px;
+                font-family: monospace;
+            }
+
+        .btn-rango {
+            background: #1e293b;
+            color: #94a3b8;
+            border: 1px solid #334155;
+            padding: 7px 13px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+            .btn-rango.activo {
+                background: #2563eb;
+                color: white;
+                border-color: #3b82f6;
+            }
+
+        .canvas-wrap {
+            width: 100%;
+            background: #080d1a;
+            border: 1px solid #1e293b;
+            border-radius: 10px;
+            padding: 10px;
+        }
+
+        canvas#canvasPulso {
+            width: 100%;
+            height: 290px;
+            display: block;
+        }
+
+        .leyenda-pulso {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 11.5px;
+            color: #94a3b8;
+            margin-top: 10px;
+        }
+
+        /* PROGRESS BARS POR ORDEN ABIERTA */
+        .panel-ordenes-activas {
+            background: white;
+            border-radius: 14px;
+            padding: 22px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+        }
+
+        .om-progress-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 13px 15px;
+            margin-top: 12px;
+            background: #f8fafc;
+        }
+
+        .om-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 9px;
+            font-size: 13px;
+        }
+
+        .pipeline-bar {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 6px;
+        }
+
+        .step-seg {
+            background: #e2e8f0;
+            color: #475569;
+            border-radius: 6px;
+            padding: 6px 8px;
+            font-size: 11px;
+            font-weight: 700;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .step-done {
+            background: #16a34a;
+            color: white;
+        }
+
+        .step-active {
+            background: #2563eb;
+            color: white;
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25);
+        }
+
+        .step-risk {
+            background: #d97706;
+            color: white;
+        }
+
+        .step-late {
+            background: #dc2626;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <h2>📈 Pulso Operativo y Avance de Órdenes en Vivo</h2>
+        <button type="button" class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
+    </div>
+
+    <div class="contenedor">
+        <!-- BANNER PANORÁMICO DINÁMICO -->
+        <div class="banner-pulso">
+            <div class="pulso-header">
+                <div>
+                    <div style="font-size:16px; font-weight:800; color:#f8fafc; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <span>MONITOR DINÁMICO DE RITMO Y CUMPLIMIENTO</span>
+                        <span class="reloj-live-badge"><span class="punto-pulso"></span> <span id="relojVivoHeader">--:--:--</span></span>
+                    </div>
+                    <div id="subtituloVistaPulso" style="font-size:12px; color:#94a3b8; margin-top:3px;">
+                        Comportamiento del día en tiempo real (06:00 a 21:00 hrs) — La línea de tiempo avanza en vivo
+                    </div>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn-rango activo" onclick="cambiarRangoPulso('hoy', this)">⏱️ Hoy (Tiempo Real)</button>
+                    <button type="button" class="btn-rango" onclick="cambiarRangoPulso('semanas', this)">📅 Semana Pasada (L-D) + Esta Semana</button>
+                </div>
+            </div>
+
+            <div class="tickers-bar" id="tickersPulso">
+                <div class="ticker-pill">⏳ Calculando pulso operativo...</div>
+            </div>
+
+            <div class="canvas-wrap">
+                <canvas id="canvasPulso"></canvas>
+            </div>
+
+            <div class="leyenda-pulso">
+                <div>
+                    <span style="color:#38bdf8;">━━</span> <strong>Curva Azul:</strong> Ritmo Proyectado (Meta) &nbsp;&nbsp;
+                    <span style="color:#22c55e;">━━</span> <strong>Curva Verde/Roja:</strong> Avance Real en Vivo &nbsp;&nbsp;
+                    <span style="color:#f59e0b;">▮</span> Carga Activa &nbsp;
+                    <span style="color:#ef4444;">▮</span> Retrasadas / Paros
+                </div>
+                <div id="indiceFluidezTxt" style="font-weight:bold; color:#38bdf8;">Fluidez Taller: --%</div>
+            </div>
+        </div>
+
+        <!-- PROGRESS BARS EN VIVO POR CADA ORDEN ABIERTA -->
+        <div class="panel-ordenes-activas">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+                <div>
+                    <h3 style="margin:0; font-size:16px; color:#0f172a;">📊 Avance por Orden de Maquinado Abierta (Ruta Completa)</h3>
+                    <div style="font-size:12px; color:#64748b;">Seguimiento de 6 etapas independientes: Ventas &rarr; CAD &rarr; Ingeniería &rarr; Planeación/Rack &rarr; Producción &rarr; Calidad</div>
+                </div>
+                <input type="text" id="buscadorOmPulso" placeholder="🔍 Filtrar por OM-2026, cliente o pieza..." oninput="renderizarProgressOrdenes()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; width:290px;">
+            </div>
+            <div id="listaProgressOrdenes">
+                <div style="font-size:13px; color:#64748b; padding:10px;">⏳ Cargando órdenes activas...</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script>
+        let datosTallerPulso = null;
+        let rangoPulsoActual = "hoy";
+
+        function cambiarRangoPulso(rango, btn) {
+            rangoPulsoActual = rango;
+            document.querySelectorAll(".btn-rango").forEach(b => b.classList.remove("activo"));
+            if (btn) btn.classList.add("activo");
+            document.getElementById("subtituloVistaPulso").textContent = rango === "hoy"
+                ? "Comportamiento del día en tiempo real (06:00 a 21:00 hrs) — La línea de tiempo avanza en vivo"
+                : "Comparativa de la Semana Pasada completa (Lun–Dom) más el avance acumulado de Esta Semana";
+            dibujarBannerPulso();
+        }
+
+        function fechaLocalISO(d = new Date()) {
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, "0");
+            const dd = String(d.getDate()).padStart(2, "0");
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function evaluarEtapaOrden(om, todo) {
+            const est = String(om.Estado_General || "");
+            const hoyStr = fechaLocalISO();
+            const entregaStr = String(om.Fecha_Entrega || "").split("T")[0];
+            const retrasada = entregaStr && entregaStr < hoyStr && !est.includes("Terminado");
+            const diffDias = entregaStr ? Math.ceil((new Date(entregaStr) - new Date(hoyStr)) / (1000 * 60 * 60 * 24)) : 99;
+            const enRiesgo = !retrasada && diffDias <= 2 && !est.includes("Terminado");
+
+            let pasoActual = 1;
+            if (est.includes("CAD")) pasoActual = 2;
+            else if (est.includes("Ingeniería")) pasoActual = 3;
+            else if (est.includes("Planeación") || est.includes("Material")) pasoActual = 4;
+            else if (est.includes("Producción")) pasoActual = 5;
+            else if (est.includes("Calidad")) pasoActual = 6;
+            else if (est.includes("Terminado")) pasoActual = 7;
+
+            const otsOm = (todo.ordenes_trabajo || []).filter(x => String(x.Folio_OM).trim() === String(om.Folio_OM).trim());
+            let pctProd = 0;
+            if (otsOm.length > 0) {
+                const terminadas = otsOm.filter(x => x.Estado_OT === "Terminada").length;
+                const enCurso = otsOm.filter(x => x.Estado_OT === "En Curso").length;
+                pctProd = Math.round(((terminadas + enCurso * 0.5) / otsOm.length) * 100);
+            }
+
+            return { pasoActual, retrasada, enRiesgo, diffDias, pctProd, otsOm };
+        }
+
+        function renderizarProgressOrdenes() {
+            const cont = document.getElementById("listaProgressOrdenes");
+            if (!datosTallerPulso) return;
+
+            const q = (document.getElementById("buscadorOmPulso").value || "").toLowerCase().trim();
+            const abiertas = (datosTallerPulso.ordenes || []).filter(o => !String(o.Estado_General || "").includes("Terminado"));
+
+            const filtradas = abiertas.filter(o =>
+                !q ||
+                String(o.Folio_OM).toLowerCase().includes(q) ||
+                String(o.Cliente).toLowerCase().includes(q) ||
+                String(o.Proyecto_Descripcion).toLowerCase().includes(q)
+            );
+
+            if (filtradas.length === 0) {
+                cont.innerHTML = `<div style="padding:12px; color:#64748b; font-size:13px;">✅ No hay órdenes abiertas que coincidan con la búsqueda.</div>`;
+                return;
+            }
+
+            const nombresPasos = ["1. Ventas", "2. CAD/CAM", "3. Ingeniería", "4. Planeación/Rack", "5. Producción", "6. Calidad"];
+
+            cont.innerHTML = [...filtradas].reverse().map(om => {
+                const info = evaluarEtapaOrden(om, datosTallerPulso);
+                const entregaStr = String(om.Fecha_Entrega || "").split("T")[0];
+
+                let etiquetaTiempo = `⏱️ Entrega: ${entregaStr} (${info.diffDias}d)`;
+                let colorTiempo = "#475569";
+                if (info.retrasada) {
+                    etiquetaTiempo = `🚨 RETRASADA (${Math.abs(info.diffDias)}d vencida — ${entregaStr})`;
+                    colorTiempo = "#dc2626";
+                } else if (info.enRiesgo) {
+                    etiquetaTiempo = `⚠️ VENCE PRONTO (${entregaStr})`;
+                    colorTiempo = "#d97706";
+                }
+
+                const segmentosHtml = nombresPasos.map((nom, idx) => {
+                    const num = idx + 1;
+                    let cls = "step-seg";
+                    let label = nom;
+                    if (num === 5 && info.otsOm.length > 0) {
+                        label = `5. Prod (${info.pctProd}%)`;
+                    }
+                    if (num < info.pasoActual) cls += " step-done";
+                    else if (num === info.pasoActual) {
+                        if (info.retrasada || String(om.Estado_General).includes("ECO")) cls += " step-late";
+                        else if (info.enRiesgo) cls += " step-risk";
+                        else cls += " step-active";
+                    }
+                    return `<div class="${cls}" title="${label}">${label}</div>`;
+                }).join("");
+
+                return `
+                    <div class="om-progress-card">
+                        <div class="om-top-row">
+                            <div>
+                                <strong style="color:#0f172a; font-size:14px;">${om.Folio_OM}</strong> — <strong>${om.Cliente}</strong>
+                                <span style="color:#475569;">(${om.Proyecto_Descripcion} | ${om.Cantidad_Piezas} pzas)</span>
+                            </div>
+                            <div style="font-weight:700; font-size:12px; color:${colorTiempo};">
+                                ${etiquetaTiempo} &nbsp;|&nbsp; <span style="background:#e2e8f0; color:#0f172a; padding:2px 8px; border-radius:6px;">${om.Estado_General}</span>
+                            </div>
+                        </div>
+                        <div class="pipeline-bar">${segmentosHtml}</div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function dibujarBannerPulso() {
+            if (!datosTallerPulso) return;
+            const ordenes = datosTallerPulso.ordenes || [];
+            const ots = datosTallerPulso.ordenes_trabajo || [];
+            const ahora = new Date();
+            const hoyStr = fechaLocalISO(ahora);
+
+            const abiertas = ordenes.filter(o => !String(o.Estado_General || "").includes("Terminado"));
+            let aTiempo = 0, enRiesgo = 0, retrasadas = 0;
+
+            abiertas.forEach(o => {
+                const info = evaluarEtapaOrden(o, datosTallerPulso);
+                if (info.retrasada) retrasadas++;
+                else if (info.enRiesgo) enRiesgo++;
+                else aTiempo++;
+            });
+
+            const maqCorriendo = ots.filter(x => x.Estado_OT === "En Curso").length;
+            const activasEnFlujo = abiertas.filter(o => !String(o.Estado_General).includes("ECO") && !String(o.Programacion_Taller || "").includes("SOPORTE URGENTE")).length;
+            const fluidez = abiertas.length > 0 ? Math.round((activasEnFlujo / abiertas.length) * 100) : 100;
+
+            document.getElementById("tickersPulso").innerHTML = `
+                <div class="ticker-pill">📦 OM ABIERTAS: <strong style="color:#38bdf8;">${abiertas.length}</strong></div>
+                <div class="ticker-pill">🟢 EN TIEMPO: <strong style="color:#22c55e;">${aTiempo}</strong></div>
+                <div class="ticker-pill">🟡 RIESGO (&le;48h): <strong style="color:#f59e0b;">${enRiesgo}</strong></div>
+                <div class="ticker-pill">🔴 RETRASADAS: <strong style="color:#ef4444;">${retrasadas}</strong></div>
+                <div class="ticker-pill">⚙️ OTs CORRIENDO: <strong style="color:#a78bfa;">${maqCorriendo}</strong></div>
+            `;
+            document.getElementById("indiceFluidezTxt").textContent = `Fluidez Taller: ${fluidez}% (${activasEnFlujo}/${abiertas.length} sin bloqueo)`;
+
+            const canvas = document.getElementById("canvasPulso");
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = 290 * dpr;
+            const ctx = canvas.getContext("2d");
+            ctx.scale(dpr, dpr);
+
+            const W = rect.width;
+            const H = 290;
+            const padL = 42, padR = 24, padT = 22, padB = 30;
+            const plotW = W - padL - padR;
+            const plotH = H - padT - padB;
+            const zonaCurvaH = plotH * 0.65;
+            const zonaBarrasTop = padT + zonaCurvaH + 12;
+            const zonaBarrasH = plotH * 0.28;
+
+            ctx.clearRect(0, 0, W, H);
+
+            // Cuadrícula horizontal
+            ctx.strokeStyle = "#162038";
+            ctx.lineWidth = 1;
+            for (let g = 0; g <= 4; g++) {
+                const y = padT + (zonaCurvaH / 4) * g;
+                ctx.beginPath();
+                ctx.moveTo(padL, y);
+                ctx.lineTo(W - padR, y);
+                ctx.stroke();
+            }
+
+            if (rangoPulsoActual === "hoy") {
+                // MODO 1: COMPORTAMIENTO DEL DÍA EN TIEMPO REAL (06:00 a 21:00)
+                const horaInicio = 6;
+                const horaFin = 21;
+                const totalHoras = horaFin - horaInicio;
+                const horaDecimalAhora = ahora.getHours() + (ahora.getMinutes() / 60) + (ahora.getSeconds() / 3600);
+                const esDomingo = ahora.getDay() === 0;
+
+                // Calcular minutos estándar totales en cola hoy + minutos reales acumulados hoy
+                let minMetaHoy = 0;
+                let minRealAcumHoy = 0;
+                ots.forEach(ot => {
+                    if (ot.Estado_OT !== "Terminada") {
+                        minMetaHoy += Number(ot.Tiempo_Est_Total_Min || 60);
+                    }
+                    const fIni = String(ot.Fecha_Inicio_Real || "").split(" ")[0];
+                    const fFin = String(ot.Fecha_Fin_Real || "").split(" ")[0];
+                    if (fIni === hoyStr || fFin === hoyStr || ot.Estado_OT === "En Curso") {
+                        let seg = Number(ot.Tiempo_Real_Seg || 0);
+                        if (ot.Estado_OT === "En Curso" && ot.Fecha_Inicio_Real) {
+                            const iniMs = new Date(String(ot.Fecha_Inicio_Real).replace(" ", "T")).getTime();
+                            if (!isNaN(iniMs)) seg += Math.max(0, Math.floor((Date.now() - iniMs) / 1000));
+                        }
+                        minRealAcumHoy += (seg / 60);
+                    }
+                });
+
+                const horasMeta = Math.max(2, Math.round((minMetaHoy / 60) * 10) / 10);
+                const horasReales = Math.round((minRealAcumHoy / 60) * 10) / 10;
+                const maxVal = Math.max(4, horasMeta, horasReales + 1);
+
+                // Eje X por hora (06:00 a 21:00)
+                const stepX = plotW / totalHoras;
+                for (let h = horaInicio; h <= horaFin; h++) {
+                    const idx = h - horaInicio;
+                    const x = padL + idx * stepX;
+
+                    ctx.strokeStyle = "#111a2e";
+                    ctx.beginPath();
+                    ctx.moveTo(x, padT);
+                    ctx.lineTo(x, padT + zonaCurvaH);
+                    ctx.stroke();
+
+                    ctx.fillStyle = Math.floor(horaDecimalAhora) === h ? "#38bdf8" : "#64748b";
+                    ctx.font = Math.floor(horaDecimalAhora) === h ? "bold 10px sans-serif" : "10px sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.fillText(`${String(h).padStart(2, "0")}:00`, x, H - 8);
+                }
+
+                // Curva Proyectada del Día (07:30 a 17:00 con pausa de lunch 13:00-13:30)
+                ctx.save();
+                ctx.setLineDash([5, 4]);
+                ctx.strokeStyle = "#38bdf8";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                for (let h = horaInicio; h <= horaFin; h += 0.5) {
+                    const x = padL + ((h - horaInicio) / totalHoras) * plotW;
+                    let factorProgreso = 0;
+                    if (!esDomingo) {
+                        if (h <= 7.5) factorProgreso = 0;
+                        else if (h <= 13.0) factorProgreso = (h - 7.5) / 9.0;
+                        else if (h <= 13.5) factorProgreso = 5.5 / 9.0; // Lunch plano
+                        else if (h <= 17.0) factorProgreso = (5.5 + (h - 13.5)) / 9.0;
+                        else factorProgreso = 1.0;
+                    }
+                    const valY = horasMeta * factorProgreso;
+                    const y = padT + zonaCurvaH - (valY / maxVal) * zonaCurvaH;
+                    if (h === horaInicio) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+                ctx.restore();
+
+                // Curva Real en Vivo hasta la hora actual exacta
+                const hClamped = Math.max(horaInicio, Math.min(horaFin, horaDecimalAhora));
+                const xAhora = padL + ((hClamped - horaInicio) / totalHoras) * plotW;
+
+                // Calcular meta esperada a este minuto exacto
+                let factorEsperadoAhora = 0;
+                if (!esDomingo && hClamped > 7.5) {
+                    if (hClamped <= 13.0) factorEsperadoAhora = (hClamped - 7.5) / 9.0;
+                    else if (hClamped <= 13.5) factorEsperadoAhora = 5.5 / 9.0;
+                    else if (hClamped <= 17.0) factorEsperadoAhora = (5.5 + (hClamped - 13.5)) / 9.0;
+                    else factorEsperadoAhora = 1.0;
+                }
+                const metaAlMinuto = horasMeta * factorEsperadoAhora;
+                const vaEnRitmo = horasReales >= metaAlMinuto * 0.85;
+                const colorReal = vaEnRitmo ? "#22c55e" : "#ef4444";
+
+                ctx.strokeStyle = colorReal;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                const pasosCurva = 20;
+                for (let s = 0; s <= pasosCurva; s++) {
+                    const frac = s / pasosCurva;
+                    const hPunto = horaInicio + (hClamped - horaInicio) * frac;
+                    const x = padL + ((hPunto - horaInicio) / totalHoras) * plotW;
+                    const avancePunto = hPunto <= 7.5 ? 0 : horasReales * Math.pow((hPunto - 7.5) / Math.max(0.1, hClamped - 7.5), 0.9);
+                    const y = padT + zonaCurvaH - (Math.min(maxVal, Math.max(0, avancePunto)) / maxVal) * zonaCurvaH;
+                    if (s === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+
+                // Línea Vertical Brillante "AHORA" que avanza segundo a segundo
+                ctx.save();
+                ctx.strokeStyle = "#38bdf8";
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.moveTo(xAhora, padT);
+                ctx.lineTo(xAhora, zonaBarrasTop + zonaBarrasH);
+                ctx.stroke();
+                ctx.restore();
+
+                // Punto luminoso en vivo en la punta de la curva real
+                const yActual = padT + zonaCurvaH - (Math.min(maxVal, horasReales) / maxVal) * zonaCurvaH;
+                ctx.fillStyle = colorReal;
+                ctx.beginPath();
+                ctx.arc(xAhora, yActual, 5.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // Etiqueta flotante junto al punto en vivo
+                ctx.fillStyle = "#f8fafc";
+                ctx.font = "bold 11px monospace";
+                ctx.textAlign = xAhora > W - 130 ? "right" : "left";
+                const offsetLabel = xAhora > W - 130 ? -10 : 10;
+                ctx.fillText(`Real: ${horasReales}h / Meta: ${metaAlMinuto.toFixed(1)}h`, xAhora + offsetLabel, Math.max(padT + 12, yActual - 8));
+
+                // Barras inferiores por franja horaria (Carga activa vs Retrasos)
+                const barW = Math.min(18, stepX * 0.55);
+                for (let h = horaInicio; h < horaFin; h++) {
+                    const cx = padL + (h - horaInicio + 0.5) * stepX;
+                    const esHorarioLaboral = !esDomingo && ((h >= 7 && h < 13) || (h >= 13 && h < 17));
+                    if (esHorarioLaboral && abiertas.length > 0) {
+                        const hCarga = (abiertas.length / Math.max(5, abiertas.length + 2)) * zonaBarrasH * 0.7;
+                        ctx.fillStyle = h <= ahora.getHours() ? "rgba(34, 197, 94, 0.45)" : "rgba(245, 158, 11, 0.40)";
+                        ctx.fillRect(cx - barW / 2, zonaBarrasTop + zonaBarrasH - hCarga, barW, hCarga);
+                    }
+                    if (retrasadas > 0 && esHorarioLaboral) {
+                        const hRet = (retrasadas / Math.max(5, abiertas.length + 2)) * zonaBarrasH * 0.7;
+                        ctx.fillStyle = "#ef4444";
+                        ctx.fillRect(cx - barW / 2, zonaBarrasTop + zonaBarrasH - hRet, barW, hRet);
+                    }
+                }
+
+            } else {
+                // MODO 2: SEMANA PASADA COMPLETA (LUN-DOM) + LO QUE VA DE ESTA SEMANA
+                const diaSemHoy = ahora.getDay() === 0 ? 6 : ahora.getDay() - 1; // Lunes = 0, Domingo = 6
+                const lunesEstaSemana = new Date(ahora);
+                lunesEstaSemana.setDate(ahora.getDate() - diaSemHoy);
+
+                const lunesSemanaPasada = new Date(lunesEstaSemana);
+                lunesSemanaPasada.setDate(lunesEstaSemana.getDate() - 7);
+
+                const totalDiasMostrar = 7 + (diaSemHoy + 1); // 7 días semana pasada + días transcurridos de esta semana
+                const nombresDia = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+                const dias = [];
+
+                for (let i = 0; i < totalDiasMostrar; i++) {
+                    const d = new Date(lunesSemanaPasada);
+                    d.setDate(lunesSemanaPasada.getDate() + i);
+                    const iso = fechaLocalISO(d);
+                    const esSemanaPasada = i < 7;
+                    dias.push({
+                        iso,
+                        label: `${nombresDia[d.getDay()]} ${iso.slice(5)}`,
+                        esDomingo: d.getDay() === 0,
+                        esSemanaPasada,
+                        proyectado: 0,
+                        real: 0,
+                        cargaActiva: 0,
+                        retrasoDia: 0
+                    });
+                }
+
+                dias.forEach(dia => {
+                    if (dia.esDomingo) return;
+                    ordenes.forEach(o => {
+                        const fCre = String(o.Fecha_Creacion || "").split("T")[0];
+                        const fEnt = String(o.Fecha_Entrega || "").split("T")[0];
+                        const est = String(o.Estado_General || "");
+                        if (fCre && fCre <= dia.iso && (!est.includes("Terminado") || fEnt >= dia.iso)) {
+                            dia.cargaActiva += 1;
+                        }
+                        if (fEnt && fEnt <= dia.iso) {
+                            dia.proyectado += 1;
+                            if (est.includes("Terminado")) dia.real += 1;
+                            else dia.retrasoDia += 1;
+                        }
+                    });
+                    ots.forEach(ot => {
+                        const fIni = String(ot.Fecha_Inicio_Real || "").split(" ")[0];
+                        const fFin = String(ot.Fecha_Fin_Real || "").split(" ")[0];
+                        if (fFin === dia.iso && ot.Estado_OT === "Terminada") dia.real += 0.5;
+                        else if (fIni === dia.iso) dia.real += 0.25;
+                    });
+                });
+
+                const maxVal = Math.max(4, ...dias.map(d => Math.max(d.proyectado, d.real, d.cargaActiva)));
+                const stepX = plotW / Math.max(1, dias.length - 1);
+
+                // Separador visual entre Semana Pasada y Esta Semana
+                if (dias.length > 7) {
+                    const xCorte = padL + 6.5 * stepX;
+                    ctx.save();
+                    ctx.strokeStyle = "#475569";
+                    ctx.setLineDash([4, 4]);
+                    ctx.beginPath();
+                    ctx.moveTo(xCorte, padT);
+                    ctx.lineTo(xCorte, zonaBarrasTop + zonaBarrasH);
+                    ctx.stroke();
+                    ctx.fillStyle = "#94a3b8";
+                    ctx.font = "bold 10px sans-serif";
+                    ctx.textAlign = "right";
+                    ctx.fillText("◀ SEMANA PASADA (L-D)", xCorte - 8, padT + 10);
+                    ctx.textAlign = "left";
+                    ctx.fillText("ESTA SEMANA ▶", xCorte + 8, padT + 10);
+                    ctx.restore();
+                }
+
+                dias.forEach((d, idx) => {
+                    const cx = padL + idx * stepX;
+                    const barW = Math.min(20, stepX * 0.48);
+                    const hCarga = (d.cargaActiva / maxVal) * zonaBarrasH;
+                    const hRet = (d.retrasoDia / maxVal) * zonaBarrasH;
+
+                    if (hCarga > 0) {
+                        ctx.fillStyle = "rgba(245, 158, 11, 0.55)";
+                        ctx.fillRect(cx - barW / 2, zonaBarrasTop + zonaBarrasH - hCarga, barW, hCarga);
+                    }
+                    if (hRet > 0) {
+                        ctx.fillStyle = "#ef4444";
+                        ctx.fillRect(cx - barW / 2, zonaBarrasTop + zonaBarrasH - hRet, barW, hRet);
+                    }
+
+                    ctx.fillStyle = d.iso === hoyStr ? "#38bdf8" : "#64748b";
+                    ctx.font = d.iso === hoyStr ? "bold 10px sans-serif" : "10px sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.fillText(d.label, cx, H - 8);
+                });
+
+                // Línea Proyectada
+                ctx.save();
+                ctx.setLineDash([5, 4]);
+                ctx.strokeStyle = "#38bdf8";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                dias.forEach((d, idx) => {
+                    const x = padL + idx * stepX;
+                    const y = padT + zonaCurvaH - (d.proyectado / maxVal) * zonaCurvaH;
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+                ctx.restore();
+
+                // Línea Real
+                const ultimo = dias[dias.length - 1];
+                const colorReal = ultimo && ultimo.real >= ultimo.proyectado ? "#22c55e" : "#ef4444";
+                ctx.strokeStyle = colorReal;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                dias.forEach((d, idx) => {
+                    const x = padL + idx * stepX;
+                    const y = padT + zonaCurvaH - (d.real / maxVal) * zonaCurvaH;
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+
+                dias.forEach((d, idx) => {
+                    const x = padL + idx * stepX;
+                    const y = padT + zonaCurvaH - (d.real / maxVal) * zonaCurvaH;
+                    ctx.fillStyle = colorReal;
+                    ctx.beginPath();
+                    ctx.arc(x, y, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+        }
+
+        async function cargarDatosPulso(forzar = false) {
+            try {
+                datosTallerPulso = await cargarTodoTaller(forzar);
+                dibujarBannerPulso();
+                renderizarProgressOrdenes();
+            } catch (e) {
+                document.getElementById("tickersPulso").innerHTML = `<div class="ticker-pill" style="color:#fca5a5;">⚠️ Error cargando pulso: ${e.message}</div>`;
+            }
+        }
+
+        // Reloj en vivo + avance dinámico de la línea "AHORA" cada segundo
+        setInterval(() => {
+            const ahora = new Date();
+            document.getElementById("relojVivoHeader").textContent = ahora.toTimeString().split(" ")[0];
+            if (rangoPulsoActual === "hoy" && datosTallerPulso) {
+                dibujarBannerPulso();
+            }
+        }, 1000);
+
+        // Auto-sincronización silenciosa de datos del taller cada 30 segundos
+        setInterval(() => {
+            cargarDatosPulso(true);
+        }, 30000);
+
+        window.addEventListener("resize", () => dibujarBannerPulso());
+        cargarDatosPulso(false);
+    </script>
+</body>
+</html>

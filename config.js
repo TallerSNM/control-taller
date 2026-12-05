@@ -1,21 +1,44 @@
 ﻿const API_URL = "https://script.google.com/macros/s/AKfycbyNHqkVvSP-0MWYRoISFK7l7_jm2A9O0jhJZVJplqVtKdetIm_eVven2z0Kjb7AmMiB/exec";
 
-// =========================================================================
-// CONFIGURACIÓN DE TIEMPOS DE INACTIVIDAD (MODIFICA AQUÍ SI DESEAS PROBAR)
-// Ejemplo pruebas: MINUTOS_NUBLADO = 0.25 (15 seg) | MINUTOS_LOGOUT = 0.5 (30 seg)
-// Producción recomendada CAD/CAM: MINUTOS_NUBLADO = 10 | MINUTOS_LOGOUT = 30
-// =========================================================================
-const MINUTOS_NUBLADO = 10;
+const MINUTOS_NUBLADO = 5;
 const MINUTOS_LOGOUT = 30;
 
 // =========================================================================
-// VALIDACIÓN DE DISPOSITIVO MÓVIL / TABLET VS COLUMNA "Movil" EN USUARIOS
+// VALIDACIÓN DE DISPOSITIVO MÓVIL / TABLET VS NIVELES EN COLUMNA "Movil"
 // =========================================================================
 function esDispositivoMovilOTablet() {
     const ua = navigator.userAgent || navigator.vendor || window.opera || "";
     const regexMovil = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet/i;
     const esIpadOS = (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     return regexMovil.test(ua) || esIpadOS;
+}
+
+function obtenerInfoDispositivo() {
+    const ua = navigator.userAgent || "";
+    let so = "PC Escritorio";
+    if (/Android/i.test(ua)) so = "Android Móvil/Tablet";
+    else if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) so = "iOS / iPadOS";
+    else if (/Windows/i.test(ua)) so = "Windows PC";
+    else if (/Mac/i.test(ua)) so = "MacOS";
+
+    let nav = "Navegador";
+    if (/Edg\//i.test(ua)) nav = "Edge";
+    else if (/Chrome\//i.test(ua)) nav = "Chrome";
+    else if (/Safari\//i.test(ua)) nav = "Safari";
+    else if (/Firefox\//i.test(ua)) nav = "Firefox";
+
+    return {
+        dispositivo: so,
+        navegador: nav,
+        resolucion: `${window.screen.width}x${window.screen.height}`
+    };
+}
+
+function obtenerNivelMovilUsuario(usrObj) {
+    if (!usrObj) return "NO";
+    if (usrObj.nivelMovil) return String(usrObj.nivelMovil).toUpperCase();
+    if (usrObj.permisos && usrObj.permisos["Movil"] === true) return "NIVEL_3_TOTAL";
+    return "NO";
 }
 
 (function verificarPermisoMovil() {
@@ -27,8 +50,21 @@ function esDispositivoMovilOTablet() {
     try { usrObj = JSON.parse(sesionRaw); } catch (e) { return; }
 
     if (esDispositivoMovilOTablet()) {
-        const tienePermisoMovil = usrObj && usrObj.permisos && usrObj.permisos["Movil"] === true;
-        if (!tienePermisoMovil) {
+        const nivel = obtenerNivelMovilUsuario(usrObj);
+        if (nivel === "NO") {
+            const info = obtenerInfoDispositivo();
+            fetch(API_URL, {
+                method: "POST",
+                body: JSON.stringify({
+                    accion: "registrar_intento_login",
+                    usuario: usrObj.nombre,
+                    resultado: "BLOQUEO_MOVIL_NO_AUTORIZADO",
+                    dispositivo: info.dispositivo,
+                    navegador: info.navegador,
+                    resolucion: info.resolucion
+                })
+            }).catch(() => { });
+
             const bloquearPantallaMovil = () => {
                 document.body.innerHTML = `
                     <div style="min-height:100vh; display:flex; align-items:center; justify-content:center; background:#0f172a; padding:20px; font-family:'Segoe UI',sans-serif;">
@@ -57,7 +93,7 @@ function esDispositivoMovilOTablet() {
 })();
 
 // =========================================================================
-// MONITOR AUTOMÁTICO DE PETICIONES ACTIVAS (INTERCEPTOR DE FETCH)
+// MONITOR AUTOMÁTICO DE RED + REINTENTO AUTOMÁTICO ANTI-CONCURRENCIA
 // =========================================================================
 let _peticionesActivas = 0;
 let _inicioProcesoTimestamp = null;
@@ -70,7 +106,23 @@ let _inicioProcesoTimestamp = null;
         }
         _peticionesActivas++;
         try {
-            return await fetchOriginal(...args);
+            let respuesta = await fetchOriginal(...args);
+            const opciones = args[1] || {};
+            if (opciones.method === "POST") {
+                for (let intento = 1; intento <= 3; intento++) {
+                    const clon = respuesta.clone();
+                    try {
+                        const jsonTemp = await clon.json();
+                        if (jsonTemp && jsonTemp.error && String(jsonTemp.error).includes("BUSY_LOCK")) {
+                            await new Promise(r => setTimeout(r, 1200 * intento));
+                            respuesta = await fetchOriginal(...args);
+                            continue;
+                        }
+                    } catch (eParse) { }
+                    break;
+                }
+            }
+            return respuesta;
         } finally {
             _peticionesActivas = Math.max(0, _peticionesActivas - 1);
             if (_peticionesActivas === 0) {
@@ -81,7 +133,7 @@ let _inicioProcesoTimestamp = null;
 })();
 
 // =========================================================================
-// SEGURIDAD DE DOBLE CAPA + INDICADOR DE PROCESO / INACTIVIDAD
+// SEGURIDAD DE DOBLE CAPA + BOTÓN GLOBAL DE SINCRONIZACIÓN
 // =========================================================================
 (function iniciarControlInactividad() {
     const sesionRaw = sessionStorage.getItem("sesionTaller");
@@ -96,9 +148,13 @@ let _inicioProcesoTimestamp = null;
 
     const badgeReloj = document.createElement("div");
     badgeReloj.id = "relojInactividadDiscreto";
-    badgeReloj.title = "Estado de actividad / procesamiento del sistema";
-    badgeReloj.style.cssText = "position:fixed; bottom:8px; right:10px; background:rgba(15,23,42,0.42); color:rgba(255,255,255,0.85); font-family:monospace; font-size:11px; padding:4px 10px; border-radius:12px; z-index:9999999; pointer-events:none; user-select:none; backdrop-filter:blur(3px); transition:all 0.25s ease; box-shadow:0 2px 6px rgba(0,0,0,0.18);";
+    badgeReloj.title = "Clic para sincronizar datos ahora";
+    badgeReloj.style.cssText = "position:fixed; bottom:8px; right:10px; background:rgba(15,23,42,0.55); color:rgba(255,255,255,0.92); font-family:monospace; font-size:11px; padding:5px 11px; border-radius:12px; z-index:9999999; cursor:pointer; user-select:none; backdrop-filter:blur(3px); transition:all 0.25s ease; box-shadow:0 2px 6px rgba(0,0,0,0.22);";
     badgeReloj.textContent = "⏱️ 00:00";
+    badgeReloj.onclick = () => {
+        invalidarCacheMemoriaLocal();
+        window.location.reload();
+    };
 
     const modal = document.createElement("div");
     modal.id = "modalInactividadTaller";
@@ -229,14 +285,14 @@ let _inicioProcesoTimestamp = null;
         const segLimiteNublado = Math.floor(TIEMPO_NUBLADO_MS / 1000);
 
         badgeReloj.style.fontWeight = "normal";
-        badgeReloj.textContent = `⏱️ ${formatearSegundos(segTranscurridos)} / ${formatearSegundos(segLimiteNublado)}`;
+        badgeReloj.textContent = `🔄 ⏱️ ${formatearSegundos(segTranscurridos)} / ${formatearSegundos(segLimiteNublado)}`;
 
         if (transcurrido >= TIEMPO_NUBLADO_MS * 0.75 && !pantallaBloqueada) {
             badgeReloj.style.background = "rgba(217,119,6,0.82)";
             badgeReloj.style.color = "#ffffff";
         } else {
-            badgeReloj.style.background = "rgba(15,23,42,0.42)";
-            badgeReloj.style.color = "rgba(255,255,255,0.85)";
+            badgeReloj.style.background = "rgba(15,23,42,0.55)";
+            badgeReloj.style.color = "rgba(255,255,255,0.92)";
         }
 
         if (transcurrido >= TIEMPO_LOGOUT_MS) {
@@ -260,27 +316,44 @@ let _inicioProcesoTimestamp = null;
 })();
 
 // =========================================================================
-// CACHÉ EN MEMORIA PARA ACELERAR LECTURAS EN EL MISMO NAVEGADOR
+// ACELERADOR MULTI-USUARIO (CACHÉ PERSISTENTE EN SESSIONSTORAGE + SERVIDOR)
 // =========================================================================
-let _cacheTodoMemoria = null;
-let _cacheTodoTimestamp = 0;
+const CACHE_KEY_TALLER = "cacheTodoTaller_v2";
+const CACHE_TTL_MS = 25000;
 
 async function cargarTodoTaller(forzarRecarga = false) {
     const ahora = Date.now();
-    if (!forzarRecarga && _cacheTodoMemoria && (ahora - _cacheTodoTimestamp) < 5000) {
-        return _cacheTodoMemoria;
+    if (!forzarRecarga) {
+        try {
+            const guardado = sessionStorage.getItem(CACHE_KEY_TALLER);
+            if (guardado) {
+                const parsed = JSON.parse(guardado);
+                if (parsed && parsed.data && (ahora - parsed.ts) < CACHE_TTL_MS) {
+                    return parsed.data;
+                }
+            }
+        } catch (e) { }
     }
-    const res = await fetch(`${API_URL}?tabla=todo&t=${ahora}`, { cache: "no-store" });
+
+    const url = forzarRecarga
+        ? `${API_URL}?tabla=todo&nocache=1&t=${ahora}`
+        : `${API_URL}?tabla=todo`;
+
+    const res = await fetch(url, { cache: "no-store" });
     const data = await res.json();
     if (data.error) throw new Error(data.error);
-    _cacheTodoMemoria = data;
-    _cacheTodoTimestamp = ahora;
+
+    try {
+        sessionStorage.setItem(CACHE_KEY_TALLER, JSON.stringify({ ts: Date.now(), data: data }));
+    } catch (e) { }
+
     return data;
 }
 
 function invalidarCacheMemoriaLocal() {
-    _cacheTodoMemoria = null;
-    _cacheTodoTimestamp = 0;
+    try {
+        sessionStorage.removeItem(CACHE_KEY_TALLER);
+    } catch (e) { }
 }
 
 function parsearEco(ecoRaw) {
@@ -388,7 +461,7 @@ async function responderEcoDepto(folioOM, depto, usuario, aprobado) {
     });
 
     invalidarCacheMemoriaLocal();
-    if (typeof window._recargarTrasEco === "function") window._recargarTrasEco();
+    if (typeof window._recargarTrasEco === "function") await window._recargarTrasEco();
 }
 
 async function enviarMensajeChatEco(folioOM, area, usuario) {
@@ -409,5 +482,5 @@ async function enviarMensajeChatEco(folioOM, area, usuario) {
     });
 
     invalidarCacheMemoriaLocal();
-    if (typeof window._recargarTrasEco === "function") window._recargarTrasEco();
+    if (typeof window._recargarTrasEco === "function") await window._recargarTrasEco();
 }

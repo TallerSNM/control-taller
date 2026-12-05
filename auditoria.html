@@ -1,0 +1,309 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <title>Auditoría y Caja Negra - Dirección</title>
+    <script>
+        const sesion = sessionStorage.getItem("sesionTaller");
+        if (!sesion) window.location.replace("index.html");
+        const usr = JSON.parse(sesion);
+        const esAdmin = String(usr.nombre || "").toLowerCase() === "admin" || !!(usr.permisos && usr.permisos["Admin"]);
+        if (!esAdmin) window.location.replace("menu.html");
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background-color: #f1f5f9;
+            margin: 0;
+            padding: 0;
+            color: #0f172a;
+        }
+
+        .navbar {
+            background-color: #7f1d1d;
+            color: white;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .btn-volver {
+            background-color: #1e293b;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .contenedor {
+            max-width: 1300px;
+            margin: 24px auto;
+            padding: 0 20px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            background: #e2e8f0;
+            color: #334155;
+            font-size: 13px;
+        }
+
+            .tab-btn.activo {
+                background: #991b1b;
+                color: white;
+            }
+
+        .card {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+            margin-bottom: 22px;
+        }
+
+        .barra-busqueda {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+
+        input {
+            padding: 9px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+        .btn {
+            padding: 9px 15px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            color: white;
+            background: #2563eb;
+            font-size: 13px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12.5px;
+        }
+
+        th, td {
+            padding: 9px 10px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        th {
+            background: #f8fafc;
+            color: #334155;
+        }
+
+        .badge {
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 11px;
+        }
+
+        .bg-ok {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .bg-err {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .bg-info {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <h2>🛡️ Auditoría y Caja Negra del Taller (Dirección)</h2>
+        <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
+    </div>
+
+    <div class="contenedor">
+        <div class="tabs">
+            <button type="button" class="tab-btn activo" id="btnTabOM" onclick="cambiarTabAud('om')">📜 1. Trazabilidad Completa por Orden (Caja Negra)</button>
+            <button type="button" class="tab-btn" id="btnTabAcc" onclick="cambiarTabAud('acc')">🔐 2. Auditoría de Inicios de Sesión y Home Office</button>
+        </div>
+
+        <!-- TAB 1: TRAZABILIDAD POR OM -->
+        <div id="secAudOM" class="card">
+            <h3 style="margin-top:0; color:#991b1b;">Historial Cronológico Segundo a Segundo por Orden / Diseño</h3>
+            <div class="barra-busqueda">
+                <input type="text" id="txtFiltroOM" placeholder="Ej. OM-2026-001 o DIS-001 (vacío = últimos 250 eventos)" style="width:360px;">
+                <button type="button" class="btn" onclick="cargarLogsAuditoria()">🔍 Consultar Caja Negra</button>
+            </div>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Fecha / Hora Exacta (MX)</th>
+                            <th>Folio OM / DIS</th>
+                            <th>Usuario</th>
+                            <th>Departamento</th>
+                            <th>Evento</th>
+                            <th>Detalle Exacto</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyLogsOM">
+                        <tr><td colspan="6">⏳ Consultando bitácora...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 2: ACCESOS / LOGIN -->
+        <div id="secAudAcc" class="card" style="display:none;">
+            <h3 style="margin-top:0; color:#1e40af;">Registro de Intentos de Inicio de Sesión (PC y Móvil)</h3>
+            <div class="barra-busqueda">
+                <input type="text" id="txtFiltroUsrAcc" placeholder="Filtrar por nombre de usuario..." oninput="renderizarTablaAccesos()" style="width:300px;">
+                <button type="button" class="btn" onclick="cargarLogsAuditoria()">🔄 Actualizar Accesos</button>
+            </div>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Fecha / Hora Exacta (MX)</th>
+                            <th>Usuario Intentado</th>
+                            <th>Resultado</th>
+                            <th>Dispositivo / SO</th>
+                            <th>Navegador</th>
+                            <th>Pantalla</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyLogsAcc">
+                        <tr><td colspan="6">⏳ Consultando accesos...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script>
+        let cacheAccesos = [];
+
+        function mostrarHoraLiteral(val) {
+            if (!val) return "-";
+            const s = String(val).trim();
+            if (/^\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}$/.test(s)) return s;
+            const d = new Date(s);
+            if (isNaN(d.getTime())) return s;
+            return d.toLocaleString("es-MX", {
+                timeZone: "America/Mexico_City",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                hour12: false
+            }).replace(",", "");
+        }
+
+        function cambiarTabAud(tab) {
+            document.getElementById("secAudOM").style.display = tab === "om" ? "block" : "none";
+            document.getElementById("secAudAcc").style.display = tab === "acc" ? "block" : "none";
+            document.getElementById("btnTabOM").classList.toggle("activo", tab === "om");
+            document.getElementById("btnTabAcc").classList.toggle("activo", tab === "acc");
+        }
+
+        async function cargarLogsAuditoria() {
+            const tbodyOM = document.getElementById("tbodyLogsOM");
+            tbodyOM.innerHTML = "<tr><td colspan='6'>⏳ Consultando registros en servidor...</td></tr>";
+
+            try {
+                const folio = document.getElementById("txtFiltroOM").value.trim();
+                const res = await fetch(API_URL, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        accion: "consultar_logs_auditoria",
+                        folioOM: folio
+                    })
+                });
+                const data = await res.json();
+                if (!data.exito) throw new Error(data.error);
+
+                const listaOM = data.trazabilidad || [];
+                tbodyOM.innerHTML = listaOM.length ? "" : "<tr><td colspan='6'>Sin eventos registrados aún.</td></tr>";
+                listaOM.forEach(ev => {
+                    const esAlerta = String(ev.Evento).includes("PARO") || String(ev.Evento).includes("RECHAZ") || String(ev.Evento).includes("ACTA") || String(ev.Evento).includes("SCRAP");
+                    tbodyOM.innerHTML += `
+                            <tr style="${esAlerta ? 'background:#fef2f2;' : ''}">
+                                <td style="white-space:nowrap; font-family:monospace;">${mostrarHoraLiteral(ev.Timestamp)}</td>
+                                <td><strong>${ev.Folio_OM}</strong></td>
+                                <td><strong>${ev.Usuario}</strong></td>
+                                <td>${ev.Area}</td>
+                                <td><span class="badge ${esAlerta ? 'bg-err' : 'bg-info'}">${ev.Evento}</span></td>
+                                <td>${ev.Detalle_Exacto}</td>
+                            </tr>
+                        `;
+                });
+
+                cacheAccesos = data.accesos || [];
+                renderizarTablaAccesos();
+            } catch (e) {
+                tbodyOM.innerHTML = `<tr><td colspan='6'>⚠️ Error: ${e.message}</td></tr>`;
+            }
+        }
+
+        function renderizarTablaAccesos() {
+            const tbodyAcc = document.getElementById("tbodyLogsAcc");
+            const q = (document.getElementById("txtFiltroUsrAcc").value || "").toLowerCase().trim();
+            const filtrados = cacheAccesos.filter(a => !q || String(a.Usuario_Intentado || "").toLowerCase().includes(q));
+
+            tbodyAcc.innerHTML = filtrados.length ? "" : "<tr><td colspan='6'>Sin registros de acceso.</td></tr>";
+            filtrados.forEach(a => {
+                const ok = String(a.Resultado).includes("EXITOSO") || String(a.Resultado).includes("OK");
+                tbodyAcc.innerHTML += `
+                        <tr style="${!ok ? 'background:#fef2f2;' : ''}">
+                            <td style="white-space:nowrap; font-family:monospace;">${mostrarHoraLiteral(a.Timestamp)}</td>
+                            <td><strong>${a.Usuario_Intentado}</strong></td>
+                            <td><span class="badge ${ok ? 'bg-ok' : 'bg-err'}">${a.Resultado}</span></td>
+                            <td>${a.Dispositivo_SO || "-"}</td>
+                            <td>${a.Navegador || "-"}</td>
+                            <td>${a.Resolucion || "-"}</td>
+                        </tr>
+                    `;
+            });
+        }
+
+        cargarLogsAuditoria();
+    </script>
+</body>
+</html>

@@ -1,0 +1,619 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <title>Reporte Ejecutivo Semanal (Viernes) - Operación</title>
+    <script>
+        const sesion = sessionStorage.getItem("sesionTaller");
+        if (!sesion) window.location.replace("index.html");
+        const usr = JSON.parse(sesion);
+        const esAdmin = String(usr.nombre || "").toLowerCase() === "admin" || !!(usr.permisos && usr.permisos["Admin"]);
+        if (!esAdmin) window.location.replace("menu.html");
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+
+        body {
+            background-color: #f1f5f9;
+            margin: 0;
+            padding: 0;
+            color: #0f172a;
+        }
+
+        .navbar {
+            background-color: #0f172a;
+            color: white;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            border-bottom: 3px solid #16a34a;
+        }
+
+            .navbar h2 {
+                margin: 0;
+                font-size: 19px;
+            }
+
+        .btn {
+            padding: 8px 14px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 13px;
+            color: white;
+            background: #2563eb;
+        }
+
+        .btn-verde {
+            background: #16a34a;
+        }
+
+        .btn-gris {
+            background: #475569;
+        }
+
+        .contenedor {
+            max-width: 1280px;
+            margin: 22px auto;
+            padding: 0 20px 40px 20px;
+        }
+
+        .filtros-bar {
+            background: white;
+            padding: 16px 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.04);
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .filtros-inputs {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        input[type="date"] {
+            padding: 8px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+
+        .kpi-box {
+            background: white;
+            border-radius: 12px;
+            padding: 18px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.04);
+            border-top: 5px solid #2563eb;
+        }
+
+        .kpi-label {
+            font-size: 11.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            color: #64748b;
+            margin-bottom: 6px;
+        }
+
+        .kpi-num {
+            font-size: 28px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        .kpi-sub {
+            font-size: 12px;
+            color: #475569;
+            margin-top: 4px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 22px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.04);
+            margin-bottom: 22px;
+        }
+
+            .card h3 {
+                margin: 0 0 6px 0;
+                font-size: 16px;
+                color: #0f172a;
+            }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 13px;
+        }
+
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        th {
+            background: #f8fafc;
+            color: #334155;
+            font-weight: 700;
+        }
+
+        .badge {
+            padding: 4px 9px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .bg-bono {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .bg-obs {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .bg-sancion {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .barra-depto-wrap {
+            background: #e2e8f0;
+            border-radius: 6px;
+            height: 12px;
+            width: 100%;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .barra-depto-fill {
+            height: 100%;
+            border-radius: 6px;
+        }
+
+        .encabezado-impresion {
+            display: none;
+        }
+
+        @media print {
+            body {
+                background: white;
+            }
+
+            .navbar, .filtros-bar, #relojInactividadDiscreto {
+                display: none !important;
+            }
+
+            .contenedor {
+                max-width: 100%;
+                margin: 0;
+                padding: 0;
+            }
+
+            .card, .kpi-box {
+                box-shadow: none;
+                border: 1px solid #cbd5e1;
+                page-break-inside: avoid;
+            }
+
+            .encabezado-impresion {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                border-bottom: 3px solid #0f172a;
+                padding-bottom: 10px;
+                margin-bottom: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <h2>📑 Reporte Ejecutivo Operativo de los Viernes (Dirección)</h2>
+        <div style="display:flex; gap:10px;">
+            <button type="button" class="btn btn-verde" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
+            <button type="button" class="btn btn-gris" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
+        </div>
+    </div>
+
+    <div class="contenedor">
+        <!-- ENCABEZADO SOLO VISIBLE AL IMPRIMIR PDF -->
+        <div class="encabezado-impresion">
+            <div>
+                <h1 style="margin:0; font-size:20px;">REPORTE SEMANAL DE RENDIMIENTO OPERATIVO</h1>
+                <div style="font-size:13px; color:#475569;">Evaluación de Eficiencia en Planta, Cuellos de Botella y Desempeño de Personal</div>
+            </div>
+            <div style="text-align:right; font-size:13px;">
+                <strong id="lblPeriodoPrint">Periodo: --</strong><br>
+                Generado por: Dirección
+            </div>
+        </div>
+
+        <!-- SELECTOR DE SEMANA (LUNES A VIERNES / SÁBADO) -->
+        <div class="filtros-bar">
+            <div class="filtros-inputs">
+                <strong>📅 Periodo a Evaluar:</strong>
+                <label style="font-size:12px;">Desde: <input type="date" id="fechaInicioRep"></label>
+                <label style="font-size:12px;">Hasta: <input type="date" id="fechaFinRep"></label>
+                <button type="button" class="btn" onclick="generarReporteSemanal()">📊 Generar Corte</button>
+            </div>
+            <div style="font-size:12px; color:#64748b;">
+                Por defecto muestra de <strong>Lunes a Hoy</strong> de la semana en curso.
+            </div>
+        </div>
+
+        <!-- 1. RESUMEN EJECUTIVO DE OPERACIÓN -->
+        <div class="kpi-grid" id="gridKpisEjecutivos">
+            <div class="kpi-box"><div class="kpi-label">Cargando...</div><div class="kpi-num">--</div></div>
+        </div>
+
+        <!-- 2. RANKING SEMANAL DE OPERARIOS (BONOS VS. ACTAS) -->
+        <div class="card">
+            <h3>1. Evaluación Semanal de Operarios (Horas Estándar vs. Horas Reales + Scrap + Actas)</h3>
+            <p style="font-size:12.5px; color:#64748b; margin-top:0;">
+                Criterio objetivo: <strong>Zona Verde (&ge;95% eficiencia, 0 scrap, 0 actas)</strong> = Candidato a Bono &nbsp;|&nbsp;
+                <strong>Zona Ámbar (80%–94%)</strong> = Observación &nbsp;|&nbsp;
+                <strong>Zona Roja (&lt;80%, scrap o actas)</strong> = Llamada de atención / Sanción.
+            </p>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Operario</th>
+                            <th>OTs Cerradas</th>
+                            <th>Horas Estándar CAM</th>
+                            <th>Horas Reales Piso</th>
+                            <th>% Eficiencia</th>
+                            <th>Min. Sobre Estándar</th>
+                            <th>Piezas Buenas / Scrap</th>
+                            <th>Actas Semana</th>
+                            <th>Dictamen Dirección</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyRankingOperarios">
+                        <tr><td colspan="9">⏳ Calculando ranking semanal...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 3. CUELLOS DE BOTELLA POR DEPARTAMENTO -->
+        <div class="card">
+            <h3>2. Radiografía de Carga y Atoros por Departamento (Dónde está frenado el taller hoy)</h3>
+            <p style="font-size:12.5px; color:#64748b; margin-top:0;">
+                Muestra cuántas órdenes o partidas están detenidas actualmente en cada área esperando liberación.
+            </p>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Departamento</th>
+                            <th>Pendientes Activos</th>
+                            <th>Retrasados / Alertas</th>
+                            <th style="width:35%;">Saturación Visual</th>
+                            <th>Diagnóstico Operativo</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyCuellosBotella"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 4. INCIDENCIAS, PAROS DE MÁQUINA Y RECHAZOS DE CALIDAD EN LA SEMANA -->
+        <div class="card">
+            <h3>3. Bitácora de Incidencias Críticas de la Semana (Paros de Máquina, Rechazos y Actas)</h3>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Tipo</th>
+                            <th>Orden / OT</th>
+                            <th>Responsable / Área</th>
+                            <th>Impacto y Detalle</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyIncidenciasSemana"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script>
+        let datosTallerRep = null;
+
+        function fechaLocalISO(d = new Date()) {
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, "0");
+            const dd = String(d.getDate()).padStart(2, "0");
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function inicializarFechasSemana() {
+            const hoy = new Date();
+            const diaSem = hoy.getDay() === 0 ? 6 : hoy.getDay() - 1; // Lunes = 0
+            const lunes = new Date(hoy);
+            lunes.setDate(hoy.getDate() - diaSem);
+
+            document.getElementById("fechaInicioRep").value = fechaLocalISO(lunes);
+            document.getElementById("fechaFinRep").value = fechaLocalISO(hoy);
+        }
+
+        function enRangoFecha(fechaRaw, fIni, fFin) {
+            if (!fechaRaw) return false;
+            const s = String(fechaRaw).split("T")[0].split(" ")[0].trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+            return s >= fIni && s <= fFin;
+        }
+
+        async function generarReporteSemanal() {
+            if (!datosTallerRep) {
+                datosTallerRep = await cargarTodoTaller(true);
+            }
+
+            const fIni = document.getElementById("fechaInicioRep").value;
+            const fFin = document.getElementById("fechaFinRep").value;
+            document.getElementById("lblPeriodoPrint").textContent = `Periodo: ${fIni} al ${fFin}`;
+
+            const ordenes = datosTallerRep.ordenes || [];
+            const ots = datosTallerRep.ordenes_trabajo || [];
+            const insp = datosTallerRep.inspecciones_calidad || [];
+            const actas = datosTallerRep.incidencias_personal || [];
+            const reqs = datosTallerRep.requisiciones || [];
+            const tckOm = datosTallerRep.tickets_cad || [];
+            const tckInt = datosTallerRep.tickets_internos_cad || [];
+
+            // 1. KPIs Ejecutivos del Periodo
+            const otsCerradasPeriodo = ots.filter(o => o.Estado_OT === "Terminada" && enRangoFecha(o.Fecha_Fin_Real, fIni, fFin));
+            const otsTrabajadasPeriodo = ots.filter(o => enRangoFecha(o.Fecha_Fin_Real, fIni, fFin) || enRangoFecha(o.Fecha_Inicio_Real, fIni, fFin));
+
+            let minEstTotal = 0;
+            let minRealTotal = 0;
+            let pzasBuenasPeriodo = 0;
+            let pzasScrapPeriodo = 0;
+
+            otsCerradasPeriodo.forEach(o => {
+                minEstTotal += Number(o.Tiempo_Est_Total_Min || 0);
+                minRealTotal += Math.max(1, Math.round(Number(o.Tiempo_Real_Seg || 0) / 60));
+                pzasBuenasPeriodo += Number(o.Piezas_Terminadas || 0);
+                pzasScrapPeriodo += Number(o.Piezas_Scrap || 0);
+            });
+
+            const eficGlobal = minRealTotal > 0 ? Math.round((minEstTotal / minRealTotal) * 100) : 100;
+            const horasEst = (minEstTotal / 60).toFixed(1);
+            const horasReal = (minRealTotal / 60).toFixed(1);
+
+            const abiertas = ordenes.filter(o => !String(o.Estado_General || "").includes("Terminado"));
+            const hoyStr = fechaLocalISO();
+            const retrasadasHoy = abiertas.filter(o => {
+                const fEnt = String(o.Fecha_Entrega || "").split("T")[0];
+                return fEnt && fEnt < hoyStr;
+            }).length;
+
+            const cerradasOmPeriodo = ordenes.filter(o => String(o.Estado_General || "").includes("Terminado") && enRangoFecha(o.Avance_Produccion.match(/\d{4}-\d{2}-\d{2}/)?.[0] || o.Fecha_Entrega, fIni, fFin)).length;
+
+            document.getElementById("gridKpisEjecutivos").innerHTML = `
+                <div class="kpi-box" style="border-top-color:${eficGlobal >= 90 ? '#16a34a' : '#dc2626'};">
+                    <div class="kpi-label">Eficiencia Operativa Periodo</div>
+                    <div class="kpi-num" style="color:${eficGlobal >= 90 ? '#15803d' : '#dc2626'};">${eficGlobal}%</div>
+                    <div class="kpi-sub">${horasEst}h estándar vs ${horasReal}h reales</div>
+                </div>
+                <div class="kpi-box" style="border-top-color:#2563eb;">
+                    <div class="kpi-label">Operaciones (OTs) Cerradas</div>
+                    <div class="kpi-num">${otsCerradasPeriodo.length}</div>
+                    <div class="kpi-sub">${pzasBuenasPeriodo} pzas buenas | ${pzasScrapPeriodo} scrap</div>
+                </div>
+                <div class="kpi-box" style="border-top-color:#16a34a;">
+                    <div class="kpi-label">Órdenes Liberadas Calidad</div>
+                    <div class="kpi-num">${cerradasOmPeriodo}</div>
+                    <div class="kpi-sub">${abiertas.length} órdenes siguen abiertas</div>
+                </div>
+                <div class="kpi-box" style="border-top-color:${retrasadasHoy > 0 ? '#dc2626' : '#16a34a'};">
+                    <div class="kpi-label">Órdenes Vencidas Hoy</div>
+                    <div class="kpi-num" style="color:${retrasadasHoy > 0 ? '#dc2626' : '#15803d'};">${retrasadasHoy}</div>
+                    <div class="kpi-sub">${actas.filter(a => enRangoFecha(a.Fecha_Registro, fIni, fFin)).length} actas levantadas en el corte</div>
+                </div>
+            `;
+
+            // 2. Ranking Semanal de Operarios
+            const mapaOps = {};
+            otsTrabajadasPeriodo.forEach(ot => {
+                const op = String(ot.Operario_Asignado || "").trim();
+                if (!op || op === "Por Asignar") return;
+                if (!mapaOps[op]) {
+                    mapaOps[op] = { cerradas: 0, estMin: 0, realMin: 0, buenas: 0, scrap: 0, actas: 0 };
+                }
+                if (ot.Estado_OT === "Terminada") {
+                    mapaOps[op].cerradas++;
+                    mapaOps[op].estMin += Number(ot.Tiempo_Est_Total_Min || 0);
+                    mapaOps[op].realMin += Math.max(1, Math.round(Number(ot.Tiempo_Real_Seg || 0) / 60));
+                    mapaOps[op].buenas += Number(ot.Piezas_Terminadas || 0);
+                    mapaOps[op].scrap += Number(ot.Piezas_Scrap || 0);
+                }
+            });
+
+            actas.filter(a => enRangoFecha(a.Fecha_Registro, fIni, fFin)).forEach(a => {
+                const op = String(a.Operario || "").trim();
+                if (!op) return;
+                if (!mapaOps[op]) mapaOps[op] = { cerradas: 0, estMin: 0, realMin: 0, buenas: 0, scrap: 0, actas: 0 };
+                mapaOps[op].actas++;
+            });
+
+            const listaOps = Object.keys(mapaOps).map(op => {
+                const d = mapaOps[op];
+                const efic = d.realMin > 0 ? Math.round((d.estMin / d.realMin) * 100) : 100;
+                return { op, ...d, efic };
+            }).sort((a, b) => b.efic - a.efic);
+
+            const tbodyOps = document.getElementById("tbodyRankingOperarios");
+            tbodyOps.innerHTML = listaOps.length ? "" : "<tr><td colspan='9'>Sin operaciones registradas en el periodo seleccionado.</td></tr>";
+
+            listaOps.forEach(d => {
+                const diffMin = Math.max(0, d.realMin - d.estMin);
+                let badgeHtml = `<span class="badge bg-bono">🟢 BONO / DESTACADO</span>`;
+                if (d.efic < 80 || d.actas >= 1 || d.scrap > 0) {
+                    badgeHtml = `<span class="badge bg-sancion">🔴 REVISIÓN / SANCIÓN</span>`;
+                } else if (d.efic < 95) {
+                    badgeHtml = `<span class="badge bg-obs">🟡 EN OBSERVACIÓN</span>`;
+                }
+
+                tbodyOps.innerHTML += `
+                    <tr>
+                        <td><strong>${d.op}</strong></td>
+                        <td>${d.cerradas}</td>
+                        <td>${(d.estMin / 60).toFixed(2)} hrs</td>
+                        <td>${(d.realMin / 60).toFixed(2)} hrs</td>
+                        <td><strong style="color:${d.efic >= 95 ? '#15803d' : (d.efic >= 80 ? '#b45309' : '#dc2626')};">${d.efic}%</strong></td>
+                        <td>${diffMin} min</td>
+                        <td><strong>${d.buenas}</strong> / <span style="color:${d.scrap > 0 ? '#dc2626' : '#64748b'}; font-weight:bold;">${d.scrap}</span></td>
+                        <td><strong>${d.actas}</strong></td>
+                        <td>${badgeHtml}</td>
+                    </tr>
+                `;
+            });
+
+            // 3. Cuellos de Botella por Departamento
+            const deptos = [
+                {
+                    nombre: "Ventas (ECOs / Dudas)",
+                    activos: ordenes.filter(o => String(o.Estado_General || "").includes("ECO")).length,
+                    alertas: ordenes.filter(o => String(o.Estado_General || "").includes("OBJECIÓN") || String(o.Estado_General || "").includes("DUDA")).length
+                },
+                {
+                    nombre: "Diseño CAD / CAM",
+                    activos: tckOm.filter(t => ["Pendiente CAD", "Rechazado por Ing"].includes(String(t.Estado_CAD || t.Estado || "").trim())).length +
+                             tckInt.filter(t => t.Estado !== "Entregado / Cerrado" && t.Estado !== "Retrabajo Temporal Liberado").length,
+                    alertas: tckInt.filter(t => t.Prioridad === "PARO DE MÁQUINA" && t.Estado !== "Retrabajo Temporal Liberado" && t.Estado !== "Entregado / Cerrado").length +
+                             tckOm.filter(t => String(t.Estado_CAD || t.Estado || "").trim() === "Rechazado por Ing").length
+                },
+                {
+                    nombre: "Ingeniería",
+                    activos: tckOm.filter(t => ["En Revisión Ingeniería", "En Edición Ingeniería"].includes(String(t.Estado_CAD || t.Estado || "").trim())).length,
+                    alertas: tckOm.filter(t => String(t.Estado_CAD || t.Estado || "").trim() === "En Edición Ingeniería").length
+                },
+                {
+                    nombre: "Compras",
+                    activos: reqs.filter(r => ["Autorizado Compras", "En Cotización / Compra", "Ordenado a Proveedor", "DETENIDA - Solicitud Cambio Ing"].includes(String(r.Estado_Material || "").trim())).length,
+                    alertas: reqs.filter(r => ["DETENIDA - Solicitud Cambio Ing", "Devuelto a Ing (Duda Compras)"].includes(String(r.Estado_Material || "").trim())).length
+                },
+                {
+                    nombre: "Planeación y Rack",
+                    activos: reqs.filter(r => ["Por Revisar Sobrante (Planeación)", "Espera Material Cliente"].includes(String(r.Estado_Material || "").trim())).length +
+                             ordenes.filter(o => String(o.Estado_General || "").includes("Planeación")).length,
+                    alertas: reqs.filter(r => String(r.Origen_Material || "") === "Reposición Scrap" && !String(r.Estado_Material || "").includes("Rack")).length
+                },
+                {
+                    nombre: "Producción (Piso)",
+                    activos: ots.filter(o => o.Estado_OT !== "Terminada").length,
+                    alertas: ots.filter(o => o.Estado_OT === "Pausada" || String(o.Prioridad || "").includes("RECHAZO")).length
+                },
+                {
+                    nombre: "Control de Calidad",
+                    activos: insp.filter(i => i.Estado_Insp === "Pendiente Inspección").length,
+                    alertas: insp.filter(i => Number(i.Piezas_Rechazadas || 0) > 0 && enRangoFecha(i.Fecha_Cierre, fIni, fFin)).length
+                }
+            ];
+
+            const maxActivos = Math.max(5, ...deptos.map(d => d.activos));
+            document.getElementById("tbodyCuellosBotella").innerHTML = deptos.map(d => {
+                const pct = Math.min(100, Math.round((d.activos / maxActivos) * 100));
+                const color = d.alertas > 0 ? "#dc2626" : (d.activos >= 4 ? "#d97706" : "#16a34a");
+                const diag = d.alertas > 0
+                    ? `🚨 ${d.alertas} alerta(s) / bloqueo(s) requieren atención inmediata`
+                    : (d.activos === 0 ? "✅ Flujo despejado" : "🟢 Operando dentro de flujo normal");
+
+                return `
+                    <tr>
+                        <td><strong>${d.nombre}</strong></td>
+                        <td><strong>${d.activos}</strong></td>
+                        <td><strong style="color:${d.alertas > 0 ? '#dc2626' : '#64748b'};">${d.alertas}</strong></td>
+                        <td>
+                            <div class="barra-depto-wrap">
+                                <div class="barra-depto-fill" style="width:${pct}%; background:${color};"></div>
+                            </div>
+                        </td>
+                        <td style="font-size:12px;">${diag}</td>
+                    </tr>
+                `;
+            }).join("");
+
+            // 4. Bitácora de Incidencias Críticas de la Semana
+            const incidencias = [];
+            actas.filter(a => enRangoFecha(a.Fecha_Registro, fIni, fFin)).forEach(a => {
+                incidencias.push({
+                    fecha: a.Fecha_Registro,
+                    tipo: "📄 Acta Administrativa",
+                    folio: `${a.Folio_OM} ${a.ID_OT ? `(${a.ID_OT})` : ""}`,
+                    resp: a.Operario,
+                    detalle: `${a.Tipo_Falta} — ${a.Minutos_Perdidos} min perdidos, ${a.Piezas_Danadas} pzas scrap: ${a.Descripcion_Hechos}`
+                });
+            });
+
+            tckInt.filter(t => t.Prioridad === "PARO DE MÁQUINA" && enRangoFecha(t.Fecha_Creacion, fIni, fFin)).forEach(p => {
+                incidencias.push({
+                    fecha: p.Fecha_Creacion,
+                    tipo: "🚨 Paro de Máquina",
+                    folio: p.ID_Ticket_Int,
+                    resp: p.Solicitante,
+                    detalle: `${p.Titulo_Pieza} — ${p.Descripcion}`
+                });
+            });
+
+            insp.filter(i => Number(i.Piezas_Rechazadas || 0) > 0 && enRangoFecha(i.Fecha_Cierre, fIni, fFin)).forEach(r => {
+                incidencias.push({
+                    fecha: r.Fecha_Cierre,
+                    tipo: "❌ Rechazo Calidad",
+                    folio: `${r.Folio_OM} (${r.ID_Insp})`,
+                    resp: r.Inspector,
+                    detalle: `${r.Piezas_Rechazadas} pzas rechazadas (${r.Tipo_Rechazo}) en ${r.Pieza}: ${r.Observaciones || ""}`
+                });
+            });
+
+            const tbodyInc = document.getElementById("tbodyIncidenciasSemana");
+            tbodyInc.innerHTML = incidencias.length
+                ? incidencias.map(x => `
+                    <tr>
+                        <td style="white-space:nowrap;">${String(x.fecha).split("T")[0]}</td>
+                        <td><strong>${x.tipo}</strong></td>
+                        <td><strong>${x.folio}</strong></td>
+                        <td>${x.resp}</td>
+                        <td>${x.detalle}</td>
+                    </tr>
+                `).join("")
+                : "<tr><td colspan='5'>✅ Sin paros de máquina, rechazos de calidad ni actas administrativas en este corte.</td></tr>";
+        }
+
+        inicializarFechasSemana();
+        generarReporteSemanal();
+    </script>
+</body>
+</html>

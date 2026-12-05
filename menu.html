@@ -10,22 +10,26 @@
     <style>
         * {
             box-sizing: border-box;
-            font-family: 'Segoe UI', sans-serif;
+            font-family: 'Segoe UI', system-ui, sans-serif;
         }
 
         body {
             background-color: #f1f5f9;
             margin: 0;
             padding: 0;
+            color: #0f172a;
         }
 
         .navbar {
-            background-color: #1e293b;
+            background-color: #0f172a;
             color: white;
             padding: 15px 25px;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            border-bottom: 3px solid #2563eb;
         }
 
             .navbar h2 {
@@ -36,94 +40,167 @@
         .user-info {
             display: flex;
             align-items: center;
-            gap: 15px;
+            gap: 14px;
         }
 
         .btn-salir {
-            background-color: #ef4444;
+            background-color: #dc2626;
             color: white;
             border: none;
             padding: 8px 14px;
             border-radius: 6px;
             cursor: pointer;
             font-weight: bold;
+            font-size: 13px;
         }
 
             .btn-salir:hover {
-                background-color: #dc2626;
+                background-color: #b91c1c;
             }
 
         .contenedor {
-            max-width: 1150px;
-            margin: 35px auto;
-            padding: 0 20px;
+            max-width: 1220px;
+            margin: 28px auto;
+            padding: 0 20px 40px 20px;
+        }
+
+        .acceso-pulso {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: white;
+            border-radius: 14px;
+            padding: 18px 24px;
+            margin-bottom: 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.15);
+            border-left: 6px solid #38bdf8;
+            cursor: pointer;
+            transition: transform 0.18s, box-shadow 0.18s;
+        }
+
+            .acceso-pulso:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 12px 24px rgba(15, 23, 42, 0.22);
+            }
+
+        .btn-abrir-pulso {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 11px 18px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .bloque-etapa {
+            margin-bottom: 26px;
+        }
+
+        .etapa-titulo {
+            font-size: 12.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            color: #475569;
+            margin: 0 0 11px 4px;
         }
 
         .grid-modulos {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-            gap: 20px;
-            margin-top: 20px;
+            grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+            gap: 18px;
         }
 
         .card-modulo {
             background: white;
-            padding: 25px;
+            padding: 22px;
             border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.05);
             cursor: pointer;
-            transition: transform 0.2s, box-shadow 0.2s;
-            border-top: 4px solid #2563eb;
+            transition: transform 0.18s, box-shadow 0.18s;
+            position: relative;
+            border: 1px solid #e2e8f0;
+            border-left-width: 6px;
         }
 
             .card-modulo:hover {
-                transform: translateY(-4px);
-                box-shadow: 0 10px 15px rgba(0,0,0,0.1);
+                transform: translateY(-3px);
+                box-shadow: 0 12px 20px rgba(0,0,0,0.1);
             }
 
             .card-modulo .icono {
-                font-size: 32px;
+                font-size: 30px;
                 margin-bottom: 10px;
             }
 
             .card-modulo h3 {
-                margin: 0 0 8px 0;
+                margin: 0 0 6px 0;
                 color: #0f172a;
-                font-size: 18px;
+                font-size: 17px;
             }
 
             .card-modulo p {
                 margin: 0;
                 color: #64748b;
                 font-size: 13px;
+                line-height: 1.4;
             }
+
+        .badge-pendientes {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            padding: 4px 9px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 800;
+        }
     </style>
 </head>
 <body>
 
     <div class="navbar">
-        <h2>🔧 Control de Taller</h2>
+        <h2>🔧 Control de Taller MES / PDM</h2>
         <div class="user-info">
-            <span id="saludoUsuario">Cargando usuario...</span>
-            <button class="btn-salir" onclick="cerrarSesion()">Cerrar Sesión</button>
+            <span id="saludoUsuario" style="font-size:14px;">Cargando usuario...</span>
+            <button type="button" class="btn-salir" onclick="cerrarSesion()">Cerrar Sesión</button>
         </div>
     </div>
 
     <div class="contenedor">
-        <h3 style="color: #334155;">Selecciona un área de trabajo:</h3>
-        <div id="gridModulos" class="grid-modulos"></div>
+        <!-- ACCESO COMPACTO AL MONITOR EN VIVO -->
+        <div class="acceso-pulso" onclick="window.location.href='pulso_taller.html?v=' + Date.now()">
+            <div>
+                <div style="font-size:17px; font-weight:800; color:#f8fafc; display:flex; align-items:center; gap:8px;">
+                    📈 Pulso Operativo y Avance de Órdenes en Vivo
+                </div>
+                <div id="resumenRapidoPulso" style="font-size:13px; color:#cbd5e1; margin-top:4px;">
+                    Ver gráfica en tiempo real del día, comparativa semanal y barra de progreso por cada orden abierta.
+                </div>
+            </div>
+            <button type="button" class="btn-abrir-pulso">📊 Abrir Monitor en Vivo &rarr;</button>
+        </div>
+
+        <!-- DEPARTAMENTOS SEPARADOS POR ETAPA -->
+        <div id="zonaDepartamentos"></div>
     </div>
 
     <script src="config.js"></script>
     <script>
-        (function iniciarMenu() {
+        let usuarioActivo = null;
+
+        (function verificarSesionMenu() {
             const sesionGuardada = sessionStorage.getItem("sesionTaller");
             if (!sesionGuardada) {
                 window.location.replace("index.html");
                 return;
             }
-
-            let usuarioActivo;
             try {
                 usuarioActivo = JSON.parse(sesionGuardada);
             } catch (e) {
@@ -131,92 +208,153 @@
                 window.location.replace("index.html");
                 return;
             }
-
-            document.getElementById("saludoUsuario").textContent = "Bienvenido, " + (usuarioActivo.nombre || "Usuario");
-
-            const catalogoModulos = [
-                {
-                    permiso: "Ventas",
-                    titulo: "Ventas / Órdenes",
-                    descripcion: "Dar de alta órdenes de maquinado y fechas de entrega.",
-                    icono: "📋",
-                    ruta: "ventas.html"
-                },
-                {
-                    permiso: "Tickets CAD",
-                    titulo: "Tickets a CAD-CAM",
-                    descripcion: "Solicitar planos, modelado o programas sin orden de venta.",
-                    icono: "🎫",
-                    ruta: "tickets_cad.html"
-                },
-                {
-                    permiso: "CAD",
-                    titulo: "Diseño CAD / CAM",
-                    descripcion: "Bandeja de tickets, programas CNC, diseños PDM y soporte urgente.",
-                    icono: "🖥️",
-                    ruta: "cad.html"
-                },
-                {
-                    permiso: "Ingenieria",
-                    titulo: "Ingeniería",
-                    descripcion: "Validación técnica, liberación de planos y control de cambios.",
-                    icono: "⚙️",
-                    ruta: "ingenieria.html"
-                },
-                {
-                    permiso: "Compras",
-                    titulo: "Compras",
-                    descripcion: "Cotización, órdenes de compra y seguimiento de proveedores.",
-                    icono: "🛒",
-                    ruta: "compras.html"
-                },
-                {
-                    permiso: "Planeacion",
-                    titulo: "Planeación y Control de Piso",
-                    descripcion: "Filtro de sobrantes, rack, carga de máquinas, soporte urgente y avance/scrap.",
-                    icono: "📅",
-                    ruta: "planeacion.html"
-                }
-            ];
-
-            const grid = document.getElementById("gridModulos");
-            grid.innerHTML = "";
-            let tieneAlgunPermiso = false;
-
-            catalogoModulos.forEach(mod => {
-                if (usuarioActivo.permisos && usuarioActivo.permisos[mod.permiso] === true) {
-                    tieneAlgunPermiso = true;
-                    const tarjeta = document.createElement("div");
-                    tarjeta.className = "card-modulo";
-                    tarjeta.innerHTML = `
-                            <div class="icono">${mod.icono}</div>
-                            <h3>${mod.titulo}</h3>
-                            <p>${mod.descripcion}</p>
-                        `;
-                    tarjeta.onclick = () => {
-                        window.location.href = `${mod.ruta}?v=${Date.now()}`;
-                    };
-                    grid.appendChild(tarjeta);
-                }
-            });
-
-            if (!tieneAlgunPermiso) {
-                grid.innerHTML = `
-                        <div style="background:#fff; padding:20px; border-radius:10px; border-left:4px solid #f59e0b;">
-                            <strong>⚠️ Sesión desactualizada o sin permisos asignados.</strong><br>
-                            <p style="margin:8px 0;">Permisos detectados en esta sesión: <code>${JSON.stringify(usuarioActivo.permisos || {})}</code></p>
-                            <button onclick="cerrarSesion()" style="background:#2563eb; color:white; border:none; padding:10px 16px; border-radius:6px; cursor:pointer; font-weight:bold;">
-                                🔄 Volver a Iniciar Sesión para Actualizar Permisos
-                            </button>
-                        </div>
-                    `;
-            }
+            document.getElementById("saludoUsuario").textContent = `Bienvenido, ${usuarioActivo.nombre || "Usuario"}`;
         })();
 
         function cerrarSesion() {
             sessionStorage.clear();
             window.location.replace("index.html");
         }
+
+        function calcularContadoresDepartamentos(todo) {
+            const ordenes = todo.ordenes || [];
+            const tckOm = todo.tickets_cad || [];
+            const tckInt = todo.tickets_internos_cad || [];
+            const reqs = todo.requisiciones || [];
+            const ots = todo.ordenes_trabajo || [];
+            const insp = todo.inspecciones_calidad || [];
+
+            const ecoCount = ordenes.filter(o => String(o.Estado_General || "").includes("ECO")).length;
+            const parosCount = tckInt.filter(t => t.Prioridad === "PARO DE MÁQUINA" && t.Estado !== "Retrabajo Temporal Liberado" && t.Estado !== "Entregado / Cerrado").length;
+
+            const pendCadOm = tckOm.filter(t => ["Pendiente CAD", "Rechazado por Ing"].includes(String(t.Estado_CAD || t.Estado || "").trim())).length;
+            const pendCadInt = tckInt.filter(t => t.Estado !== "Entregado / Cerrado" && t.Estado !== "Retrabajo Temporal Liberado").length;
+
+            const pendIng = tckOm.filter(t => ["En Revisión Ingeniería", "En Edición Ingeniería"].includes(String(t.Estado_CAD || t.Estado || "").trim())).length;
+            const pendCompras = reqs.filter(r => ["Autorizado Compras", "En Cotización / Compra", "DETENIDA - Solicitud Cambio Ing"].includes(String(r.Estado_Material || "").trim())).length;
+
+            const pendSobrantes = reqs.filter(r => r.Estado_Material === "Por Revisar Sobrante (Planeación)").length;
+            const pendLiberarPlan = ordenes.filter(o => String(o.Estado_General || "").includes("Planeación")).length;
+
+            const otsActivas = ots.filter(o => o.Estado_OT !== "Terminada").length;
+            const pendCalidad = insp.filter(i => i.Estado_Insp === "Pendiente Inspección").length;
+
+            return {
+                Ventas: ecoCount > 0 ? { txt: `🚨 ${ecoCount} ECO`, bg: "#fee2e2", color: "#991b1b" } : null,
+                "Tickets CAD": pendCadInt > 0 ? { txt: `${pendCadInt} activos`, bg: "#e0f2fe", color: "#0369a1" } : null,
+                CAD: parosCount > 0
+                    ? { txt: `🚨 ${parosCount} Paro | ${pendCadOm + pendCadInt} pend.`, bg: "#fee2e2", color: "#991b1b" }
+                    : ((pendCadOm + pendCadInt) > 0 ? { txt: `${pendCadOm + pendCadInt} pendientes`, bg: "#fef3c7", color: "#92400e" } : null),
+                Ingenieria: pendIng > 0 ? { txt: `${pendIng} por revisar`, bg: "#f3e8ff", color: "#6b21a8" } : null,
+                Compras: pendCompras > 0 ? { txt: `${pendCompras} por gestionar`, bg: "#ffedd5", color: "#9a3412" } : null,
+                Planeacion: (pendSobrantes + pendLiberarPlan) > 0 ? { txt: `${pendSobrantes} mat. | ${pendLiberarPlan} prog.`, bg: "#dbeafe", color: "#1e40af" } : null,
+                Produccion: otsActivas > 0 ? { txt: `⚙️ ${otsActivas} OTs en piso`, bg: "#fef3c7", color: "#92400e" } : null,
+                Calidad: pendCalidad > 0 ? { txt: `🔍 ${pendCalidad} lotes`, bg: "#dcfce7", color: "#166534" } : null
+            };
+        }
+
+        function renderizarDepartamentos(todo = null) {
+            const zona = document.getElementById("zonaDepartamentos");
+            const esAdmin = String(usuarioActivo.nombre || "").toLowerCase() === "admin" || !!(usuarioActivo.permisos && usuarioActivo.permisos["Admin"]);
+            const contadores = todo ? calcularContadoresDepartamentos(todo) : {};
+
+            const grupos = [
+                {
+                    titulo: "1. Comercial y Solicitudes",
+                    modulos: [
+                        { permiso: "Ventas", key: "Ventas", titulo: "Ventas / Órdenes", desc: "Alta de órdenes de maquinado, fechas compromiso y cambios ECO.", icono: "📋", ruta: "ventas.html", color: "#2563eb" },
+                        { permiso: "Tickets CAD", key: "Tickets CAD", titulo: "Tickets Directos a CAD", desc: "Solicitudes internas de planos, dispositivos o programas.", icono: "🎫", ruta: "tickets_cad.html", color: "#0284c7" }
+                    ]
+                },
+                {
+                    titulo: "2. Diseño e Ingeniería",
+                    modulos: [
+                        { permiso: "CAD", key: "CAD", titulo: "Diseño CAD / CAM", desc: "Paquetes técnicos, rutas CAM, diseños PDM y rescate en paro.", icono: "🖥️", ruta: "cad.html", color: "#4f46e5" },
+                        { permiso: "Ingenieria", key: "Ingenieria", titulo: "Ingeniería", desc: "Auditoría técnica, Check-Out/In y liberación a Planeación.", icono: "📐", ruta: "ingenieria.html", color: "#7c3aed" }
+                    ]
+                },
+                {
+                    titulo: "3. Abastecimiento y Planeación",
+                    modulos: [
+                        { permiso: "Compras", key: "Compras", titulo: "Compras", desc: "Cotizaciones, compras divididas y seguimiento de proveedores.", icono: "🛒", ruta: "compras.html", color: "#d97706" },
+                        { permiso: "Planeacion", key: "Planeacion", titulo: "Planeación y Rack", desc: "Filtro de sobrantes, etiquetas en rack, liberación de lotes y soporte.", icono: "📅", ruta: "planeacion.html", color: "#0369a1" }
+                    ]
+                },
+                {
+                    titulo: "4. Piso de Maquinado, Calidad y Dirección",
+                    modulos: [
+                        { permiso: "Produccion", key: "Produccion", titulo: "Producción (MES y Horarios)", desc: "Cola de OTs en máquina, pistola USB, cronómetro, carga y actas.", icono: "🏭", ruta: "produccion.html", color: "#ea580c" },
+                        { permiso: "Calidad", key: "Calidad", titulo: "Control de Calidad", desc: "Inspección 100% o muestreo AQL, liberación y rechazos.", icono: "🔍", ruta: "calidad.html", color: "#16a34a" },
+                        { permiso: "__ADMIN__", key: "ReporteSemanal", titulo: "Reporte Ejecutivo (Viernes)", desc: "Corte semanal de eficiencia, ranking de operarios (bonos/actas) y PDF.", icono: "📑", ruta: "reporte_semanal.html", color: "#0d9488" },
+                        { permiso: "__ADMIN__", key: "Auditoria", titulo: "Auditoría y Caja Negra", desc: "Trazabilidad completa por OM y registro de accesos / Home Office.", icono: "🛡️", ruta: "auditoria.html", color: "#dc2626" }
+                    ]
+                }
+            ];
+
+            zona.innerHTML = "";
+            let totalVisibles = 0;
+
+            grupos.forEach(grupo => {
+                const permitidos = grupo.modulos.filter(m => {
+                    if (m.permiso === "__ADMIN__") return esAdmin;
+                    return usuarioActivo.permisos && usuarioActivo.permisos[m.permiso] === true;
+                });
+
+                if (permitidos.length === 0) return;
+                totalVisibles += permitidos.length;
+
+                const bloque = document.createElement("div");
+                bloque.className = "bloque-etapa";
+                bloque.innerHTML = `<div class="etapa-titulo">${grupo.titulo}</div>`;
+
+                const grid = document.createElement("div");
+                grid.className = "grid-modulos";
+
+                permitidos.forEach(mod => {
+                    const badgeInfo = contadores[mod.key];
+                    const badgeHtml = badgeInfo
+                        ? `<span class="badge-pendientes" style="background:${badgeInfo.bg}; color:${badgeInfo.color};">${badgeInfo.txt}</span>`
+                        : "";
+
+                    const card = document.createElement("div");
+                    card.className = "card-modulo";
+                    card.style.borderLeftColor = mod.color;
+                    card.innerHTML = `
+                                ${badgeHtml}
+                                <div class="icono">${mod.icono}</div>
+                                <h3>${mod.titulo}</h3>
+                                <p>${mod.desc}</p>
+                            `;
+                    card.onclick = () => {
+                        window.location.href = `${mod.ruta}?v=${Date.now()}`;
+                    };
+                    grid.appendChild(card);
+                });
+
+                bloque.appendChild(grid);
+                zona.appendChild(bloque);
+            });
+
+            if (totalVisibles === 0) {
+                zona.innerHTML = `
+                            <div style="background:#fff; padding:20px; border-radius:10px; border-left:4px solid #f59e0b;">
+                                <strong>⚠️ Sesión desactualizada o sin permisos asignados.</strong><br>
+                                <button onclick="cerrarSesion()" style="margin-top:10px; background:#2563eb; color:white; border:none; padding:10px 16px; border-radius:6px; cursor:pointer; font-weight:bold;">
+                                    🔄 Volver a Iniciar Sesión
+                                </button>
+                            </div>
+                        `;
+            }
+        }
+
+        renderizarDepartamentos();
+        cargarTodoTaller(false).then(todo => {
+            renderizarDepartamentos(todo);
+            const abiertas = (todo.ordenes || []).filter(o => !String(o.Estado_General || "").includes("Terminado"));
+            const corriendo = (todo.ordenes_trabajo || []).filter(x => x.Estado_OT === "En Curso").length;
+            document.getElementById("resumenRapidoPulso").innerHTML =
+                `📦 <strong>${abiertas.length} órdenes abiertas</strong> &nbsp;|&nbsp; ⚙️ <strong>${corriendo} OTs corriendo ahora mismo</strong> — Clic para abrir gráfica en tiempo real y barras de avance.`;
+        }).catch(() => { });
     </script>
 </body>
 </html>
