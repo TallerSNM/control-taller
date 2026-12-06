@@ -4,9 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <meta http-equiv="Pragma" content="no-cache">
-    <meta http-equiv="Expires" content="0">
-    <title>Ventas - Órdenes de Maquinado y Cambios ECO</title>
+    <title>Ventas / Órdenes - Taller</title>
     <script>
         const sesion = sessionStorage.getItem("sesionTaller");
         if (!sesion) window.location.replace("index.html");
@@ -26,7 +24,7 @@
         }
 
         .navbar {
-            background-color: #1e293b;
+            background-color: #2563eb;
             color: white;
             padding: 15px 25px;
             display: flex;
@@ -35,7 +33,7 @@
         }
 
         .btn-volver {
-            background-color: #475569;
+            background-color: #1e293b;
             color: white;
             border: none;
             padding: 8px 14px;
@@ -45,7 +43,7 @@
         }
 
         .contenedor {
-            max-width: 1260px;
+            max-width: 1250px;
             margin: 25px auto;
             padding: 0 20px;
         }
@@ -58,73 +56,71 @@
             margin-bottom: 25px;
         }
 
-        .grid-form {
+        .form-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-            gap: 15px;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 14px;
         }
 
         label {
-            display: block;
             font-size: 13px;
             font-weight: 600;
             color: #334155;
-            margin-bottom: 5px;
+            display: block;
+            margin-bottom: 4px;
         }
 
-        input, textarea {
+        input, select, textarea {
             width: 100%;
-            padding: 10px;
+            padding: 9px;
             border: 1px solid #cbd5e1;
-            border-radius: 8px;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        .btn-guardar {
+            background-color: #16a34a;
+            color: white;
+            border: none;
+            padding: 11px 20px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
             font-size: 14px;
         }
 
-        .btn {
-            padding: 8px 13px;
-            border: none;
-            border-radius: 6px;
-            font-weight: bold;
-            cursor: pointer;
-            color: white;
-            background: #2563eb;
-            font-size: 12px;
-        }
-
-        .btn-crear {
-            background-color: #2563eb;
-            color: white;
-            border: none;
-            padding: 12px 20px;
-            border-radius: 8px;
-            font-weight: bold;
-            cursor: pointer;
-            margin-top: 15px;
-        }
-
-            .btn-crear:disabled {
+            .btn-guardar:disabled {
                 background-color: #94a3b8;
             }
 
-        .btn-eco {
-            background-color: #d97706;
-            color: white;
+        .btn-sm {
+            padding: 6px 10px;
             border: none;
-            padding: 7px 11px;
             border-radius: 6px;
-            font-weight: bold;
             cursor: pointer;
+            font-weight: bold;
+            color: white;
             font-size: 12px;
         }
 
+        .btn-naranja {
+            background: #d97706;
+        }
+
+        .btn-azul {
+            background: #2563eb;
+        }
+
+        .btn-verde {
+            background: #16a34a;
+        }
+
+        .btn-rojo {
+            background: #dc2626;
+        }
+
         .btn-gris {
-            background-color: #64748b;
-            color: white;
-            border: none;
-            padding: 9px 14px;
-            border-radius: 8px;
-            font-weight: bold;
-            cursor: pointer;
+            background: #64748b;
         }
 
         table {
@@ -135,225 +131,215 @@
         }
 
         th, td {
-            padding: 11px;
+            padding: 10px;
             text-align: left;
             border-bottom: 1px solid #e2e8f0;
-            vertical-align: top;
         }
 
         th {
             background-color: #f8fafc;
-            color: #475569;
+            color: #334155;
         }
 
         .badge {
             padding: 4px 8px;
             border-radius: 6px;
-            font-size: 12px;
+            font-size: 11.5px;
             font-weight: 600;
             background: #dbeafe;
             color: #1e40af;
-            display: inline-block;
         }
 
-        .badge-eco {
+        .bg-eco {
             background: #fee2e2;
             color: #991b1b;
         }
 
-        .chip-ok {
-            display: inline-block;
-            background: #dcfce7;
-            color: #166534;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 11px;
-            font-weight: bold;
-            margin: 2px 2px 0 0;
+        .bg-cancel {
+            background: #334155;
+            color: #f8fafc;
         }
 
-        .chip-pend {
-            display: inline-block;
+        .check-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
             background: #fef3c7;
-            color: #92400e;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 11px;
-            font-weight: bold;
-            margin: 2px 2px 0 0;
+            border: 1px solid #fde68a;
+            padding: 10px;
+            border-radius: 8px;
         }
 
-        .chip-rech {
-            display: inline-block;
-            background: #fee2e2;
-            color: #991b1b;
-            border: 1px solid #dc2626;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 11px;
-            font-weight: bold;
-            margin: 2px 2px 0 0;
-        }
+            .check-box input {
+                width: auto;
+                transform: scale(1.2);
+            }
 
-        .panel-eco {
-            display: none;
-            border-top: 4px solid #dc2626;
-            background: #fffbeb;
-        }
-
-        .overlay-carga {
+        .modal-overlay {
             position: fixed;
             inset: 0;
-            background: rgba(15, 23, 42, 0.72);
+            background: rgba(15,23,42,0.75);
+            backdrop-filter: blur(4px);
             display: none;
             justify-content: center;
-            align-items: center;
-            z-index: 9999;
-            flex-direction: column;
+            align-items: flex-start;
+            overflow-y: auto;
+            padding: 24px 16px;
+            z-index: 9000;
+        }
+
+        .modal-ventana {
+            background: white;
+            width: 100%;
+            max-width: 720px;
+            border-radius: 14px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.35);
+            overflow: hidden;
+            margin: auto;
+        }
+
+        .modal-header {
+            background: #991b1b;
             color: white;
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
 
-        .spinner {
-            width: 56px;
-            height: 56px;
-            border: 6px solid rgba(255,255,255,0.25);
-            border-top-color: #38bdf8;
-            border-radius: 50%;
-            animation: girar 0.8s linear infinite;
-            margin-bottom: 16px;
-        }
-
-        @keyframes girar {
-            to {
-                transform: rotate(360deg);
-            }
+        .modal-body {
+            padding: 24px;
         }
     </style>
 </head>
 <body>
 
-    <div id="overlayCarga" class="overlay-carga">
-        <div class="spinner"></div>
-        <div id="textoCarga" style="font-size:17px; font-weight:bold;">Procesando solicitud...</div>
-    </div>
-
     <div class="navbar">
-        <h2>📋 Ventas — Órdenes de Maquinado</h2>
+        <h2>📋 Ventas — Órdenes, Banco de Horas Cotizadas y Cambios (ECO)</h2>
         <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
     </div>
 
     <div class="contenedor">
-        <!-- BANNER ROJO CUANDO UN DEPARTAMENTO TIENE DUDA O RECHAZÓ UNA ECO -->
-        <div id="zonaAlertasVentas"></div>
+        <!-- SOLICITUDES DE HORAS EXTRA DE PLANEACIÓN -->
+        <div id="zonaHorasExtraVentas"></div>
 
+        <!-- ALERTA DE DUDAS EN ECO -->
+        <div id="zonaDudasEcoVentas"></div>
+
+        <!-- 1. ALTA DE ORDEN -->
         <div class="card">
             <h3 style="margin-top:0;">Nueva Orden de Maquinado</h3>
             <form id="formOrden">
-                <div class="grid-form">
+                <div class="form-grid">
                     <div>
                         <label>Cliente *</label>
-                        <input type="text" id="cliente" required placeholder="Ej. Industrial del Norte SA">
+                        <input type="text" id="cliente" placeholder="Ej. Bosch / Magna" required>
+                    </div>
+                    <div>
+                        <label>Nombre del Proyecto / Pieza *</label>
+                        <input type="text" id="descripcion" placeholder="Ej. Fixture Aluminio 6061" required>
                     </div>
                     <div>
                         <label>Cantidad de Piezas *</label>
-                        <input type="number" id="cantidad" min="1" required placeholder="Ej. 25">
+                        <input type="number" id="cantidad" min="1" required>
                     </div>
                     <div>
-                        <label>Fecha Entrega Compromiso *</label>
+                        <label>Fecha Compromiso Entrega *</label>
                         <input type="date" id="fechaEntrega" required>
                     </div>
                     <div>
-                        <label>Archivos de Referencia (Fotos, Planos PDF, STEP, DXF)</label>
-                        <input type="file" id="archivosOrdenVentas" multiple>
+                        <label>Horas CNC Cotizadas</label>
+                        <input type="number" id="horasCnc" min="0" step="0.5" value="0">
+                    </div>
+                    <div>
+                        <label>Horas Convencionales Cotizadas</label>
+                        <input type="number" id="horasConv" min="0" step="0.5" value="0">
+                    </div>
+                    <div>
+                        <label>Horas Manuales / Banco Cotizadas</label>
+                        <input type="number" id="horasManual" min="0" step="0.5" value="0">
+                    </div>
+                    <div style="grid-column: 1 / -1;">
+                        <label>Notas / Indicaciones Adicionales (Opcional)</label>
+                        <input type="text" id="notasVentas" placeholder="Ej. Acabado anodizado, empaque especial, prioridad cliente...">
+                    </div>
+                    <div class="check-box" style="grid-column: 1 / -1;">
+                        <input type="checkbox" id="materialCliente">
+                        <label for="materialCliente" style="margin:0; color:#92400e;">📦 Material proporcionado por el cliente (No se compra, va directo a espera de recepción en Planeación)</label>
                     </div>
                 </div>
-                <div style="margin-top: 15px;">
-                    <label>Descripción del Proyecto / Pieza *</label>
-                    <textarea id="descripcion" rows="2" required placeholder="Ej. Flecha estriada en acero 4140 según plano rev B..."></textarea>
-                </div>
-                <div style="margin-top: 12px; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #cbd5e1;">
-                    <label style="display:flex; align-items:center; gap:8px; margin:0; cursor:pointer;">
-                        <input type="checkbox" id="chkMaterialCliente" style="width:18px; height:18px;">
-                        <span>📦 El cliente proporcionará el material en bruto (No requiere compra)</span>
-                    </label>
-                </div>
-                <button type="submit" id="btnGuardar" class="btn-crear">➕ Generar Orden, Subir Referencias y Enviar a CAD</button>
+                <br>
+                <button type="submit" id="btnGuardar" class="btn-guardar">➕ Crear Orden y Enviar a CAD/CAM</button>
             </form>
         </div>
 
-        <!-- PANEL ESTRUCTURADO PARA LANZAR / ACTUALIZAR ECO -->
-        <div id="panelEcoForm" class="card panel-eco">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-                <h3 id="tituloPanelEco" style="margin:0; color:#991b1b;">📢 Solicitud de Cambio de Cliente (ECO)</h3>
-                <button type="button" class="btn-gris" onclick="cerrarPanelEco()">✖ Cancelar</button>
-            </div>
-            <p style="font-size:13px; color:#78350f; margin:8px 0 14px 0;">
-                ⚠️ <strong>Control de Trazabilidad:</strong> La orden actual (cantidad, fecha y diseño base) <strong>no se modificará</strong> hasta que CAD/CAM y las áreas involucradas aprueben esta solicitud.
-            </p>
-            <form id="formEcoVentas">
-                <input type="hidden" id="ecoFolioOM">
-                <div class="grid-form">
-                    <div>
-                        <label>Motivo del Cambio (Comercial / Cliente) *</label>
-                        <input type="text" id="ecoMotivo" required placeholder="Ej. Cliente envió Rev. B y aumentó lote">
-                    </div>
-                    <div>
-                        <label>Nueva Cantidad Propuesta *</label>
-                        <input type="number" id="ecoNuevaCant" min="1" required>
-                    </div>
-                    <div>
-                        <label>Nueva Fecha Entrega Propuesta *</label>
-                        <input type="date" id="ecoNuevaFecha" required>
-                    </div>
-                    <div>
-                        <label>Archivos de Referencia del Nuevo Diseño (PDF, Plano, Foto)</label>
-                        <input type="file" id="ecoArchivosRef" multiple>
-                    </div>
-                </div>
-                <div style="margin-top: 12px;">
-                    <label>Especificación Técnica del Nuevo Diseño / Alcance para CAD-CAM *</label>
-                    <textarea id="ecoDetalleDiseno" rows="3" required placeholder="Detalla qué cambia en el diseño (ej. Barreno central pasa de Ø 20mm a Ø 25mm, agregar chaflán 2x45°, mantener material 4140)..."></textarea>
-                </div>
-                <button type="submit" id="btnEnviarEco" class="btn-crear" style="background:#dc2626;">📢 Enviar Propuesta ECO a Evaluación</button>
-            </form>
-        </div>
-
+        <!-- 2. HISTORIAL -->
         <div class="card">
-            <h3 style="margin-top:0;">Historial de Órdenes de Maquinado y Control de Cambios (ECO)</h3>
+            <h3 style="margin-top:0;">Historial de Órdenes de Maquinado</h3>
             <div style="overflow-x:auto;">
                 <table>
                     <thead>
                         <tr>
                             <th>Folio OM</th>
-                            <th>Cliente</th>
-                            <th>Descripción</th>
+                            <th>Cliente / Proyecto</th>
                             <th>Cant.</th>
-                            <th>Mat. Cliente</th>
+                            <th>Banco Horas Cotizadas</th>
                             <th>Entrega</th>
+                            <th>Avance / Entregas</th>
                             <th>Estado</th>
-                            <th>Propuesta / Confirmación ECO</th>
-                            <th>Acción</th>
+                            <th>Gestión Ventas</th>
                         </tr>
                     </thead>
                     <tbody id="tablaOrdenes">
-                        <tr><td colspan="9">⏳ Cargando órdenes...</td></tr>
+                        <tr><td colspan="8">⏳ Cargando órdenes...</td></tr>
                     </tbody>
                 </table>
             </div>
         </div>
     </div>
 
-    <script>
-        (function () {
-            const s = document.createElement("script");
-            s.src = "config.js?v=" + Date.now();
-            s.onload = function () {
-                const s2 = document.createElement("script");
-                s2.src = "ventas.js?v=" + Date.now();
-                document.body.appendChild(s2);
-            };
-            document.body.appendChild(s);
-        })();
-    </script>
+    <!-- MODAL LANZAR / REVISAR ECO -->
+    <div id="modalEco" class="modal-overlay">
+        <div class="modal-ventana">
+            <div class="modal-header">
+                <h3 id="tituloModalEco" style="margin:0;">🚨 Gestión de Cambio de Cliente (ECO)</h3>
+                <button type="button" class="btn-sm btn-gris" onclick="document.getElementById('modalEco').style.display='none'">✖ Cerrar</button>
+            </div>
+            <div class="modal-body">
+                <div id="historialEcoExistente" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; padding:12px; border-radius:8px; margin-bottom:14px;">
+                    <strong style="font-size:12px; color:#334155;">📋 Estado Actual de Validación por Áreas:</strong>
+                    <div id="estadoAreasEco" style="margin:6px 0 10px 0; font-size:12px;"></div>
+                    <strong style="font-size:12px; color:#334155;">💬 Bitácora / Chat ECO:</strong>
+                    <pre id="chatEcoModal" style="margin:6px 0 0 0; white-space:pre-wrap; font-family:inherit; font-size:12px; max-height:130px; overflow-y:auto; background:white; padding:8px; border-radius:6px; border:1px solid #e2e8f0;"></pre>
+                </div>
+
+                <form id="formEco" class="form-grid">
+                    <div style="grid-column: 1 / -1;">
+                        <label>Motivo / Resumen del Cambio Solicitado por el Cliente *</label>
+                        <input type="text" id="ecoMotivo" placeholder="Ej. Cambio de tolerancia, cambio de material o ajuste de fecha" required>
+                    </div>
+                    <div style="grid-column: 1 / -1;">
+                        <label>Detalle de Nuevo Diseño / Alcance Técnico (Si aplica cambio en plano o pieza)</label>
+                        <textarea id="ecoDetalleDiseno" rows="2" placeholder="Ej. Aumentar barreno central de 10mm a 12mm y agregar chaflán..."></textarea>
+                    </div>
+                    <div>
+                        <label>Nueva Cantidad (Dejar igual si no cambia)</label>
+                        <input type="number" id="ecoCantidad" min="1">
+                    </div>
+                    <div>
+                        <label>Nueva Fecha Entrega (Dejar igual si no cambia)</label>
+                        <input type="date" id="ecoFecha">
+                    </div>
+                    <div style="grid-column: 1 / -1; display:flex; gap:10px; margin-top:8px;">
+                        <button type="submit" id="btnEnviarEco" class="btn-sm btn-rojo" style="padding:10px 16px; font-size:13px;">🚨 Lanzar / Relanzar Cambio Global (ECO)</button>
+                        <button type="button" class="btn-sm btn-gris" onclick="document.getElementById('modalEco').style.display='none'">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script src="ventas.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 ﻿const API_URL = "https://script.google.com/macros/s/AKfycbyNHqkVvSP-0MWYRoISFK7l7_jm2A9O0jhJZVJplqVtKdetIm_eVven2z0Kjb7AmMiB/exec";
 
-const MINUTOS_NUBLADO = 5;
+const MINUTOS_NUBLADO = 10;
 const MINUTOS_LOGOUT = 30;
 
 // =========================================================================
@@ -15,10 +15,9 @@ function esDispositivoMovilOTablet() {
 
 function obtenerInfoDispositivo() {
     const ua = navigator.userAgent || "";
-    let so = "PC Escritorio";
+    let so = "Windows / PC";
     if (/Android/i.test(ua)) so = "Android Móvil/Tablet";
     else if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) so = "iOS / iPadOS";
-    else if (/Windows/i.test(ua)) so = "Windows PC";
     else if (/Mac/i.test(ua)) so = "MacOS";
 
     let nav = "Navegador";
@@ -32,6 +31,23 @@ function obtenerInfoDispositivo() {
         navegador: nav,
         resolucion: `${window.screen.width}x${window.screen.height}`
     };
+}
+
+function registrarEventoSesionSilencioso(usuario, resultado) {
+    const info = obtenerInfoDispositivo();
+    fetch(API_URL, {
+        method: "POST",
+        keepalive: true,
+        headers: { "X-Silencioso": "1" },
+        body: JSON.stringify({
+            accion: "registrar_intento_login",
+            usuario: usuario,
+            resultado: resultado,
+            dispositivo: info.dispositivo,
+            navegador: info.navegador,
+            resolucion: info.resolucion
+        })
+    }).catch(() => { });
 }
 
 function obtenerNivelMovilUsuario(usrObj) {
@@ -52,18 +68,7 @@ function obtenerNivelMovilUsuario(usrObj) {
     if (esDispositivoMovilOTablet()) {
         const nivel = obtenerNivelMovilUsuario(usrObj);
         if (nivel === "NO") {
-            const info = obtenerInfoDispositivo();
-            fetch(API_URL, {
-                method: "POST",
-                body: JSON.stringify({
-                    accion: "registrar_intento_login",
-                    usuario: usrObj.nombre,
-                    resultado: "BLOQUEO_MOVIL_NO_AUTORIZADO",
-                    dispositivo: info.dispositivo,
-                    navegador: info.navegador,
-                    resolucion: info.resolucion
-                })
-            }).catch(() => { });
+            registrarEventoSesionSilencioso(usrObj.nombre, "BLOQUEO_MOVIL_NO_AUTORIZADO");
 
             const bloquearPantallaMovil = () => {
                 document.body.innerHTML = `
@@ -93,30 +98,79 @@ function obtenerNivelMovilUsuario(usrObj) {
 })();
 
 // =========================================================================
-// MONITOR AUTOMÁTICO DE RED + REINTENTO AUTOMÁTICO ANTI-CONCURRENCIA
+// VELO DE BLOQUEO ANIMADO AL PROCESAR + ACELERADOR DE RESPUESTA POST
 // =========================================================================
 let _peticionesActivas = 0;
 let _inicioProcesoTimestamp = null;
 
+const CACHE_KEY_TALLER = "cacheTodoTaller_v3";
+const CACHE_TTL_MS = 35000;
+
+function guardarCacheDesdeRespuesta(dataPaquete) {
+    if (!dataPaquete || typeof dataPaquete !== "object") return;
+    try {
+        sessionStorage.setItem(CACHE_KEY_TALLER, JSON.stringify({ ts: Date.now(), data: dataPaquete }));
+    } catch (e) { }
+}
+
+function asegurarOverlayProcesando() {
+    if (!document.body) return null;
+    let ov = document.getElementById("overlayProcesandoTaller");
+    if (!ov) {
+        const style = document.createElement("style");
+        style.textContent = `
+            @keyframes spinTaller { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+            @keyframes barSlideTaller { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+        `;
+        document.head.appendChild(style);
+
+        ov = document.createElement("div");
+        ov.id = "overlayProcesandoTaller";
+        ov.style.cssText = "position:fixed; inset:0; background:rgba(15,23,42,0.52); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); display:none; justify-content:center; align-items:center; z-index:9999998; cursor:wait;";
+        ov.innerHTML = `
+            <div style="background:#ffffff; padding:26px 34px; border-radius:16px; box-shadow:0 20px 45px rgba(0,0,0,0.35); text-align:center; max-width:340px; width:88%; border-top:5px solid #2563eb; font-family:'Segoe UI',sans-serif;">
+                <div style="width:44px; height:44px; border:4px solid #dbeafe; border-top-color:#2563eb; border-radius:50%; margin:0 auto 14px auto; animation:spinTaller 0.75s linear infinite;"></div>
+                <div style="font-size:16px; font-weight:800; color:#0f172a; margin-bottom:4px;">Sincronizando operación...</div>
+                <div id="txtSubProcesando" style="font-size:12.5px; color:#64748b; margin-bottom:12px;">Guardando en tiempo real (00:00)</div>
+                <div style="width:100%; height:6px; background:#e2e8f0; border-radius:99px; overflow:hidden;">
+                    <div style="width:45%; height:100%; background:linear-gradient(90deg,#2563eb,#38bdf8); border-radius:99px; animation:barSlideTaller 1.1s ease-in-out infinite;"></div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(ov);
+    }
+    return ov;
+}
+
 (function instalarMonitorRed() {
     const fetchOriginal = window.fetch.bind(window);
     window.fetch = async function (...args) {
-        if (_peticionesActivas === 0) {
-            _inicioProcesoTimestamp = Date.now();
+        const opciones = args[1] || {};
+        const esSilencioso = opciones.headers && opciones.headers["X-Silencioso"] === "1";
+
+        if (!esSilencioso) {
+            if (_peticionesActivas === 0) {
+                _inicioProcesoTimestamp = Date.now();
+            }
+            _peticionesActivas++;
+            const ov = asegurarOverlayProcesando();
+            if (ov) ov.style.display = "flex";
         }
-        _peticionesActivas++;
+
         try {
             let respuesta = await fetchOriginal(...args);
-            const opciones = args[1] || {};
             if (opciones.method === "POST") {
                 for (let intento = 1; intento <= 3; intento++) {
                     const clon = respuesta.clone();
                     try {
                         const jsonTemp = await clon.json();
                         if (jsonTemp && jsonTemp.error && String(jsonTemp.error).includes("BUSY_LOCK")) {
-                            await new Promise(r => setTimeout(r, 1200 * intento));
+                            await new Promise(r => setTimeout(r, 1100 * intento));
                             respuesta = await fetchOriginal(...args);
                             continue;
+                        }
+                        if (jsonTemp && jsonTemp.paqueteActualizado) {
+                            guardarCacheDesdeRespuesta(jsonTemp.paqueteActualizado);
                         }
                     } catch (eParse) { }
                     break;
@@ -124,16 +178,20 @@ let _inicioProcesoTimestamp = null;
             }
             return respuesta;
         } finally {
-            _peticionesActivas = Math.max(0, _peticionesActivas - 1);
-            if (_peticionesActivas === 0) {
-                _inicioProcesoTimestamp = null;
+            if (!esSilencioso) {
+                _peticionesActivas = Math.max(0, _peticionesActivas - 1);
+                if (_peticionesActivas === 0) {
+                    _inicioProcesoTimestamp = null;
+                    const ov = document.getElementById("overlayProcesandoTaller");
+                    if (ov) ov.style.display = "none";
+                }
             }
         }
     };
 })();
 
 // =========================================================================
-// SEGURIDAD DE DOBLE CAPA + BOTÓN GLOBAL DE SINCRONIZACIÓN
+// SEGURIDAD DE DOBLE CAPA + RELOJ DISCRETO
 // =========================================================================
 (function iniciarControlInactividad() {
     const sesionRaw = sessionStorage.getItem("sesionTaller");
@@ -148,13 +206,8 @@ let _inicioProcesoTimestamp = null;
 
     const badgeReloj = document.createElement("div");
     badgeReloj.id = "relojInactividadDiscreto";
-    badgeReloj.title = "Clic para sincronizar datos ahora";
-    badgeReloj.style.cssText = "position:fixed; bottom:8px; right:10px; background:rgba(15,23,42,0.55); color:rgba(255,255,255,0.92); font-family:monospace; font-size:11px; padding:5px 11px; border-radius:12px; z-index:9999999; cursor:pointer; user-select:none; backdrop-filter:blur(3px); transition:all 0.25s ease; box-shadow:0 2px 6px rgba(0,0,0,0.22);";
+    badgeReloj.style.cssText = "position:fixed; bottom:8px; right:10px; background:rgba(15,23,42,0.55); color:rgba(255,255,255,0.92); font-family:monospace; font-size:11px; padding:5px 11px; border-radius:12px; z-index:9999999; user-select:none; backdrop-filter:blur(3px); transition:all 0.25s ease; box-shadow:0 2px 6px rgba(0,0,0,0.22);";
     badgeReloj.textContent = "⏱️ 00:00";
-    badgeReloj.onclick = () => {
-        invalidarCacheMemoriaLocal();
-        window.location.reload();
-    };
 
     const modal = document.createElement("div");
     modal.id = "modalInactividadTaller";
@@ -273,10 +326,13 @@ let _inicioProcesoTimestamp = null;
                 ultimoMovimiento = Date.now();
             }
             const segProc = Math.floor((Date.now() - (_inicioProcesoTimestamp || Date.now())) / 1000);
+            const fmt = formatearSegundos(segProc);
             badgeReloj.style.background = "rgba(37, 99, 235, 0.92)";
             badgeReloj.style.color = "#ffffff";
             badgeReloj.style.fontWeight = "bold";
-            badgeReloj.textContent = `⚙️ Procesando... ${formatearSegundos(segProc)}`;
+            badgeReloj.textContent = `⚙️ Procesando... ${fmt}`;
+            const subOv = document.getElementById("txtSubProcesando");
+            if (subOv) subOv.textContent = `Guardando y sincronizando (${fmt})`;
             return;
         }
 
@@ -285,7 +341,7 @@ let _inicioProcesoTimestamp = null;
         const segLimiteNublado = Math.floor(TIEMPO_NUBLADO_MS / 1000);
 
         badgeReloj.style.fontWeight = "normal";
-        badgeReloj.textContent = `🔄 ⏱️ ${formatearSegundos(segTranscurridos)} / ${formatearSegundos(segLimiteNublado)}`;
+        badgeReloj.textContent = `⏱️ ${formatearSegundos(segTranscurridos)} / ${formatearSegundos(segLimiteNublado)}`;
 
         if (transcurrido >= TIEMPO_NUBLADO_MS * 0.75 && !pantallaBloqueada) {
             badgeReloj.style.background = "rgba(217,119,6,0.82)";
@@ -316,11 +372,8 @@ let _inicioProcesoTimestamp = null;
 })();
 
 // =========================================================================
-// ACELERADOR MULTI-USUARIO (CACHÉ PERSISTENTE EN SESSIONSTORAGE + SERVIDOR)
+// LECTURA RÁPIDA MULTI-USUARIO + VISOR UNIVERSAL + CATÁLOGO OPERADORES
 // =========================================================================
-const CACHE_KEY_TALLER = "cacheTodoTaller_v2";
-const CACHE_TTL_MS = 25000;
-
 async function cargarTodoTaller(forzarRecarga = false) {
     const ahora = Date.now();
     if (!forzarRecarga) {
@@ -343,10 +396,7 @@ async function cargarTodoTaller(forzarRecarga = false) {
     const data = await res.json();
     if (data.error) throw new Error(data.error);
 
-    try {
-        sessionStorage.setItem(CACHE_KEY_TALLER, JSON.stringify({ ts: Date.now(), data: data }));
-    } catch (e) { }
-
+    guardarCacheDesdeRespuesta(data);
     return data;
 }
 
@@ -354,6 +404,31 @@ function invalidarCacheMemoriaLocal() {
     try {
         sessionStorage.removeItem(CACHE_KEY_TALLER);
     } catch (e) { }
+}
+
+function abrirVisorArchivo(idOrUrl, nombreOpcional = "") {
+    let fileId = String(idOrUrl || "").trim();
+    const match = fileId.match(/[-\w]{25,}/);
+    if (match) fileId = match[0];
+    if (!fileId) return alert("⚠️ Archivo no disponible para vista previa.");
+    const url = `visor_archivos.html?id=${encodeURIComponent(fileId)}&nombre=${encodeURIComponent(nombreOpcional || "Archivo")}`;
+    window.open(url, "_blank", "width=1180,height=860,resizable=yes,scrollbars=yes");
+}
+
+function generarOpcionesOperadores(todoData, valorActual = "", incluirPorAsignar = true) {
+    const lista = (todoData && Array.isArray(todoData.operadores)) ? todoData.operadores : [];
+    const activos = lista.filter(o => String(o.Activo || "Sí").trim() === "Sí");
+    let html = incluirPorAsignar ? `<option value="Por Asignar">-- Por Asignar --</option>` : `<option value="">-- Selecciona Operador --</option>`;
+    activos.forEach(op => {
+        const nom = String(op.Nombre || "").trim();
+        const esp = op.Especialidad ? ` (${op.Especialidad})` : "";
+        const sel = nom === String(valorActual).trim() ? "selected" : "";
+        html += `<option value="${nom}" ${sel}>${nom}${esp}</option>`;
+    });
+    if (valorActual && valorActual !== "Por Asignar" && !activos.some(o => String(o.Nombre).trim() === String(valorActual).trim())) {
+        html += `<option value="${valorActual}" selected>${valorActual}</option>`;
+    }
+    return html;
 }
 
 function parsearEco(ecoRaw) {
@@ -460,7 +535,6 @@ async function responderEcoDepto(folioOM, depto, usuario, aprobado) {
         })
     });
 
-    invalidarCacheMemoriaLocal();
     if (typeof window._recargarTrasEco === "function") await window._recargarTrasEco();
 }
 
@@ -481,6 +555,5 @@ async function enviarMensajeChatEco(folioOM, area, usuario) {
         })
     });
 
-    invalidarCacheMemoriaLocal();
     if (typeof window._recargarTrasEco === "function") await window._recargarTrasEco();
 }

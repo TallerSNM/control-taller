@@ -1,0 +1,316 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visor de Archivos - Control de Taller</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .topbar {
+            background: #1e293b;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #334155;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .file-meta {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .badge-ext {
+            background: #2563eb;
+            color: white;
+            padding: 4px 9px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        .acciones {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 7px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            color: white;
+            background: #2563eb;
+        }
+
+        .btn-verde {
+            background: #16a34a;
+        }
+
+        .btn-gris {
+            background: #475569;
+        }
+
+        .visor-stage {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: auto;
+            padding: 16px;
+            background: #0b1120;
+        }
+
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            background: white;
+            border-radius: 8px;
+        }
+
+        img.preview-img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            background: #ffffff;
+        }
+
+        .code-viewer {
+            width: 100%;
+            height: 100%;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            overflow: auto;
+            padding: 16px;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 13.5px;
+            line-height: 1.55;
+            color: #e2e8f0;
+        }
+
+        .code-line {
+            display: flex;
+        }
+
+        .line-num {
+            min-width: 52px;
+            color: #64748b;
+            user-select: none;
+            text-align: right;
+            padding-right: 14px;
+            border-right: 1px solid #1e293b;
+            margin-right: 14px;
+        }
+
+        .cad-card {
+            background: #1e293b;
+            border: 2px solid #38bdf8;
+            border-radius: 16px;
+            padding: 28px;
+            max-width: 720px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 45px rgba(0,0,0,0.45);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="topbar">
+        <div class="file-meta">
+            <span class="badge-ext" id="lblExt">ARCHIVO</span>
+            <div>
+                <div id="lblNombre" style="font-weight:800; font-size:15px;">Cargando archivo...</div>
+                <div id="lblSubMeta" style="font-size:11.5px; color:#94a3b8;">Conectando con bóveda de Google Drive...</div>
+            </div>
+        </div>
+        <div class="acciones">
+            <button type="button" class="btn btn-verde" id="btnDescargar" disabled onclick="descargarArchivoActual()">⬇️ Descargar a PC</button>
+            <button type="button" class="btn btn-gris" onclick="window.close()">✖ Cerrar Visor</button>
+        </div>
+    </div>
+
+    <div class="visor-stage" id="stageVisor">
+        <div style="text-align:center; color:#94a3b8;">
+            <div style="font-size:38px; margin-bottom:8px;">⏳</div>
+            <div>Cargando vista previa desde Google Drive...</div>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script>
+        const URL_PUENTE_LOCAL = "https://localhost:7252";
+        let archivoCargado = null;
+        let blobUrlActual = null;
+
+        function decodificarTextoUtf8(base64) {
+            const bin = atob(base64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+        }
+
+        function escaparHtml(str) {
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+        }
+
+        async function cargarArchivoVisor() {
+            const params = new URLSearchParams(window.location.search);
+            const fileId = params.get("id");
+            const nombreParam = params.get("nombre") || "Archivo";
+            document.getElementById("lblNombre").textContent = nombreParam;
+
+            if (!fileId) {
+                document.getElementById("stageVisor").innerHTML = "<div>⚠️ No se especificó un ID de archivo válido.</div>";
+                return;
+            }
+
+            try {
+                const res = await fetch(API_URL, {
+                    method: "POST",
+                    body: JSON.stringify({ accion: "descargar_archivo_drive", fileId: fileId })
+                });
+                const data = await res.json();
+                if (!data.exito) throw new Error(data.error);
+
+                archivoCargado = data;
+                const nombre = data.nombre || nombreParam;
+                const ext = (nombre.split(".").pop() || "").toLowerCase();
+                document.getElementById("lblExt").textContent = ext || "FILE";
+                document.getElementById("lblNombre").textContent = nombre;
+                document.getElementById("lblSubMeta").textContent = `Tamaño: ${data.tamanoKB || "?"} KB | Última actualización: ${data.fechaMod || "-"}`;
+                document.getElementById("btnDescargar").disabled = false;
+
+                const byteChars = atob(data.base64);
+                const byteNums = new Array(byteChars.length);
+                for (let i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
+                const blob = new Blob([new Uint8Array(byteNums)], { type: data.tipo || "application/octet-stream" });
+                blobUrlActual = URL.createObjectURL(blob);
+
+                const stage = document.getElementById("stageVisor");
+
+                // 1. Imágenes (JPG, PNG, GIF, WEBP)
+                if (["jpg", "jpeg", "png", "gif", "webp", "bmp"].includes(ext) || String(data.tipo).startsWith("image/")) {
+                    stage.innerHTML = `<img src="${blobUrlActual}" class="preview-img" alt="${escaparHtml(nombre)}">`;
+                    return;
+                }
+
+                // 2. PDF
+                if (ext === "pdf" || data.tipo === "application/pdf") {
+                    stage.innerHTML = `<iframe src="${blobUrlActual}"></iframe>`;
+                    return;
+                }
+
+                // 3. Hojas de Taller HTML
+                if (ext === "html" || ext === "htm" || data.tipo === "text/html") {
+                    const htmlTexto = decodificarTextoUtf8(data.base64);
+                    stage.innerHTML = `<iframe id="iframeHtml"></iframe>`;
+                    document.getElementById("iframeHtml").srcdoc = htmlTexto;
+                    return;
+                }
+
+                // 4. Código NC / TXT / CSV / G-Code
+                if (["txt", "nc", "tap", "cnc", "gcode", "csv", "log", "json", "xml"].includes(ext) || String(data.tipo).startsWith("text/")) {
+                    const texto = decodificarTextoUtf8(data.base64);
+                    const lineas = texto.split(/\r?\n/);
+                    const htmlLineas = lineas.map((l, idx) =>
+                        `<div class="code-line"><span class="line-num">${idx + 1}</span><span>${escaparHtml(l) || "&nbsp;"}</span></div>`
+                    ).join("");
+                    stage.innerHTML = `<div class="code-viewer">${htmlLineas}</div>`;
+                    return;
+                }
+
+                // 5. Archivos nativos Autodesk Inventor (.ipt, .iam, .idw, .ipn) -> Extraer miniatura vía servidor local C#
+                const esInventor = ["ipt", "iam", "idw", "ipn"].includes(ext);
+                if (esInventor) {
+                    stage.innerHTML = `
+                            <div class="cad-card">
+                                <div style="font-size:44px; margin-bottom:8px;">📐🧊</div>
+                                <h3 style="margin:0 0 8px 0; color:#38bdf8;">Extrayendo Vista Previa de Autodesk Inventor...</h3>
+                                <p style="color:#94a3b8; font-size:13px;">Leyendo miniatura incrustada en <strong>${escaparHtml(nombre)}</strong>...</p>
+                            </div>
+                        `;
+
+                    try {
+                        const resThumb = await fetch(`${URL_PUENTE_LOCAL}/thumbnail-inventor`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json", "X-Silencioso": "1" },
+                            body: JSON.stringify({ nombre: nombre, base64: data.base64 })
+                        });
+                        const dataThumb = await resThumb.json();
+                        if (dataThumb.exito && dataThumb.pngBase64) {
+                            stage.innerHTML = `
+                                    <div style="display:flex; flex-direction:column; align-items:center; gap:12px; max-height:100%;">
+                                        <img src="data:image/png;base64,${dataThumb.pngBase64}" class="preview-img" style="max-height:74vh; padding:12px;" alt="${escaparHtml(nombre)}">
+                                        <div style="font-size:12.5px; color:#94a3b8;">
+                                            Vista previa nativa de <strong>${escaparHtml(nombre)}</strong> (${data.tamanoKB || "?"} KB) —
+                                            <button type="button" class="btn btn-verde" style="padding:5px 12px; font-size:12px;" onclick="descargarArchivoActual()">⬇️ Descargar Archivo Inventor</button>
+                                        </div>
+                                    </div>
+                                `;
+                            return;
+                        }
+                    } catch (eThumb) { }
+                }
+
+                // Respaldo si el servidor local no está corriendo en esa PC o el archivo no trae miniatura
+                stage.innerHTML = `
+                        <div class="cad-card">
+                            <div style="font-size:56px; margin-bottom:10px;">${esInventor ? "📐🧊" : "📦"}</div>
+                            <h2 style="margin:0 0 8px 0; color:#38bdf8;">${esInventor ? "Modelo / Plano CAD (Autodesk Inventor)" : "Archivo Binario"}</h2>
+                            <p style="color:#cbd5e1; font-size:14px; line-height:1.5; margin-bottom:18px;">
+                                <strong>${escaparHtml(nombre)}</strong> (${data.tamanoKB || "?"} KB)<br>
+                                ${esInventor
+                        ? "Para ver la vista previa automática de archivos <code>." + ext + "</code> en esta PC, asegúrate de tener abierto tu servidor local C# (<code>FuncionamientoTaller27.exe</code>) o descarga el archivo."
+                        : "Archivo listo para descarga directa."}
+                            </p>
+                            <button type="button" class="btn btn-verde" style="padding:12px 24px; font-size:15px;" onclick="descargarArchivoActual()">⬇️ Descargar Archivo Ahora</button>
+                        </div>
+                    `;
+            } catch (e) {
+                document.getElementById("stageVisor").innerHTML = `<div style="color:#fca5a5;">⚠️ Error al cargar vista previa: ${e.message}</div>`;
+            }
+        }
+
+        function descargarArchivoActual() {
+            if (!archivoCargado || !blobUrlActual) return;
+            const a = document.createElement("a");
+            a.href = blobUrlActual;
+            a.download = archivoCargado.nombre;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        }
+
+        cargarArchivoVisor();
+    </script>
+</body>
+</html>

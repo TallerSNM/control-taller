@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <title>Compras - Gestión de Requisiciones y Proveedores</title>
+    <title>Compras y Abastecimiento - Taller</title>
     <script>
         const sesion = sessionStorage.getItem("sesionTaller");
         if (!sesion) window.location.replace("index.html");
@@ -24,7 +24,7 @@
         }
 
         .navbar {
-            background-color: #1e293b;
+            background-color: #d97706;
             color: white;
             padding: 15px 25px;
             display: flex;
@@ -33,7 +33,7 @@
         }
 
         .btn-volver {
-            background-color: #475569;
+            background-color: #1e293b;
             color: white;
             border: none;
             padding: 8px 14px;
@@ -43,7 +43,7 @@
         }
 
         .contenedor {
-            max-width: 1240px;
+            max-width: 1280px;
             margin: 25px auto;
             padding: 0 20px;
         }
@@ -67,6 +67,7 @@
             padding: 10px;
             text-align: left;
             border-bottom: 1px solid #e2e8f0;
+            vertical-align: top;
         }
 
         th {
@@ -75,7 +76,7 @@
         }
 
         .btn {
-            padding: 7px 12px;
+            padding: 7px 11px;
             border: none;
             border-radius: 6px;
             cursor: pointer;
@@ -85,21 +86,16 @@
             font-size: 12px;
         }
 
-            .btn:disabled {
-                background: #94a3b8;
-                cursor: not-allowed;
-            }
-
         .btn-verde {
             background: #16a34a;
         }
 
-        .btn-naranja {
-            background: #d97706;
-        }
-
         .btn-rojo {
             background: #dc2626;
+        }
+
+        .btn-naranja {
+            background: #d97706;
         }
 
         .btn-gris {
@@ -110,22 +106,18 @@
             padding: 4px 8px;
             border-radius: 6px;
             font-weight: 600;
-            font-size: 12px;
+            font-size: 11.5px;
+            display: inline-block;
         }
 
-        .bg-pend {
+        .bg-aut {
             background: #fef3c7;
             color: #92400e;
         }
 
-        .bg-orden {
+        .bg-ord {
             background: #dbeafe;
             color: #1e40af;
-        }
-
-        .bg-rack {
-            background: #dcfce7;
-            color: #166534;
         }
 
         .bg-stop {
@@ -133,23 +125,28 @@
             color: #991b1b;
         }
 
+        .bg-rack {
+            background: #dcfce7;
+            color: #166534;
+        }
+
         .modal-overlay {
             position: fixed;
             inset: 0;
-            background: rgba(15,23,42,0.75);
+            background: rgba(15, 23, 42, 0.75);
             backdrop-filter: blur(4px);
             display: none;
             justify-content: center;
             align-items: flex-start;
             overflow-y: auto;
-            padding: 30px 16px;
+            padding: 24px 16px;
             z-index: 9000;
         }
 
         .modal-ventana {
             background: white;
             width: 100%;
-            max-width: 860px;
+            max-width: 740px;
             border-radius: 14px;
             box-shadow: 0 25px 50px rgba(0,0,0,0.35);
             overflow: hidden;
@@ -157,7 +154,7 @@
         }
 
         .modal-header {
-            background: #1e293b;
+            background: #92400e;
             color: white;
             padding: 16px 24px;
             display: flex;
@@ -169,19 +166,11 @@
             padding: 24px;
         }
 
-        .grid-form {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 12px;
-            margin-top: 10px;
-        }
-
         input, select {
             width: 100%;
             padding: 9px;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
-            font-size: 13px;
         }
 
         label {
@@ -191,18 +180,60 @@
             color: #475569;
             margin-bottom: 4px;
         }
+        /* CHAT BURBUJAS */
+        .hilo-chat {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 220px;
+            overflow-y: auto;
+            padding: 4px;
+        }
+
+        .burbuja {
+            padding: 7px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            line-height: 1.4;
+            border-left: 4px solid #64748b;
+            background: #f8fafc;
+        }
+
+        .burbuja-compras {
+            background: #fffbeb;
+            border-left-color: #d97706;
+            color: #78350f;
+        }
+
+        .burbuja-ing {
+            background: #eff6ff;
+            border-left-color: #2563eb;
+            color: #1e3a8a;
+        }
+
+        .burbuja-stop {
+            background: #fef2f2;
+            border-left-color: #dc2626;
+            color: #7f1d1d;
+        }
     </style>
 </head>
 <body>
 
     <div class="navbar">
-        <h2>🛒 Compras — Abastecimiento y Proveedores</h2>
+        <h2>🛒 Compras — Cotización, Órdenes Divididas y Gestión con Ingeniería</h2>
         <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
     </div>
 
     <div class="contenedor">
+        <!-- ALERTAS DE DETENCIÓN POR INGENIERÍA -->
+        <div id="alertaStopIng" style="display:none; background:#fee2e2; border:2px solid #dc2626; padding:18px; border-radius:10px; margin-bottom:25px;">
+            <h3 style="margin:0 0 10px 0; color:#991b1b;">🛑 SOLICITUDES DE DETENCIÓN / CAMBIO POR INGENIERÍA</h3>
+            <div id="listaStopsIng"></div>
+        </div>
+
         <div class="card">
-            <h3 style="margin-top:0;">Requisiciones de Material Liberadas a Compras</h3>
+            <h3 style="margin-top:0;">Bandeja de Requisiciones de Material</h3>
             <div style="overflow-x:auto;">
                 <table>
                     <thead>
@@ -213,8 +244,8 @@
                             <th>Medidas</th>
                             <th>Cant.</th>
                             <th>Estado</th>
-                            <th>Info Compra / Proveedor</th>
-                            <th>Comentarios</th>
+                            <th>Proveedor / Entrega</th>
+                            <th style="min-width:290px;">Historial / Dudas (Chat)</th>
                             <th>Acciones</th>
                         </tr>
                     </thead>
@@ -226,7 +257,7 @@
         </div>
     </div>
 
-    <!-- MODAL GESTIONAR COMPRA (PO OPCIONAL) -->
+    <!-- MODAL GESTIONAR COMPRA -->
     <div id="modalCompra" class="modal-overlay">
         <div class="modal-ventana">
             <div class="modal-header">
@@ -234,28 +265,18 @@
                 <button type="button" class="btn btn-gris" onclick="document.getElementById('modalCompra').style.display='none'">✖ Cerrar</button>
             </div>
             <div class="modal-body">
-                <form id="formCompra" class="grid-form">
+                <form id="formCompra" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
                     <div>
                         <label>Estado de la Compra *</label>
-                        <select id="compEstado" required>
-                            <option value="En Cotización / Compra">🔍 En Cotización / Compra</option>
-                            <option value="Ordenado a Proveedor">🚚 Ordenado a Proveedor (Habilita recepción en Rack)</option>
+                        <select id="estadoCompra">
+                            <option value="En Cotización / Compra">En Cotización / Compra</option>
+                            <option value="Ordenado a Proveedor">Ordenado a Proveedor (Habilita ingreso en Rack)</option>
                         </select>
                     </div>
-                    <div>
-                        <label>Proveedor *</label>
-                        <input type="text" id="compProveedor" placeholder="Ej. Aceros Especiales SA" required>
-                    </div>
-                    <div>
-                        <label>N° Orden de Compra / PO (Opcional)</label>
-                        <input type="text" id="compPO" placeholder="Ej. PO-4501 o Caja Chica">
-                    </div>
-                    <div>
-                        <label>Fecha Promesa de Entrega *</label>
-                        <input type="date" id="compFechaPromesa" required>
-                    </div>
+                    <div><label>Proveedor *</label><input type="text" id="proveedor" placeholder="Ej. Aceros Fortuna" required></div>
+                    <div><label>Fecha Promesa Entrega *</label><input type="date" id="fechaPromesa" required></div>
                     <div style="grid-column: 1 / -1; display:flex; gap:10px; margin-top:8px;">
-                        <button type="submit" id="btnGuardarCompra" class="btn btn-verde">💾 Guardar Seguimiento</button>
+                        <button type="submit" id="btnGuardarCompra" class="btn btn-verde">💾 Guardar Orden de Compra</button>
                         <button type="button" class="btn btn-gris" onclick="document.getElementById('modalCompra').style.display='none'">Cancelar</button>
                     </div>
                 </form>
@@ -263,41 +284,23 @@
         </div>
     </div>
 
-    <!-- MODAL DIVIDIR COMPRA ENTRE PROVEEDORES / FECHAS -->
-    <div id="modalDividirCompra" class="modal-overlay">
+    <!-- MODAL DIVIDIR COMPRA -->
+    <div id="modalDividir" class="modal-overlay">
         <div class="modal-ventana">
-            <div class="modal-header" style="background:#b45309;">
-                <h3 id="tituloModalDividir" style="margin:0;">✂️ Dividir Partida entre Proveedores / Fechas</h3>
-                <button type="button" class="btn btn-gris" onclick="document.getElementById('modalDividirCompra').style.display='none'">✖ Cerrar</button>
+            <div class="modal-header" style="background:#1e3a8a;">
+                <h3 id="tituloModalDividir" style="margin:0;">✂️ Dividir Compra en Dos Partidas / Proveedores</h3>
+                <button type="button" class="btn btn-gris" onclick="document.getElementById('modalDividir').style.display='none'">✖ Cerrar</button>
             </div>
             <div class="modal-body">
-                <p id="descDividirCompra" style="font-size:13px; color:#334155; margin-top:0;"></p>
-                <form id="formDividirCompra">
-                    <h4 style="margin:10px 0 6px 0; color:#1e40af;">Partida A (Entrega Inmediata / Proveedor 1)</h4>
-                    <div class="grid-form">
-                        <div><label>Cantidad Partida A *</label><input type="number" id="divCant1" min="1" required></div>
-                        <div><label>Proveedor 1 *</label><input type="text" id="divProv1" placeholder="Ej. Aceros Local" required></div>
-                        <div><label>PO 1 (Opcional)</label><input type="text" id="divPo1" placeholder="Opcional"></div>
-                        <div><label>Fecha Entrega 1 *</label><input type="date" id="divFecha1" required></div>
-                    </div>
-
-                    <h4 style="margin:16px 0 6px 0; color:#b45309;">Partida B (Resto con Otro Proveedor / Fecha)</h4>
-                    <div class="grid-form">
-                        <div>
-                            <label>Estado Partida B *</label>
-                            <select id="divEst2">
-                                <option value="Ordenado a Proveedor">🚚 Ordenado a Proveedor</option>
-                                <option value="En Cotización / Compra">🔍 En Cotización / Compra</option>
-                            </select>
-                        </div>
-                        <div><label>Proveedor 2 *</label><input type="text" id="divProv2" placeholder="Ej. Distribuidora Nacional" required></div>
-                        <div><label>PO 2 (Opcional)</label><input type="text" id="divPo2" placeholder="Opcional"></div>
-                        <div><label>Fecha Entrega 2 *</label><input type="date" id="divFecha2" required></div>
-                    </div>
-
-                    <div style="margin-top:16px; display:flex; gap:10px;">
-                        <button type="submit" id="btnConfirmarDividir" class="btn btn-naranja">✂️ Confirmar División de Compra</button>
-                        <button type="button" class="btn btn-gris" onclick="document.getElementById('modalDividirCompra').style.display='none'">Cancelar</button>
+                <form id="formDividir" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
+                    <div><label>Cantidad Partida A (Entrega Rápida) *</label><input type="number" id="divCant1" min="1" required></div>
+                    <div><label>Proveedor Partida A *</label><input type="text" id="divProv1" required></div>
+                    <div><label>Fecha Entrega Partida A *</label><input type="date" id="divFecha1" required></div>
+                    <div><label>Proveedor Partida B (Resto)</label><input type="text" id="divProv2" placeholder="Opcional si aún se cotiza"></div>
+                    <div><label>Fecha Entrega Partida B</label><input type="date" id="divFecha2"></div>
+                    <div style="grid-column: 1 / -1; display:flex; gap:10px; margin-top:8px;">
+                        <button type="submit" id="btnGuardarDividir" class="btn btn-verde">✂️ Confirmar División en 2 Partidas</button>
+                        <button type="button" class="btn btn-gris" onclick="document.getElementById('modalDividir').style.display='none'">Cancelar</button>
                     </div>
                 </form>
             </div>
@@ -305,189 +308,6 @@
     </div>
 
     <script src="config.js"></script>
-    <script>
-        const usuarioActual = usr.nombre;
-        let reqActivaCompra = null;
-        let reqActivaDividir = null;
-
-        async function cargarCompras() {
-            const tbody = document.getElementById("tablaCompras");
-            try {
-                const todo = await cargarTodoTaller(true);
-                mostrarBannerEcoGlobal(todo.ordenes, "Compras", usuarioActual, cargarCompras);
-
-                const visibles = (todo.requisiciones || []).filter(r =>
-                    r.Estado_Material !== "Pendiente Aprobación Ing" &&
-                    r.Estado_Material !== "Por Revisar Sobrante (Planeación)" &&
-                    r.Estado_Material !== "Espera Material Cliente"
-                );
-
-                if (visibles.length === 0) {
-                    tbody.innerHTML = "<tr><td colspan='9'>✅ No hay requisiciones pendientes en Compras.</td></tr>";
-                    return;
-                }
-
-                tbody.innerHTML = "";
-                visibles.reverse().forEach(r => {
-                    const est = String(r.Estado_Material || "");
-                    let badgeClass = "bg-pend";
-                    if (est.includes("Ordenado")) badgeClass = "bg-orden";
-                    if (est.includes("Rack")) badgeClass = "bg-rack";
-                    if (est.includes("DETENIDA") || est.includes("Devuelto")) badgeClass = "bg-stop";
-
-                    let acciones = "";
-                    if (est === "DETENIDA - Solicitud Cambio Ing") {
-                        acciones = `
-                                <button class="btn btn-verde" onclick="responderStopIng('${r.ID_Req}', true)">✅ Autorizar Cambio</button>
-                                <button class="btn btn-rojo" onclick="responderStopIng('${r.ID_Req}', false)">❌ Rechazar (Ya Pedido)</button>
-                            `;
-                    } else if (!est.includes("Rack")) {
-                        acciones = `
-                                <button class="btn" onclick='abrirModalCompra(${JSON.stringify(r)})'>🛒 Gestionar</button>
-                                ${Number(r.Cantidad) > 1 ? `<button class="btn btn-naranja" onclick='abrirModalDividir(${JSON.stringify(r)})'>✂️ Dividir</button>` : ''}
-                                <button class="btn btn-gris" onclick="devolverDudaIng('${r.ID_Req}')">❓ Duda Ing</button>
-                            `;
-                    } else {
-                        acciones = `<span style="color:#15803d; font-weight:bold;">✅ En Rack</span>`;
-                    }
-
-                    tbody.innerHTML += `
-                            <tr>
-                                <td><strong>${r.ID_Req}</strong></td>
-                                <td>${r.Folio_OM}</td>
-                                <td><strong>${r.Material}</strong></td>
-                                <td>${r.Medidas_Bruto}</td>
-                                <td><strong>${r.Cantidad}</strong></td>
-                                <td><span class="badge ${badgeClass}">${est}</span></td>
-                                <td style="font-size:12px;">${r.Info_Compra || "-"}</td>
-                                <td style="font-size:12px;">${r.Comentarios || "-"}</td>
-                                <td style="white-space:nowrap;">${acciones}</td>
-                            </tr>
-                        `;
-                });
-            } catch (e) {
-                tbody.innerHTML = "<tr><td colspan='9'>⚠️ Error cargando compras: " + e.message + "</td></tr>";
-            }
-        }
-
-        function abrirModalCompra(req) {
-            reqActivaCompra = req;
-            document.getElementById("modalCompra").style.display = "flex";
-            document.getElementById("tituloModalCompra").textContent = `🛒 Gestionar Compra: ${req.ID_Req} (${req.Material} - ${req.Cantidad} pzas)`;
-            document.getElementById("formCompra").reset();
-        }
-
-        document.getElementById("formCompra").addEventListener("submit", async function (e) {
-            e.preventDefault();
-            const btn = document.getElementById("btnGuardarCompra");
-            btn.disabled = true;
-            btn.textContent = "Guardando...";
-
-            const prov = document.getElementById("compProveedor").value.trim();
-            const po = document.getElementById("compPO").value.trim();
-            const fecha = document.getElementById("compFechaPromesa").value;
-            const estado = document.getElementById("compEstado").value;
-            const infoTxt = `Prov: ${prov}${po ? ` | PO: ${po}` : ' | Sin PO'} | Promesa: ${fecha}`;
-
-            await fetch(API_URL, {
-                method: "POST",
-                body: JSON.stringify({
-                    accion: "actualizar_compra_requisicion",
-                    idReq: reqActivaCompra.ID_Req,
-                    estadoMaterial: estado,
-                    infoCompra: infoTxt
-                })
-            });
-
-            document.getElementById("modalCompra").style.display = "none";
-            btn.disabled = false;
-            btn.textContent = "💾 Guardar Seguimiento";
-            await cargarCompras();
-        });
-
-        function abrirModalDividir(req) {
-            reqActivaDividir = req;
-            document.getElementById("modalDividirCompra").style.display = "flex";
-            document.getElementById("tituloModalDividir").textContent = `✂️ Dividir ${req.ID_Req} — ${req.Material} (Total: ${req.Cantidad} pzas)`;
-            document.getElementById("descDividirCompra").textContent = `Divide las ${req.Cantidad} piezas en dos partidas independientes (Partida A y Partida B) con su propio proveedor y fecha promesa.`;
-            document.getElementById("formDividirCompra").reset();
-            document.getElementById("divCant1").max = Number(req.Cantidad) - 1;
-            document.getElementById("divCant1").value = Math.floor(Number(req.Cantidad) / 2);
-        }
-
-        document.getElementById("formDividirCompra").addEventListener("submit", async function (e) {
-            e.preventDefault();
-            const btn = document.getElementById("btnConfirmarDividir");
-            btn.disabled = true;
-            btn.textContent = "Dividiendo...";
-
-            const c1 = Number(document.getElementById("divCant1").value);
-            const prov1 = document.getElementById("divProv1").value.trim();
-            const po1 = document.getElementById("divPo1").value.trim();
-            const f1 = document.getElementById("divFecha1").value;
-
-            const est2 = document.getElementById("divEst2").value;
-            const prov2 = document.getElementById("divProv2").value.trim();
-            const po2 = document.getElementById("divPo2").value.trim();
-            const f2 = document.getElementById("divFecha2").value;
-
-            const info1 = `Prov: ${prov1}${po1 ? ` | PO: ${po1}` : ''} | Promesa: ${f1}`;
-            const info2 = `Prov: ${prov2}${po2 ? ` | PO: ${po2}` : ''} | Promesa: ${f2}`;
-
-            const res = await fetch(API_URL, {
-                method: "POST",
-                body: JSON.stringify({
-                    accion: "dividir_compra_requisicion",
-                    idReq: reqActivaDividir.ID_Req,
-                    cantidadPartida1: c1,
-                    infoPartida1: info1,
-                    estadoPartida2: est2,
-                    infoPartida2: info2
-                })
-            });
-            const data = await res.json();
-            if (!data.exito) alert("❌ " + data.error);
-
-            document.getElementById("modalDividirCompra").style.display = "none";
-            btn.disabled = false;
-            btn.textContent = "✂️ Confirmar División de Compra";
-            await cargarCompras();
-        });
-
-        async function devolverDudaIng(idReq) {
-            const duda = prompt(`❓ DEVOLVER A INGENIERÍA POR DUDA (${idReq})\n\nEscribe qué aclaración técnica o de medida necesitas:`);
-            if (!duda || duda.trim() === "") return;
-
-            await fetch(API_URL, {
-                method: "POST",
-                body: JSON.stringify({
-                    accion: "devolver_requisicion_duda_compras",
-                    idReq: idReq,
-                    duda: duda.trim()
-                })
-            });
-            await cargarCompras();
-        }
-
-        async function responderStopIng(idReq, autorizado) {
-            const nota = prompt(autorizado
-                ? `✅ AUTORIZAR MODIFICACIÓN EN ${idReq}\n\nComentario para Ingeniería:`
-                : `❌ RECHAZAR CAMBIO EN ${idReq} (YA PEDIDO)\n\nIndica el motivo o costo de cancelación:`);
-            if (nota === null) return;
-
-            await fetch(API_URL, {
-                method: "POST",
-                body: JSON.stringify({
-                    accion: "responder_solicitud_cambio_compras",
-                    idReq: idReq,
-                    autorizado: autorizado,
-                    nota: nota.trim()
-                })
-            });
-            await cargarCompras();
-        }
-
-        cargarCompras();
-    </script>
+    <script src="compras.js"></script>
 </body>
 </html>

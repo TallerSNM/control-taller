@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <title>Planeación y Rack - Taller</title>
+    <title>Planeación, Banco de Horas y Gantt - Taller</title>
     <script>
         const sesion = sessionStorage.getItem("sesionTaller");
         if (!sesion) window.location.replace("index.html");
@@ -45,17 +45,40 @@
         }
 
         .contenedor {
-            max-width: 1280px;
-            margin: 25px auto;
+            max-width: 1320px;
+            margin: 22px auto;
             padding: 0 20px;
         }
 
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            background: #e2e8f0;
+            color: #334155;
+            font-size: 13px;
+        }
+
+            .tab-btn.activo {
+                background: #0369a1;
+                color: white;
+            }
+
         .card {
             background: white;
-            padding: 25px;
+            padding: 22px;
             border-radius: 12px;
             box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-            margin-bottom: 25px;
+            margin-bottom: 22px;
         }
 
         table {
@@ -66,7 +89,7 @@
         }
 
         th, td {
-            padding: 10px;
+            padding: 9px 10px;
             text-align: left;
             border-bottom: 1px solid #e2e8f0;
         }
@@ -116,7 +139,7 @@
             padding: 4px 8px;
             border-radius: 6px;
             font-weight: 600;
-            font-size: 12px;
+            font-size: 11.5px;
         }
 
         .bg-rev {
@@ -127,11 +150,6 @@
         .bg-rack {
             background: #dcfce7;
             color: #166534;
-        }
-
-        .bg-parcial {
-            background: #e0f2fe;
-            color: #0369a1;
         }
 
         .bg-prod {
@@ -155,7 +173,7 @@
         .modal-ventana {
             background: white;
             width: 100%;
-            max-width: 960px;
+            max-width: 1050px;
             border-radius: 14px;
             box-shadow: 0 25px 50px rgba(0,0,0,0.35);
             overflow: hidden;
@@ -177,14 +195,14 @@
 
         .grid-form {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
             gap: 12px;
             margin-top: 10px;
         }
 
         input, select, textarea {
             width: 100%;
-            padding: 9px;
+            padding: 8px;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
             font-size: 13px;
@@ -198,112 +216,170 @@
             margin-bottom: 4px;
         }
 
-        .seccion-piso {
+        .banco-box {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
             background: #f8fafc;
-            padding: 10px 14px;
-            border-left: 4px solid #0f172a;
-            margin: 18px 0 10px 0;
+            border: 1px solid #cbd5e1;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 14px;
+        }
+
+        .banco-item {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 10px;
+            text-align: center;
+        }
+        /* GANTT ESTILO EXCEL 30 MIN */
+        .gantt-wrap {
+            overflow-x: auto;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            margin-top: 12px;
+        }
+
+        .gantt-table th, .gantt-table td {
+            border: 1px solid #cbd5e1;
+            padding: 5px 7px;
+            font-size: 11.5px;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .celda-lunch {
+            background: #fef3c7;
+            color: #92400e;
             font-weight: bold;
-            color: #0f172a;
         }
 
-        .caja-planos {
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-            padding: 14px;
-            border-radius: 8px;
-            margin-bottom: 16px;
+        .celda-ot {
+            background: #2563eb;
+            color: white;
+            font-weight: bold;
         }
 
-        .caja-scrap {
-            background: #fef2f2;
-            border: 1px solid #fecaca;
-            padding: 14px;
-            border-radius: 8px;
-            margin-top: 16px;
+        .celda-ot-curso {
+            background: #16a34a;
+            color: white;
+            font-weight: bold;
         }
     </style>
 </head>
 <body>
 
     <div class="navbar">
-        <h2>📅 Planeación, Materiales y Liberación a Piso</h2>
+        <h2>📅 Planeación, Banco de Horas, Rack y Gantt Hora x Hora</h2>
         <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
     </div>
 
     <div class="contenedor">
-        <!-- 1. FILTRO DE SOBRANTES -->
-        <div class="card">
-            <h3 style="margin-top:0; color:#b45309;">1. Filtro de Sobrantes de Taller (Requisiciones Aprobadas por Ingeniería)</h3>
-            <p style="font-size:13px; color:#64748b; margin-top:-6px;">Verifica si existe sobrante físico antes de liberar la compra. La ubicación en rack es opcional.</p>
-            <div style="overflow-x:auto;">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>ID Req</th>
-                            <th>Orden (OM)</th>
-                            <th>Material</th>
-                            <th>Medidas</th>
-                            <th>Cant. Total</th>
-                            <th>Comentarios / Origen</th>
-                            <th>Decisión Planeación</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tablaSobrantes">
-                        <tr><td colspan="7">⏳ Cargando requisiciones...</td></tr>
-                    </tbody>
-                </table>
+        <div class="tabs">
+            <button type="button" class="tab-btn activo" id="btnTabPlanMain" onclick="cambiarTabPlan('main')">📦 1. Materiales, Rack y Liberación (Banco Horas)</button>
+            <button type="button" class="tab-btn" id="btnTabPlanGantt" onclick="cambiarTabPlan('gantt')">📊 2. Tablero Gantt Hora x Hora (Bloques 30 min)</button>
+            <button type="button" class="tab-btn" id="btnTabPlanOps" onclick="cambiarTabPlan('ops')">👷 3. Catálogo de Operadores del Taller</button>
+        </div>
+
+        <!-- TAB 1: MATERIALES Y LIBERACIÓN -->
+        <div id="secPlanMain">
+            <div class="card">
+                <h3 style="margin-top:0; color:#b45309;">1. Filtro de Sobrantes de Taller (Requisiciones Aprobadas por Ingeniería)</h3>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr><th>ID Req</th><th>Orden (OM)</th><th>Material</th><th>Medidas</th><th>Cant. Total</th><th>Comentarios / Origen</th><th>Decisión Planeación</th></tr>
+                        </thead>
+                        <tbody id="tablaSobrantes"><tr><td colspan="7">⏳ Cargando...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-top:0; color:#0369a1;">2. Control de Materiales (Tránsito, Reversibilidad y Recepción a Rack)</h3>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr><th>ID Req</th><th>Orden (OM)</th><th>Origen</th><th>Material / Medidas</th><th>Avance Recibido</th><th>Estado Actual</th><th>Etiquetas / Ubicación</th><th>Acciones</th></tr>
+                        </thead>
+                        <tbody id="tablaRecepcion"><tr><td colspan="8">⏳ Cargando...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-top:0; color:#1e40af;">3. Órdenes Listas y Generación de Órdenes de Trabajo (Candado: Ing OK + Material Completo en Rack)</h3>
+                <p style="font-size:12.5px; color:#64748b; margin-top:-6px;">
+                    El botón <strong>🚀 Crear OTs y Liberar</strong> y la <strong>🖨️ Hoja Viajera</strong> solo se habilitan cuando Ingeniería aprobó el paquete y <strong>100% del material está en Rack</strong>.
+                </p>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr><th>Orden (OM)</th><th>Cliente / Proyecto</th><th>Cant.</th><th>Banco Horas Cotizadas</th><th>Materiales en Rack</th><th>Estado</th><th>Acciones</th></tr>
+                        </thead>
+                        <tbody id="tablaOrdenesPlan"><tr><td colspan="7">⏳ Cargando...</td></tr></tbody>
+                    </table>
+                </div>
             </div>
         </div>
 
-        <!-- 2. SEGUIMIENTO Y RECEPCIÓN DE MATERIAL A RACK -->
-        <div class="card">
-            <h3 style="margin-top:0; color:#0369a1;">2. Control de Materiales (Tránsito, Reversibilidad y Recepción a Rack)</h3>
-            <p style="font-size:13px; color:#64748b; margin-top:-6px;">
-                • El ingreso a rack se habilita cuando Compras marca <strong>Ordenado a Proveedor</strong> o es <strong>Material Cliente</strong>.<br>
-                • Las etiquetas <code>MAT-2026-XXX</code> ya incluyen formato de código de barras listo para imprimir cuando lo necesites.
-            </p>
-            <div style="overflow-x:auto;">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>ID Req</th>
-                            <th>Orden (OM)</th>
-                            <th>Origen</th>
-                            <th>Material / Medidas</th>
-                            <th>Avance Recibido</th>
-                            <th>Estado Actual</th>
-                            <th>Etiquetas / Ubicación</th>
-                            <th>Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tablaRecepcion">
-                        <tr><td colspan="8">⏳ Cargando materiales...</td></tr>
-                    </tbody>
-                </table>
+        <!-- TAB 2: GANTT HORA POR HORA (LÓGICA EXCEL) -->
+        <div id="secPlanGantt" style="display:none;">
+            <div class="card">
+                <h3 style="margin-top:0; color:#0369a1;">📊 Tablero Hora por Hora (Bloques de 30 min con Descuento Automático de Lunch)</h3>
+                <p style="font-size:12.5px; color:#475569; margin-top:-4px;">
+                    Replica exactamente tu hoja <code>Gantt_Produccion</code>: configura días activos, hora de entrada, salida e inicio de lunch (30 min) y visualiza qué Orden de Trabajo ocupa cada bloque de media hora.
+                </p>
+
+                <div class="grid-form" style="background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:14px;">
+                    <div><label>Fecha Inicio Semana *</label><input type="date" id="ganttFechaBase" onchange="renderizarGanttExcel()"></div>
+                    <div><label>Hora Entrada L-V</label><input type="time" id="ganttEntradaLV" value="07:30" onchange="renderizarGanttExcel()"></div>
+                    <div><label>Hora Salida L-V</label><input type="time" id="ganttSalidaLV" value="17:00" onchange="renderizarGanttExcel()"></div>
+                    <div><label>Inicio Lunch L-V (30m)</label><input type="time" id="ganttLunchLV" value="13:00" onchange="renderizarGanttExcel()"></div>
+                    <div style="display:flex; flex-direction:column; justify-content:center;">
+                        <label><input type="checkbox" id="ganttSabActivo" style="width:auto;" onchange="renderizarGanttExcel()"> Sábado Activo (08:00 - 13:00)</label>
+                        <label><input type="checkbox" id="ganttDomActivo" style="width:auto;" onchange="renderizarGanttExcel()"> Domingo Activo</label>
+                    </div>
+                </div>
+
+                <div style="overflow-x:auto; margin-bottom:14px;">
+                    <table>
+                        <thead>
+                            <tr><th>Orden / OT</th><th>Pieza / Operación</th><th>Máquina / Operario</th><th>Tiempo Plan</th><th>Tiempo Real</th><th>Desviación / Estatus</th></tr>
+                        </thead>
+                        <tbody id="tbodyResumenGantt"></tbody>
+                    </table>
+                </div>
+
+                <div class="gantt-wrap" id="contenedorMatrizGantt"></div>
             </div>
         </div>
 
-        <!-- 3. PROGRAMACIÓN Y LIBERACIÓN DE ÓRDENES -->
-        <div class="card">
-            <h3 style="margin-top:0; color:#1e40af;">3. Liberación de Órdenes a Producción, Hoja Viajera (Códigos de Barras) y Scrap</h3>
-            <div style="overflow-x:auto;">
+        <!-- TAB 3: CATÁLOGO DE OPERADORES -->
+        <div id="secPlanOps" style="display:none;">
+            <div class="card">
+                <h3 style="margin-top:0; color:#0f172a;">👷 Catálogo Oficial de Operadores del Taller</h3>
+                <form id="formNuevoOperador" class="grid-form" style="margin-bottom:16px;">
+                    <div><label>Nombre Completo *</label><input type="text" id="opNuevoNombre" placeholder="Ej. Roberto Sánchez" required></div>
+                    <div>
+                        <label>Especialidad Principal</label>
+                        <select id="opNuevaEsp">
+                            <option value="CNC">CNC</option>
+                            <option value="Convencional">Convencional</option>
+                            <option value="Manual / Banco">Manual / Banco</option>
+                            <option value="Multiproceso">Multiproceso</option>
+                        </select>
+                    </div>
+                    <div><label>Máquina Principal</label><input type="text" id="opNuevaMaq" placeholder="Ej. Haas VF-2"></div>
+                    <div style="display:flex; align-items:flex-end;">
+                        <button type="submit" class="btn btn-verde" style="width:100%;">➕ Registrar Operador</button>
+                    </div>
+                </form>
                 <table>
-                    <thead>
-                        <tr>
-                            <th>Orden (OM)</th>
-                            <th>Cliente / Proyecto</th>
-                            <th>Cant.</th>
-                            <th>Entrega</th>
-                            <th>Materiales en Rack</th>
-                            <th>Avance Actual</th>
-                            <th>Estado</th>
-                            <th>Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tablaOrdenesPlan">
-                        <tr><td colspan="8">⏳ Cargando órdenes...</td></tr>
-                    </tbody>
+                    <thead><tr><th>ID</th><th>Nombre</th><th>Especialidad</th><th>Máquina Principal</th><th>Activo</th><th>Acción</th></tr></thead>
+                    <tbody id="tbodyCatalogoOperadores"></tbody>
                 </table>
             </div>
         </div>
@@ -318,14 +394,8 @@
             </div>
             <div class="modal-body">
                 <form id="formSobrante" class="grid-form">
-                    <div>
-                        <label>Cantidad cubierta con Sobrante *</label>
-                        <input type="number" id="sobCantidad" min="1" required>
-                    </div>
-                    <div>
-                        <label>Ubicación en Rack / Estante (Opcional)</label>
-                        <input type="text" id="sobRack" placeholder="Ej. Rack A - Nivel 2 (o dejar vacío)">
-                    </div>
+                    <div><label>Cantidad cubierta con Sobrante *</label><input type="number" id="sobCantidad" min="1" required></div>
+                    <div><label>Ubicación en Rack / Estante (Opcional)</label><input type="text" id="sobRack" placeholder="Ej. Rack A - Nivel 2"></div>
                     <div style="grid-column:1 / -1; display:flex; gap:8px; margin-top:8px;">
                         <button type="submit" id="btnConfirmarSobrante" class="btn btn-verde">🏷️ Generar Etiqueta y Reservar</button>
                         <button type="button" class="btn btn-gris" onclick="document.getElementById('modalSobrante').style.display='none'">Cancelar</button>
@@ -344,14 +414,8 @@
             </div>
             <div class="modal-body">
                 <form id="formRecepcion" class="grid-form">
-                    <div>
-                        <label>Cantidad Recibida Hoy *</label>
-                        <input type="number" id="recCantidad" min="1" required>
-                    </div>
-                    <div>
-                        <label>Ubicación Física en Rack (Opcional)</label>
-                        <input type="text" id="recRack" placeholder="Ej. Rack B - Charola 4 (o dejar vacío)">
-                    </div>
+                    <div><label>Cantidad Recibida Hoy *</label><input type="number" id="recCantidad" min="1" required></div>
+                    <div><label>Ubicación Física en Rack (Opcional)</label><input type="text" id="recRack" placeholder="Ej. Rack B - Charola 4"></div>
                     <div style="grid-column:1 / -1; display:flex; gap:8px; margin-top:8px;">
                         <button type="submit" id="btnConfirmarRecepcion" class="btn btn-verde">🏷️ Etiquetar e Ingresar</button>
                         <button type="button" class="btn btn-gris" onclick="document.getElementById('modalRecepcion').style.display='none'">Cancelar</button>
@@ -361,52 +425,73 @@
         </div>
     </div>
 
-    <!-- MODAL PROGRAMAR / LIBERAR A PRODUCCIÓN -->
+    <!-- MODAL CREADOR DE ÓRDENES DE TRABAJO CONTRA BANCO DE HORAS VENDIDAS -->
     <div id="modalProgramar" class="modal-overlay">
-        <div class="modal-ventana" style="max-width:820px;">
+        <div class="modal-ventana" style="max-width:960px;">
             <div class="modal-header" style="background:#166534;">
-                <h3 id="tituloProgramar" style="margin:0;">🚀 Liberar Orden a Producción (Generar Órdenes de Trabajo)</h3>
+                <h3 id="tituloProgramar" style="margin:0;">🚀 Crear Órdenes de Trabajo y Liberar a Producción</h3>
                 <button type="button" class="btn btn-gris" onclick="document.getElementById('modalProgramar').style.display='none'">✖ Cerrar</button>
             </div>
             <div class="modal-body">
-                <div class="grid-form">
+                <div class="banco-box" id="boxBancoHoras"></div>
+
+                <div class="grid-form" style="margin-bottom:12px;">
                     <div>
-                        <label>Política de Entrega a Producto Terminado *</label>
+                        <label>Política de Entrega a Cliente *</label>
                         <select id="selPoliticaEntrega">
                             <option value="Lote Completo">📦 Lote Completo (Candado secuencial estricto)</option>
                             <option value="Entregas Parciales">⚡ Entregas Parciales Permitidas</option>
                         </select>
                     </div>
                     <div>
-                        <label>Cantidad del Lote a Liberar *</label>
-                        <input type="number" id="txtCantLoteLib" min="1" required>
-                    </div>
-                    <div>
-                        <label>Prioridad en Cola de Producción *</label>
+                        <label>Prioridad en Cola *</label>
                         <select id="selPrioridadLib">
-                            <option value="NORMAL">🟢 NORMAL (Orden formado)</option>
-                            <option value="URGENCIA">🔥 URGENCIA (Prioridad alta)</option>
+                            <option value="NORMAL">🟢 NORMAL</option>
+                            <option value="URGENCIA">🔥 URGENCIA</option>
                         </select>
                     </div>
-                    <div>
-                        <label>Máquina Principal Asignada *</label>
-                        <input type="text" id="txtMaquina" placeholder="Ej. Haas VF-2 / Torno 1" required>
-                    </div>
-                    <div>
-                        <label>Operario Inicial (Opcional)</label>
-                        <input type="text" id="txtOperarioInit" placeholder="Ej. Juan Pérez o Por Asignar">
-                    </div>
-                    <div>
-                        <label>Fecha Inicio Programada *</label>
-                        <input type="date" id="txtFechaInicio" required>
-                    </div>
-                    <div style="grid-column: 1 / -1;">
-                        <label>Notas / Turno</label>
-                        <input type="text" id="txtNotasPlan" placeholder="Turno matutino, revisar material en Rack A">
+                    <div><label>Notas de Liberación</label><input type="text" id="txtNotasPlan" placeholder="Ej. Material listo en Rack A"></div>
+                </div>
+
+                <div style="background:#f0f9ff; border:1px solid #bae6fd; padding:14px; border-radius:8px; margin-bottom:14px;">
+                    <strong style="color:#0369a1;">➕ Agregar Orden de Trabajo (OT) para el Personal:</strong>
+                    <div class="grid-form">
+                        <div><label>Paso # *</label><input type="number" id="newOtPaso" min="1" value="1"></div>
+                        <div>
+                            <label>Tipo Proceso *</label>
+                            <select id="newOtTipo">
+                                <option value="CNC">CNC</option>
+                                <option value="Convencional">Convencional</option>
+                                <option value="Manual">Manual</option>
+                            </select>
+                        </div>
+                        <div><label>Pieza / Trabajo a Realizar *</label><input type="text" id="newOtDesc" placeholder="Ej. Maquinado Placa Base"></div>
+                        <div><label>Horas Asignadas *</label><input type="number" id="newOtHoras" min="0.25" step="0.25" value="2"></div>
+                        <div><label>Cant. Piezas *</label><input type="number" id="newOtCant" min="1" value="1"></div>
+                        <div><label>Máquina *</label><input type="text" id="newOtMaquina" placeholder="Ej. Haas VF-2"></div>
+                        <div><label>Operador Asignado *</label><select id="newOtOperador"></select></div>
+                        <div style="display:flex; align-items:flex-end;">
+                            <button type="button" class="btn" style="width:100%;" onclick="agregarOtAListaTemporal()">+ Añadir a Lista</button>
+                        </div>
                     </div>
                 </div>
+
+                <table>
+                    <thead><tr><th>Paso</th><th>Tipo</th><th>Descripción / Pieza</th><th>Horas</th><th>Cant.</th><th>Máquina</th><th>Operador</th><th>Quitar</th></tr></thead>
+                    <tbody id="tbodyOtsTemporales"><tr><td colspan="8">Aún no has agregado órdenes de trabajo a esta liberación.</td></tr></tbody>
+                </table>
+
+                <div id="boxAlertaSobregiro" style="display:none; background:#fef2f2; border:2px solid #dc2626; padding:14px; border-radius:8px; margin-top:14px;">
+                    <strong style="color:#991b1b;">⚠️ EXCEDISTE EL BANCO DE HORAS COTIZADO POR VENTAS</strong>
+                    <p id="txtDetalleSobregiro" style="font-size:12.5px; color:#7f1d1d; margin:6px 0;"></p>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <input type="text" id="txtMotivoHorasExtra" placeholder="Escribe el motivo obligatorio para solicitar ampliación a Ventas..." style="flex:1;">
+                        <button type="button" class="btn btn-rojo" onclick="solicitarAmpliacionHorasVentas()">📨 Solicitar Autorización a Ventas</button>
+                    </div>
+                </div>
+
                 <div style="margin-top:16px; display:flex; gap:10px;">
-                    <button type="button" id="btnGuardarProg" class="btn btn-verde" onclick="guardarProgramacion()">🚀 Crear Órdenes de Trabajo y Liberar</button>
+                    <button type="button" id="btnGuardarProg" class="btn btn-verde" onclick="guardarProgramacion()">🚀 Liberar Órdenes de Trabajo a Producción</button>
                     <button type="button" class="btn btn-gris" onclick="document.getElementById('modalProgramar').style.display='none'">Cancelar</button>
                 </div>
             </div>
@@ -415,88 +500,61 @@
 
     <!-- MODAL DETALLE DE PISO, PLANOS, SOPORTE URGENTE Y SCRAP -->
     <div id="modalEjecucionPiso" class="modal-overlay">
-        <div class="modal-ventana" style="max-width:1150px;">
+        <div class="modal-ventana" style="max-width:1120px;">
             <div class="modal-header" style="background:#1e3a8a;">
                 <h3 id="tituloOmPiso" style="margin:0;">Detalles de Piso, Planos y Soporte</h3>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button type="button" class="btn btn-oscuro" onclick="imprimirHojaViajeraOM()">🖨️ Imprimir Hoja Viajera (Códigos de Barras)</button>
                     <button type="button" class="btn btn-rojo" onclick="abrirModalSoporteUrgente()">🚨 Soporte Urgente Máquina</button>
                     <button type="button" class="btn btn-gris" onclick="document.getElementById('modalEjecucionPiso').style.display='none'">✖ Cerrar</button>
                 </div>
             </div>
             <div class="modal-body">
                 <div id="boxSoporteUrgente" style="display:none; background:#fef2f2; border:2px solid #dc2626; border-radius:10px; padding:16px; margin-bottom:16px;">
-                    <h4 style="margin:0 0 8px 0; color:#991b1b;">🚨 Solicitar Programa Temporal de Retrabajo a CAD/CAM (Prioridad Paro de Máquina)</h4>
+                    <h4 style="margin:0 0 8px 0; color:#991b1b;">🚨 Solicitar Rescate / Programa Temporal a CAD/CAM</h4>
                     <div class="grid-form">
-                        <div>
-                            <label>Paso Afectado *</label>
-                            <select id="urgPasoAfectado"></select>
-                        </div>
+                        <div><label>Paso Afectado *</label><select id="urgPasoAfectado"></select></div>
                         <div>
                             <label>Motivo del Paro *</label>
                             <select id="urgMotivo">
                                 <option value="Herramienta rota / Rescate de pieza">Herramienta rota / Rescate de pieza</option>
                                 <option value="Ajuste de RPM / Avance en máquina">Ajuste de RPM / Avance en máquina</option>
                                 <option value="Brincar operaciones ya ejecutadas">Brincar operaciones ya ejecutadas</option>
-                                <option value="Otro ajuste temporal">Otro ajuste temporal</option>
                             </select>
                         </div>
-                        <div>
-                            <label>Detalle exacto para CAD/CAM *</label>
-                            <input type="text" id="urgDetalle" placeholder="Ej. Se quebró cortador 1/2, continuar desde Z-12mm">
+                        <div><label>Detalle exacto *</label><input type="text" id="urgDetalle" placeholder="Ej. Se quebró cortador 1/2 en caja central"></div>
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <input type="checkbox" id="urgHuboScrap" style="width:auto; transform:scale(1.2);">
+                            <label for="urgHuboScrap" style="margin:0; color:#991b1b;">⚠️ Hubo pieza dañada (Scrap — requiere validación Ingeniería)</label>
                         </div>
                     </div>
                     <div style="margin-top:10px; display:flex; gap:8px;">
-                        <button type="button" id="btnEnviarUrgente" class="btn btn-rojo" onclick="enviarSolicitudUrgenteMaquina()">🚨 Enviar Alerta Inmediata a CAD/CAM</button>
+                        <button type="button" id="btnEnviarUrgente" class="btn btn-rojo" onclick="enviarSolicitudUrgenteMaquina()">🚨 Enviar Alerta a CAD/CAM</button>
                         <button type="button" class="btn btn-gris" onclick="document.getElementById('boxSoporteUrgente').style.display='none'">Cancelar</button>
                     </div>
                 </div>
 
-                <div class="seccion-piso">1. Planos, Hojas de Taller y Programas Temporales de Retrabajo</div>
-                <div id="archivosPlanosPiso" class="caja-planos"></div>
+                <h4>1. Planos y Hojas de Taller (Vista Previa en Visor)</h4>
+                <div id="archivosPlanosPiso" style="background:#eff6ff; padding:12px; border-radius:8px; margin-bottom:14px;"></div>
 
-                <div class="seccion-piso">2. Material Etiquetado en Rack</div>
-                <div style="overflow-x:auto;">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Folio Etiqueta</th>
-                                <th>ID Req</th>
-                                <th>Material</th>
-                                <th>Medidas</th>
-                                <th>Cant. en Rack</th>
-                                <th>Ubicación Física</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tablaMatPiso"></tbody>
-                    </table>
-                </div>
+                <h4>2. Material Etiquetado en Rack</h4>
+                <table>
+                    <thead><tr><th>Folio Etiqueta</th><th>ID Req</th><th>Material</th><th>Medidas</th><th>Cant. en Rack</th><th>Ubicación</th></tr></thead>
+                    <tbody id="tablaMatPiso"></tbody>
+                </table>
 
-                <div class="seccion-piso">3. Ruta de Fabricación (Material Ligado por Paso)</div>
-                <div style="overflow-x:auto;">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Tipo / Pieza</th>
-                                <th>Paso</th>
-                                <th>Material Ligado</th>
-                                <th>Hoja / Plano / Ref.</th>
-                                <th>Código NC</th>
-                                <th>Tiempo Est.</th>
-                                <th>Comentarios / Setup</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tablaCamPiso"></tbody>
-                    </table>
-                </div>
+                <h4>3. Ruta Sugerida por CAD/CAM</h4>
+                <table>
+                    <thead><tr><th>Tipo / Pieza</th><th>Paso</th><th>Hoja / Plano</th><th>Código NC</th><th>Tiempo Est.</th><th>Comentarios</th></tr></thead>
+                    <tbody id="tablaCamPiso"></tbody>
+                </table>
 
-                <div class="caja-scrap">
-                    <strong style="color:#991b1b;">🔄 Reposición Rápida de Material por Scrap (Sin regresar a CAD/CAM)</strong>
+                <div style="background:#fef2f2; border:1px solid #fecaca; padding:14px; border-radius:8px; margin-top:16px;">
+                    <strong style="color:#991b1b;">🔄 Reposición Rápida de Material por Scrap</strong>
                     <div class="grid-form">
                         <div><label>Piezas Dañadas *</label><input type="number" id="txtScrapCantDirecto" min="1" value="1"></div>
                         <div><label>Paso donde ocurrió *</label><select id="scrapPasoSelect"></select></div>
                         <div><label>Material a Reponer *</label><select id="scrapMaterialSelect"></select></div>
-                        <div><label>Motivo *</label><input type="text" id="scrapMotivoInput" placeholder="Ej. Error de cero pieza en setup"></div>
+                        <div><label>Motivo *</label><input type="text" id="scrapMotivoInput" placeholder="Ej. Error de setup"></div>
                         <div style="display:flex; align-items:flex-end;">
                             <button type="button" id="btnPedirReposicionScrap" class="btn btn-rojo" style="width:100%;" onclick="solicitarReposicionScrapPiso()">🔄 Reponer Material</button>
                         </div>

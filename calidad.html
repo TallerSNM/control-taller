@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <title>Control de Calidad - Inspección Final</title>
+    <title>Control de Calidad - Taller</title>
     <script>
         const sesion = sessionStorage.getItem("sesionTaller");
         if (!sesion) window.location.replace("index.html");
@@ -24,7 +24,7 @@
         }
 
         .navbar {
-            background-color: #064e3b;
+            background-color: #16a34a;
             color: white;
             padding: 15px 25px;
             display: flex;
@@ -33,7 +33,7 @@
         }
 
         .btn-volver {
-            background-color: #475569;
+            background-color: #1e293b;
             color: white;
             border: none;
             padding: 8px 14px;
@@ -43,7 +43,7 @@
         }
 
         .contenedor {
-            max-width: 1240px;
+            max-width: 1220px;
             margin: 25px auto;
             padding: 0 20px;
         }
@@ -75,7 +75,7 @@
         }
 
         .btn {
-            padding: 7px 12px;
+            padding: 8px 14px;
             border: none;
             border-radius: 6px;
             cursor: pointer;
@@ -84,6 +84,10 @@
             background: #2563eb;
             font-size: 12px;
         }
+
+            .btn:disabled {
+                background: #94a3b8;
+            }
 
         .btn-verde {
             background: #16a34a;
@@ -119,6 +123,29 @@
             color: #991b1b;
         }
 
+        .grid-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 4px;
+        }
+
         .modal-overlay {
             position: fixed;
             inset: 0;
@@ -135,7 +162,7 @@
         .modal-ventana {
             background: white;
             width: 100%;
-            max-width: 720px;
+            max-width: 960px;
             border-radius: 14px;
             box-shadow: 0 25px 50px rgba(0,0,0,0.35);
             overflow: hidden;
@@ -143,7 +170,7 @@
         }
 
         .modal-header {
-            background: #064e3b;
+            background: #14532d;
             color: white;
             padding: 16px 24px;
             display: flex;
@@ -154,125 +181,101 @@
         .modal-body {
             padding: 24px;
         }
-
-        .grid-form {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 12px;
-            margin-top: 10px;
-        }
-
-        input, select, textarea {
-            width: 100%;
-            padding: 9px;
-            border: 1px solid #cbd5e1;
-            border-radius: 6px;
-            font-size: 13px;
-        }
-
-        label {
-            display: block;
-            font-size: 12px;
-            font-weight: 600;
-            color: #475569;
-            margin-bottom: 4px;
-        }
     </style>
 </head>
 <body>
 
     <div class="navbar">
-        <h2>🔍 Control de Calidad — Inspección Final y Liberación de Lotes</h2>
+        <h2>🔍 Control de Calidad — Reporte Dimensional, Muestreo y Entregas Parciales</h2>
         <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
     </div>
 
     <div class="contenedor">
+        <!-- 1. BANDEJA DE LOTES POR INSPECCIONAR -->
         <div class="card">
-            <h3 style="margin-top:0; color:#065f46;">1. Lotes Pendientes de Inspección</h3>
+            <h3 style="margin-top:0; color:#15803d;">1. Lotes Recibidos de Producción Pendientes de Inspección</h3>
             <div style="overflow-x:auto;">
                 <table>
                     <thead>
-                        <tr>
-                            <th>Folio Insp.</th>
-                            <th>Entrada</th>
-                            <th>Orden (OM)</th>
-                            <th>Cliente</th>
-                            <th>Pieza / Operación</th>
-                            <th>Cant. Lote</th>
-                            <th>Estatus</th>
-                            <th>Acción</th>
-                        </tr>
+                        <tr><th>Folio Insp.</th><th>Fecha Entrada</th><th>Orden (OM) / OT</th><th>Cliente</th><th>Pieza</th><th>Cant. Lote</th><th>Estado</th><th>Acción</th></tr>
                     </thead>
-                    <tbody id="tablaCalidadPend">
-                        <tr><td colspan="8">⏳ Cargando inspecciones...</td></tr>
-                    </tbody>
+                    <tbody id="tablaCalidadPendiente"><tr><td colspan="8">⏳ Cargando bandeja de inspección...</td></tr></tbody>
                 </table>
             </div>
         </div>
 
+        <!-- 2. HISTORIAL DE LIBERACIONES Y RECHAZOS -->
         <div class="card">
-            <h3 style="margin-top:0; color:#334155;">2. Historial de Lotes Liberados / Rechazados</h3>
+            <h3 style="margin-top:0; color:#334155;">2. Historial de Certificados / Dictámenes de Calidad</h3>
             <div style="overflow-x:auto;">
                 <table>
                     <thead>
-                        <tr>
-                            <th>Folio Insp.</th>
-                            <th>Orden (OM)</th>
-                            <th>Pieza</th>
-                            <th>Método</th>
-                            <th>Aprobadas</th>
-                            <th>Rechazadas</th>
-                            <th>Destino / Dictamen</th>
-                            <th>Inspector</th>
-                        </tr>
+                        <tr><th>Folio Insp.</th><th>Orden (OM)</th><th>Pieza</th><th>Tipo Insp.</th><th>Revisadas</th><th>Aprobadas</th><th>Rechazadas</th><th>Dictamen</th><th>Inspector</th></tr>
                     </thead>
-                    <tbody id="tablaCalidadHist"></tbody>
+                    <tbody id="tablaCalidadHistorial"></tbody>
                 </table>
             </div>
         </div>
     </div>
 
-    <!-- MODAL DICTAMEN DE CALIDAD -->
+    <!-- MODAL INSPECCIÓN DIMENSIONAL Y DICTAMEN -->
     <div id="modalInspeccion" class="modal-overlay">
         <div class="modal-ventana">
             <div class="modal-header">
-                <h3 id="tituloModalInsp" style="margin:0;">🔍 Dictamen de Inspección Final</h3>
+                <h3 id="tituloInspeccion" style="margin:0;">🔍 Reporte de Inspección Dimensional y Dictamen</h3>
                 <button type="button" class="btn btn-gris" onclick="document.getElementById('modalInspeccion').style.display='none'">✖ Cerrar</button>
             </div>
             <div class="modal-body">
+                <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:12px; border-radius:8px; margin-bottom:14px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <strong style="color:#0f172a;">📐 Tabla de Cotas / Mediciones Dimensionales</strong>
+                        <button type="button" class="btn" onclick="agregarFilaCotaDimensional()">+ Agregar Medida / Cota</button>
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Descripción de Medida *</th>
+                                    <th>Nominal *</th>
+                                    <th>Tolerancia (Abierta)</th>
+                                    <th>Medida Real *</th>
+                                    <th style="text-align:center;">¿Pasa?</th>
+                                    <th>Quitar</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyCotasDimensionales"></tbody>
+                        </table>
+                    </div>
+                </div>
+
                 <form id="formInspeccion" class="grid-form">
                     <div>
-                        <label>Tipo de Inspección según Volumen *</label>
-                        <select id="inspTipo" onchange="ajustarMuestreo()">
-                            <option value="Inspección 100% Total">🔍 Inspección 100% (Total del Lote)</option>
-                            <option value="Muestreo Parcial (AQL)">📊 Muestreo Parcial (Lote Alto Volumen)</option>
+                        <label>Modalidad de Inspección *</label>
+                        <select id="calTipo" onchange="ajustarMuestraCalidad()">
+                            <option value="Inspección 100%">Inspección 100% (Pieza por pieza)</option>
+                            <option value="Muestreo Estadístico (AQL)">Muestreo Estadístico (Lote por volumen)</option>
                         </select>
                     </div>
-                    <div>
-                        <label>Cantidad Revisada Físicamente *</label>
-                        <input type="number" id="inspRevisadas" min="1" required>
-                    </div>
-                    <div>
-                        <label>Piezas Aprobadas (Liberadas) *</label>
-                        <input type="number" id="inspAprobadas" min="0" required>
-                    </div>
-                    <div>
-                        <label>Piezas Rechazadas *</label>
-                        <input type="number" id="inspRechazadas" min="0" value="0" onchange="toggleRechazoCal()" required>
-                    </div>
-                    <div id="divTipoRechazo" style="display:none;">
-                        <label>Acción sobre Piezas Rechazadas *</label>
-                        <select id="inspTipoRechazo">
-                            <option value="Retrabajo">🚨 Devolver a Producción (Prioridad RECHAZO CALIDAD)</option>
-                            <option value="Scrap Irrecuperable">🗑️ Scrap Irrecuperable</option>
+                    <div><label>Cantidad Revisada (Muestra) *</label><input type="number" id="calRevisadas" min="1" required></div>
+                    <div><label>Piezas Aprobadas (Liberadas) *</label><input type="number" id="calAprobadas" min="0" required></div>
+                    <div><label>Piezas Rechazadas *</label><input type="number" id="calRechazadas" min="0" value="0" required onchange="toggleTipoRechazo()"></div>
+                    <div id="boxTipoRechazo" style="display:none;">
+                        <label>Destino de Piezas Rechazadas *</label>
+                        <select id="calTipoRechazo">
+                            <option value="Retrabajo">🔄 Retrabajo (Devuelve OT prioritaria a Producción)</option>
+                            <option value="Scrap Definitivo">🗑️ Scrap Definitivo (Solicitar reposición a Planeación)</option>
                         </select>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; background:#eff6ff; padding:8px 10px; border-radius:6px; border:1px solid #bfdbfe;">
+                        <input type="checkbox" id="calEntregaParcial" style="width:auto; transform:scale(1.2);">
+                        <label for="calEntregaParcial" style="margin:0; color:#1e40af;">📦 Entrega Parcial al Cliente (Mantiene la OM abierta para el resto del volumen)</label>
                     </div>
                     <div style="grid-column:1 / -1;">
-                        <label>Observaciones Dimensionales / Acabado / Motivo de Rechazo</label>
-                        <textarea id="inspObs" rows="3" placeholder="Ej. Cotas críticas dentro de tolerancia ±0.02mm / Acabado Ra 1.6 OK"></textarea>
+                        <label>Observaciones / Notas del Dictamen Final *</label>
+                        <textarea id="calObs" rows="2" placeholder="Ej. Cotas críticas dentro de tolerancia, acabado superficial OK..." required></textarea>
                     </div>
                     <div style="grid-column:1 / -1; display:flex; gap:10px; margin-top:8px;">
-                        <button type="submit" id="btnGuardarInsp" class="btn btn-verde">✅ Firmar y Liberar Dictamen</button>
+                        <button type="submit" id="btnGuardarDictamen" class="btn btn-verde">✅ Emitir Dictamen Final de Inspección</button>
                         <button type="button" class="btn btn-gris" onclick="document.getElementById('modalInspeccion').style.display='none'">Cancelar</button>
                     </div>
                 </form>

@@ -6,52 +6,78 @@ let omActivaProgramar = null;
 let omActivaPiso = null;
 let pasosOmActivaCache = [];
 let reqsOmActivaCache = [];
+let otsTemporalesLista = [];
 
-async function descargarArchivoDirectoPlan(fileId) {
-    try {
-        const res = await fetch(API_URL, {
-            method: "POST",
-            body: JSON.stringify({ accion: "descargar_archivo_drive", fileId: fileId })
-        });
-        const data = await res.json();
-        if (!data.exito) throw new Error(data.error);
+function cambiarTabPlan(tab) {
+    document.getElementById("secPlanMain").style.display = tab === "main" ? "block" : "none";
+    document.getElementById("secPlanGantt").style.display = tab === "gantt" ? "block" : "none";
+    document.getElementById("secPlanOps").style.display = tab === "ops" ? "block" : "none";
 
-        const byteChars = atob(data.base64);
-        const byteNums = new Array(byteChars.length);
-        for (let i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
-        const blob = new Blob([new Uint8Array(byteNums)], { type: data.tipo });
+    document.getElementById("btnTabPlanMain").classList.toggle("activo", tab === "main");
+    document.getElementById("btnTabPlanGantt").classList.toggle("activo", tab === "gantt");
+    document.getElementById("btnTabPlanOps").classList.toggle("activo", tab === "ops");
 
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = data.nombre;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-    } catch (e) {
-        alert("⚠️ Error al descargar archivo: " + e.message);
-    }
+    if (tab === "gantt") renderizarGanttExcel();
 }
 
-async function descargarPorUrlPlan(url) {
-    const match = String(url || "").match(/[-\w]{25,}/);
-    if (!match) return alert("⚠️ Archivo no disponible.");
-    await descargarArchivoDirectoPlan(match[0]);
-}
-
-async function cargarPlaneacion() {
+async function cargarPlaneacion(forzar = false) {
     try {
-        dataTallerCache = await cargarTodoTaller(true);
-        mostrarBannerEcoGlobal(dataTallerCache.ordenes, "Planeacion", usuarioActual, cargarPlaneacion);
+        dataTallerCache = await cargarTodoTaller(forzar);
+        mostrarBannerEcoGlobal(dataTallerCache.ordenes, "Planeacion", usuarioActual, () => cargarPlaneacion(false));
         renderizarSobrantes();
         renderizarRecepcion();
         renderizarOrdenesPlaneacion();
+        renderizarCatalogoOperadores();
     } catch (e) {
         alert("⚠️ Error cargando planeación: " + e.message);
     }
 }
 
+// =========================================================================
+// CATÁLOGO DE OPERADORES
+// =========================================================================
+function renderizarCatalogoOperadores() {
+    const tbody = document.getElementById("tbodyCatalogoOperadores");
+    const ops = dataTallerCache.operadores || [];
+    tbody.innerHTML = ops.length ? "" : "<tr><td colspan='6'>Sin operadores registrados.</td></tr>";
+    ops.forEach(o => {
+        const activo = String(o.Activo || "Sí") === "Sí";
+        tbody.innerHTML += `
+            <tr>
+                <td><strong>${o.ID_Operador}</strong></td>
+                <td><strong>${o.Nombre}</strong></td>
+                <td>${o.Especialidad || "-"}</td>
+                <td>${o.Maquina_Principal || "-"}</td>
+                <td><span class="badge ${activo ? 'bg-rack' : 'bg-rev'}">${activo ? 'Sí' : 'Inactivo'}</span></td>
+                <td><button type="button" class="btn btn-gris" onclick="toggleOperador('${o.ID_Operador}')">${activo ? 'Desactivar' : 'Activar'}</button></td>
+            </tr>
+        `;
+    });
+}
+
+document.getElementById("formNuevoOperador").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "agregar_operador",
+            nombre: document.getElementById("opNuevoNombre").value.trim(),
+            especialidad: document.getElementById("opNuevaEsp").value,
+            maquina: document.getElementById("opNuevaMaq").value.trim()
+        })
+    });
+    document.getElementById("formNuevoOperador").reset();
+    await cargarPlaneacion(false);
+});
+
+async function toggleOperador(idOp) {
+    await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "toggle_operador", idOperador: idOp }) });
+    await cargarPlaneacion(false);
+}
+
+// =========================================================================
+// SOBRANTES Y RECEPCIÓN A RACK
+// =========================================================================
 function renderizarSobrantes() {
     const tbody = document.getElementById("tablaSobrantes");
     const pendientes = dataTallerCache.requisiciones.filter(r => r.Estado_Material === "Por Revisar Sobrante (Planeación)");
@@ -89,10 +115,6 @@ function abrirModalSobrante(req) {
 
 document.getElementById("formSobrante").addEventListener("submit", async function (e) {
     e.preventDefault();
-    const btn = document.getElementById("btnConfirmarSobrante");
-    btn.disabled = true;
-    btn.textContent = "Generando etiqueta...";
-
     const res = await fetch(API_URL, {
         method: "POST",
         body: JSON.stringify({
@@ -110,20 +132,17 @@ document.getElementById("formSobrante").addEventListener("submit", async functio
         if (data.restoACompras > 0) msg += `\n🛒 Se generó requisición automática a Compras por las ${data.restoACompras} piezas faltantes.`;
         alert(msg);
         document.getElementById("modalSobrante").style.display = "none";
-        await cargarPlaneacion();
+        await cargarPlaneacion(false);
     }
-    btn.disabled = false;
-    btn.textContent = "🏷️ Generar Etiqueta y Reservar";
 });
 
 async function mandarTodoACompras(idReq) {
-    if (!confirm(`¿Confirmas que no hay sobrante disponible y autorizas la compra total de ${idReq}?`)) return;
+    if (!confirm(`¿Autorizas la compra total de ${idReq}?`)) return;
     await fetch(API_URL, {
         method: "POST",
         body: JSON.stringify({ accion: "decidir_sobrante_planeacion", idReq: idReq, usarSobrante: false, usuario: usuarioActual })
     });
-    alert(`🛒 ${idReq} liberada a Compras.`);
-    await cargarPlaneacion();
+    await cargarPlaneacion(false);
 }
 
 function renderizarRecepcion() {
@@ -151,21 +170,9 @@ function renderizarRecepcion() {
         const faltante = total - recibido;
         const est = String(r.Estado_Material || "");
 
-        const puedeIngresarRack = (
-            est === "Ordenado a Proveedor" ||
-            est === "Recibido Parcial en Rack" ||
-            est === "Espera Material Cliente"
-        );
-
-        const puedeRecuperarACompras = (
-            est === "Autorizado Compras" ||
-            est === "En Cotización / Compra"
-        );
-
-        const esSobranteRevertible = (
-            est === "En Rack Producción" &&
-            String(r.Origen_Material || "").includes("Sobrante")
-        );
+        const puedeIngresarRack = (est === "Ordenado a Proveedor" || est === "Recibido Parcial en Rack" || est === "Espera Material Cliente");
+        const puedeRecuperarACompras = (est === "Autorizado Compras" || est === "En Cotización / Compra");
+        const esSobranteRevertible = (est === "En Rack Producción" && String(r.Origen_Material || "").includes("Sobrante"));
 
         let botonesAccion = "";
         if (puedeIngresarRack && faltante > 0) {
@@ -178,7 +185,7 @@ function renderizarRecepcion() {
             botonesAccion += `<button class="btn btn-rojo" onclick="revertirSobranteACompras('${r.ID_Req}')">↩️ No había sobrante -> Compras</button> `;
         }
         if (r.Folio_Etiqueta) {
-            botonesAccion += `<button class="btn btn-oscuro" onclick='imprimirEtiquetaRack(${JSON.stringify(r)})' title="Listo para impresora térmica o normal">🏷️ Etiqueta</button> `;
+            botonesAccion += `<button class="btn btn-oscuro" onclick='imprimirEtiquetaRack(${JSON.stringify(r)})'>🏷️ Etiqueta</button> `;
         }
         if (!botonesAccion) {
             botonesAccion = `<span style="color:#64748b; font-size:12px;">⏳ Esperando orden a proveedor</span>`;
@@ -232,9 +239,7 @@ function imprimirEtiquetaRack(req) {
                     <strong>Ubicación:</strong> ${req.Ubicacion_Rack || "Rack General"}
                 </div>
             </div>
-            <script>
-                JsBarcode("#barcodeMat", "${etiq}", { format: "CODE128", width: 2, height: 55, displayValue: true, fontSize: 16 });
-            <\/script>
+            <script>JsBarcode("#barcodeMat", "${etiq}", { format: "CODE128", width: 2, height: 55, displayValue: true, fontSize: 16 });<\/script>
         </body>
         </html>
     `);
@@ -242,24 +247,17 @@ function imprimirEtiquetaRack(req) {
 }
 
 async function recuperarCompraASobrante(idReq) {
-    if (!confirm(`♻️ ¿Encontraste sobrante en taller para ${idReq}?\n\nComo Compras aún no lo ordena a proveedor, se regresará a "Filtro de Sobrantes" para que lo etiquetes.`)) return;
-    const res = await fetch(API_URL, {
-        method: "POST",
-        body: JSON.stringify({ accion: "recuperar_compra_a_sobrante", idReq, usuario: usuarioActual })
-    });
+    if (!confirm(`♻️ ¿Recuperar ${idReq} a "Filtro de Sobrantes"?`)) return;
+    const res = await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "recuperar_compra_a_sobrante", idReq, usuario: usuarioActual }) });
     const data = await res.json();
     if (!data.exito) alert("❌ " + data.error);
-    await cargarPlaneacion();
+    await cargarPlaneacion(false);
 }
 
 async function revertirSobranteACompras(idReq) {
-    if (!confirm(`↩️ ¿El sobrante reservado para ${idReq} siempre no estaba disponible?\n\nSe quitará la etiqueta de rack y se enviará directo a Compras.`)) return;
-    await fetch(API_URL, {
-        method: "POST",
-        body: JSON.stringify({ accion: "revertir_sobrante_a_compras", idReq, usuario: usuarioActual })
-    });
-    alert(`🛒 ${idReq} enviado a Compras.`);
-    await cargarPlaneacion();
+    if (!confirm(`↩️ ¿Enviar ${idReq} a Compras?`)) return;
+    await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "revertir_sobrante_a_compras", idReq, usuario: usuarioActual }) });
+    await cargarPlaneacion(false);
 }
 
 function abrirModalRecepcion(req, faltante) {
@@ -273,10 +271,6 @@ function abrirModalRecepcion(req, faltante) {
 
 document.getElementById("formRecepcion").addEventListener("submit", async function (e) {
     e.preventDefault();
-    const btn = document.getElementById("btnConfirmarRecepcion");
-    btn.disabled = true;
-    btn.textContent = "Etiquetando...";
-
     const res = await fetch(API_URL, {
         method: "POST",
         body: JSON.stringify({
@@ -289,105 +283,262 @@ document.getElementById("formRecepcion").addEventListener("submit", async functi
     });
     const data = await res.json();
     if (data.exito) {
-        alert(`✅ Ingreso registrado con etiqueta: ${data.folioEtiqueta}\nEstado: ${data.estadoFinal} (${data.acumulado} de ${data.total} pzas).`);
+        alert(`✅ Ingreso registrado con etiqueta: ${data.folioEtiqueta}`);
         document.getElementById("modalRecepcion").style.display = "none";
-        await cargarPlaneacion();
+        await cargarPlaneacion(false);
     }
-    btn.disabled = false;
-    btn.textContent = "🏷️ Etiquetar e Ingresar";
 });
 
+// =========================================================================
+// ÓRDENES LISTAS Y CREACIÓN DE OTs CONTRA BANCO DE HORAS VENDIDAS
+// =========================================================================
 function renderizarOrdenesPlaneacion() {
     const tbody = document.getElementById("tablaOrdenesPlan");
-    const activas = dataTallerCache.ordenes.filter(o =>
-        o.Estado_General.includes("Planeación") || o.Estado_General.includes("Producción") || o.Estado_General.includes("Calidad")
-    );
+    const activas = (dataTallerCache.ordenes || []).filter(o => {
+        const est = String(o.Estado_General || "");
+        if (est.includes("CANCELADA")) return false;
+        return est.includes("Planeación") || est.includes("Producción") || est.includes("Calidad") || est.includes("Entrega Parcial");
+    });
 
     if (activas.length === 0) {
-        tbody.innerHTML = "<tr><td colspan='8'>No hay órdenes listas para programación o en piso.</td></tr>";
+        tbody.innerHTML = "<tr><td colspan='7'>No hay órdenes aprobadas por Ingeniería listas para planeación.</td></tr>";
         return;
     }
 
     tbody.innerHTML = "";
     activas.reverse().forEach(o => {
         const reqsOm = dataTallerCache.requisiciones.filter(r => r.Folio_OM === o.Folio_OM);
-        const resumenMat = reqsOm.map(r => `${r.ID_Req}: ${r.Cantidad_Recibida || 0}/${r.Cantidad} (${r.Folio_Etiqueta || 'Sin etiq.'})`).join("<br>") || "Sin reqs";
-        const tieneAlgoEnRack = reqsOm.some(r => Number(r.Cantidad_Recibida || 0) > 0);
-        const enPiso = String(o.Estado_General).includes("Producción") || String(o.Estado_General).includes("Calidad");
+        const resumenMat = reqsOm.map(r => `${r.ID_Req}: ${r.Cantidad_Recibida || 0}/${r.Cantidad} (${r.Estado_Material})`).join("<br>") || "Sin reqs";
 
+        // CANDADO HALLAZGO PLANEACIÓN: Debe estar aprobada por Ingeniería Y tener 100% del material en Rack/Máquina
         const tck = (dataTallerCache.tickets_cad || []).find(t => String(t.Folio_OM).trim() === String(o.Folio_OM).trim());
-        const folioDis = tck && tck.Folio_Diseno ? `<div style="margin-top:3px;"><span class="badge" style="background:#ccfbf1;color:#115e59;">📁 ${tck.Folio_Diseno}</span></div>` : "";
+        const ingAprobada = !tck || String(tck.Estado_CAD || tck.Estado || "").includes("Aprobado");
+        const matCompleto = reqsOm.every(r => ["En Rack Producción", "En Proceso en Máquina"].includes(String(r.Estado_Material || "").trim()));
+        const todoListoParaLiberar = ingAprobada && matCompleto;
 
-        const tieneParo = String(o.Programacion_Taller || "").includes("SOPORTE URGENTE");
-        const tieneReworkListo = String(o.Programacion_Taller || "").includes("RETRABAJO LISTO");
+        const otsOm = (dataTallerCache.ordenes_trabajo || []).filter(x => String(x.Folio_OM).trim() === String(o.Folio_OM).trim() && x.Estado_OT !== "Cancelada");
 
-        const tr = document.createElement("tr");
-        if (tieneParo) tr.style.backgroundColor = "#fef2f2";
+        const hCnc = Number(o.Horas_CNC_Cotizadas || 0);
+        const hConv = Number(o.Horas_Conv_Cotizadas || 0);
+        const hMan = Number(o.Horas_Manual_Cotizadas || 0);
 
-        tr.innerHTML = `
-            <td><strong>${o.Folio_OM}</strong>${folioDis}</td>
-            <td><strong>${o.Cliente}</strong><br><small>${o.Proyecto_Descripcion}</small></td>
-            <td><strong>${o.Cantidad_Piezas}</strong></td>
-            <td>${String(o.Fecha_Entrega).split("T")[0]}</td>
-            <td style="font-size:12px;">${resumenMat}</td>
-            <td style="font-size:12px;">${o.Avance_Produccion || "0 buenas / 0 scrap"}</td>
-            <td>
-                <span class="badge ${enPiso ? 'bg-prod' : 'bg-rev'}">${o.Estado_General}</span>
-                ${tieneParo ? '<div style="margin-top:3px;"><span class="badge" style="background:#fee2e2;color:#991b1b;">🚨 PARO MÁQUINA</span></div>' : ''}
-                ${tieneReworkListo ? '<div style="margin-top:3px;"><span class="badge bg-rack">⚡ RETRABAJO LISTO</span></div>' : ''}
-            </td>
-            <td style="white-space:nowrap;">
-                ${!enPiso ? `<button class="btn ${tieneAlgoEnRack ? 'btn-verde' : 'btn-naranja'}" onclick='abrirModalProgramar(${JSON.stringify(o)})'>🚀 Liberar a Producción</button>` : ''}
-                <button class="btn btn-oscuro" onclick='imprimirHojaViajeraDirecta(${JSON.stringify(o)})'>🖨️ Hoja Viajera</button>
-                <button class="btn" onclick='abrirEjecucionPiso(${JSON.stringify(o)})'>📐 Planos / Soporte / Scrap</button>
-            </td>
+        let botonesHtml = "";
+        if (todoListoParaLiberar) {
+            botonesHtml += `<button class="btn btn-verde" onclick='abrirModalProgramar(${JSON.stringify(o)})'>🚀 ${otsOm.length > 0 ? 'Agregar / Ver OTs' : 'Crear OTs y Liberar'}</button> `;
+            if (otsOm.length > 0) {
+                botonesHtml += `<button class="btn btn-oscuro" onclick='imprimirHojaViajeraDirecta(${JSON.stringify(o)})'>🖨️ Hoja Viajera</button> `;
+            }
+        } else {
+            botonesHtml += `<span class="badge bg-rev">🔒 Esperando Material 100% en Rack</span> `;
+        }
+        botonesHtml += `<button class="btn" onclick='abrirEjecucionPiso(${JSON.stringify(o)})'>📐 Planos / Soporte / Scrap</button>`;
+
+        tbody.innerHTML += `
+            <tr>
+                <td><strong>${o.Folio_OM}</strong></td>
+                <td><strong>${o.Cliente}</strong><br><small>${o.Proyecto_Descripcion}</small></td>
+                <td><strong>${o.Cantidad_Piezas}</strong></td>
+                <td style="font-size:11.5px;">CNC: <strong>${hCnc}h</strong> | Conv: <strong>${hConv}h</strong><br>Manual: <strong>${hMan}h</strong></td>
+                <td style="font-size:11.5px;">${resumenMat}</td>
+                <td><span class="badge bg-prod">${o.Estado_General}</span></td>
+                <td style="white-space:nowrap;">${botonesHtml}</td>
+            </tr>
         `;
-        tbody.appendChild(tr);
     });
 }
 
-function imprimirHojaViajeraOM() {
-    if (omActivaPiso) imprimirHojaViajeraDirecta(omActivaPiso);
+function calcularSaldoBancoHoras(om) {
+    const otsExistentes = (dataTallerCache.ordenes_trabajo || []).filter(x => String(x.Folio_OM).trim() === String(om.Folio_OM).trim() && x.Estado_OT !== "Cancelada");
+    const usadas = { CNC: 0, Convencional: 0, Manual: 0 };
+
+    otsExistentes.forEach(x => {
+        const t = String(x.Tipo_Operacion || "CNC");
+        const h = Number(x.Tiempo_Est_Total_Min || 0) / 60;
+        if (t === "Convencional") usadas.Convencional += h;
+        else if (t === "Manual") usadas.Manual += h;
+        else usadas.CNC += h;
+    });
+
+    otsTemporalesLista.forEach(x => {
+        const t = String(x.tipoOperacion || "CNC");
+        const h = Number(x.horasAsignadas || 0);
+        if (t === "Convencional") usadas.Convencional += h;
+        else if (t === "Manual") usadas.Manual += h;
+        else usadas.CNC += h;
+    });
+
+    return {
+        cotCnc: Number(om.Horas_CNC_Cotizadas || 0),
+        cotConv: Number(om.Horas_Conv_Cotizadas || 0),
+        cotMan: Number(om.Horas_Manual_Cotizadas || 0),
+        usoCnc: usadas.CNC,
+        usoConv: usadas.Convencional,
+        usoMan: usadas.Manual
+    };
+}
+
+function abrirModalProgramar(om) {
+    omActivaProgramar = om;
+    otsTemporalesLista = [];
+    document.getElementById("modalProgramar").style.display = "flex";
+    document.getElementById("tituloProgramar").textContent = `🚀 Planificar Órdenes de Trabajo: ${om.Folio_OM} — ${om.Cliente}`;
+    document.getElementById("newOtCant").value = om.Cantidad_Piezas || 1;
+    document.getElementById("newOtDesc").value = om.Proyecto_Descripcion || "";
+    document.getElementById("newOtOperador").innerHTML = generarOpcionesOperadores(dataTallerCache, "", true);
+
+    const otsPrevias = (dataTallerCache.ordenes_trabajo || []).filter(x => String(x.Folio_OM).trim() === String(om.Folio_OM).trim() && x.Estado_OT !== "Cancelada");
+    document.getElementById("newOtPaso").value = otsPrevias.length + 1;
+
+    renderizarOtsTemporalesYBanco();
+}
+
+function agregarOtAListaTemporal() {
+    const desc = document.getElementById("newOtDesc").value.trim();
+    const maq = document.getElementById("newOtMaquina").value.trim();
+    const horas = Number(document.getElementById("newOtHoras").value || 0);
+    if (!desc || !maq || horas <= 0) return alert("⚠️ Completa descripción, máquina y horas asignadas.");
+
+    otsTemporalesLista.push({
+        numeroPaso: Number(document.getElementById("newOtPaso").value || 1),
+        tipoOperacion: document.getElementById("newOtTipo").value,
+        descripcionTrabajo: desc,
+        horasAsignadas: horas,
+        cantidadLote: Number(document.getElementById("newOtCant").value || 1),
+        maquina: maq,
+        operario: document.getElementById("newOtOperador").value || "Por Asignar"
+    });
+
+    document.getElementById("newOtPaso").value = Number(document.getElementById("newOtPaso").value) + 1;
+    renderizarOtsTemporalesYBanco();
+}
+
+function quitarOtTemporal(idx) {
+    otsTemporalesLista.splice(idx, 1);
+    renderizarOtsTemporalesYBanco();
+}
+
+function renderizarOtsTemporalesYBanco() {
+    const s = calcularSaldoBancoHoras(omActivaProgramar);
+    const dispCnc = (s.cotCnc - s.usoCnc).toFixed(2);
+    const dispConv = (s.cotConv - s.usoConv).toFixed(2);
+    const dispMan = (s.cotMan - s.usoMan).toFixed(2);
+
+    document.getElementById("boxBancoHoras").innerHTML = `
+        <div class="banco-item">
+            <div style="font-size:11px; color:#64748b; font-weight:bold;">BANCO HORAS CNC</div>
+            <div style="font-size:18px; font-weight:800; color:${dispCnc < 0 ? '#dc2626' : '#16a34a'};">${dispCnc}h disp.</div>
+            <div style="font-size:11px;">Usadas: ${s.usoCnc.toFixed(2)}h / Cotizadas: ${s.cotCnc}h</div>
+        </div>
+        <div class="banco-item">
+            <div style="font-size:11px; color:#64748b; font-weight:bold;">BANCO CONVENCIONAL</div>
+            <div style="font-size:18px; font-weight:800; color:${dispConv < 0 ? '#dc2626' : '#16a34a'};">${dispConv}h disp.</div>
+            <div style="font-size:11px;">Usadas: ${s.usoConv.toFixed(2)}h / Cotizadas: ${s.cotConv}h</div>
+        </div>
+        <div class="banco-item">
+            <div style="font-size:11px; color:#64748b; font-weight:bold;">BANCO MANUAL / BANCO</div>
+            <div style="font-size:18px; font-weight:800; color:${dispMan < 0 ? '#dc2626' : '#16a34a'};">${dispMan}h disp.</div>
+            <div style="font-size:11px;">Usadas: ${s.usoMan.toFixed(2)}h / Cotizadas: ${s.cotMan}h</div>
+        </div>
+    `;
+
+    const tbody = document.getElementById("tbodyOtsTemporales");
+    tbody.innerHTML = otsTemporalesLista.length
+        ? otsTemporalesLista.map((x, idx) => `
+            <tr>
+                <td>Paso ${x.numeroPaso}</td>
+                <td><strong>${x.tipoOperacion}</strong></td>
+                <td>${x.descripcionTrabajo}</td>
+                <td><strong>${x.horasAsignadas} hrs</strong></td>
+                <td>${x.cantidadLote}</td>
+                <td>${x.maquina}</td>
+                <td>${x.operario}</td>
+                <td><button type="button" class="btn btn-rojo" style="padding:3px 8px;" onclick="quitarOtTemporal(${idx})">✖</button></td>
+            </tr>
+        `).join("")
+        : "<tr><td colspan='8'>Agrega arriba las Órdenes de Trabajo que deseas generar.</td></tr>";
+
+    // Verificar si se rebasó algún banco de horas (solo si Ventas cotizó > 0 en ese rubro o en general)
+    const boxSob = document.getElementById("boxAlertaSobregiro");
+    const btnGuardar = document.getElementById("btnGuardarProg");
+    let excesoMsg = "";
+    if (s.usoCnc > s.cotCnc) excesoMsg += `CNC excedido por ${(s.usoCnc - s.cotCnc).toFixed(2)} hrs. `;
+    if (s.usoConv > s.cotConv) excesoMsg += `Convencional excedido por ${(s.usoConv - s.usoConv + s.usoConv - s.cotConv).toFixed(2)} hrs. `;
+    if (s.usoMan > s.cotMan) excesoMsg += `Manual excedido por ${(s.usoMan - s.cotMan).toFixed(2)} hrs. `;
+
+    if (excesoMsg) {
+        boxSob.style.display = "block";
+        document.getElementById("txtDetalleSobregiro").textContent = `${excesoMsg}Para poder liberar estas OTs necesitas pedir autorización de horas extra a Ventas indicando el motivo.`;
+        btnGuardar.disabled = true;
+    } else {
+        boxSob.style.display = "none";
+        btnGuardar.disabled = false;
+    }
+}
+
+async function solicitarAmpliacionHorasVentas() {
+    const motivo = document.getElementById("txtMotivoHorasExtra").value.trim();
+    if (!motivo) return alert("⚠️ Escribe el motivo por el cual necesitas más horas de las cotizadas.");
+
+    const s = calcularSaldoBancoHoras(omActivaProgramar);
+    let tipo = "CNC";
+    let extra = Math.max(0, s.usoCnc - s.cotCnc);
+    if (s.usoConv - s.cotConv > extra) { tipo = "Convencional"; extra = s.usoConv - s.cotConv; }
+    if (s.usoMan - s.cotMan > extra) { tipo = "Manual"; extra = s.usoMan - s.cotMan; }
+
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "solicitar_ampliacion_horas_ventas",
+            folioOM: omActivaProgramar.Folio_OM,
+            tipoOperacion: tipo,
+            horasExtra: Number(extra.toFixed(2)),
+            motivo: motivo,
+            usuario: usuarioActual
+        })
+    });
+    alert(`📨 Solicitud de +${extra.toFixed(2)}h (${tipo}) enviada a Ventas.`);
+}
+
+async function guardarProgramacion() {
+    if (otsTemporalesLista.length === 0) return alert("⚠️ Agrega al menos una Orden de Trabajo a la lista.");
+
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "crear_ots_planificadas_planeacion",
+            folioOM: omActivaProgramar.Folio_OM,
+            tipoEntrega: document.getElementById("selPoliticaEntrega").value,
+            prioridad: document.getElementById("selPrioridadLib").value,
+            notas: document.getElementById("txtNotasPlan").value.trim(),
+            ots: otsTemporalesLista,
+            usuario: usuarioActual
+        })
+    });
+
+    alert(`🚀 Órdenes de Trabajo creadas y liberadas a Producción.`);
+    document.getElementById("modalProgramar").style.display = "none";
+    await cargarPlaneacion(false);
 }
 
 function imprimirHojaViajeraDirecta(om) {
     const otsOm = (dataTallerCache.ordenes_trabajo || [])
-        .filter(x => String(x.Folio_OM).trim() === String(om.Folio_OM).trim())
-        .sort((a, b) => Number(a.Numero_Paso || 1) - Number(b.Numero_Paso || 1));
-
-    const pasosCam = (dataTallerCache.operaciones_cam || [])
-        .filter(p => String(p.Folio_OM).trim() === String(om.Folio_OM).trim())
+        .filter(x => String(x.Folio_OM).trim() === String(om.Folio_OM).trim() && x.Estado_OT !== "Cancelada")
         .sort((a, b) => Number(a.Numero_Paso || 1) - Number(b.Numero_Paso || 1));
 
     const reqsOm = (dataTallerCache.requisiciones || []).filter(r => String(r.Folio_OM).trim() === String(om.Folio_OM).trim());
 
-    if (otsOm.length === 0) {
-        return alert("⚠️ Primero presiona '🚀 Liberar a Producción' para que se generen los folios OT-2026-XXX con código de barras.");
-    }
+    const filasHtml = otsOm.map(ot => `
+        <tr>
+            <td style="text-align:center; width:210px;"><svg class="barcode-ot" data-code="${ot.ID_OT}"></svg></td>
+            <td>
+                <strong>Paso ${ot.Numero_Paso} (${ot.Tipo_Operacion}) — ${ot.Pieza}</strong><br>
+                <small><strong>Máquina:</strong> ${ot.Maquina_Asignada} | <strong>Operador:</strong> ${ot.Operario_Asignado} | <strong>Lote:</strong> ${ot.Cantidad_Lote} pzas | <strong>Tiempo Plan:</strong> ${ot.Tiempo_Est_Total_Min} min</small>
+            </td>
+            <td style="width:140px; font-size:11px;">Buenas: ______<br><br>Scrap: _______<br><br>Firma: _______</td>
+        </tr>
+    `).join("");
 
-    const filasHtml = otsOm.map((ot, idx) => {
-        const camObj = pasosCam.find(c => String(c.ID_Paso).trim() === String(ot.ID_Paso_CAM).trim());
-        const notasSetup = camObj && camObj.Comentarios ? camObj.Comentarios : "-";
-        return `
-            <tr>
-                <td style="text-align:center; width:210px;">
-                    <svg class="barcode-ot" data-code="${ot.ID_OT}"></svg>
-                </td>
-                <td>
-                    <strong>Paso ${ot.Numero_Paso} (${ot.Tipo_Operacion}) — ${ot.Pieza}</strong><br>
-                    <small><strong>Máquina:</strong> ${ot.Maquina_Asignada} | <strong>Lote:</strong> ${ot.Cantidad_Lote} pzas | <strong>Estándar:</strong> ${ot.Tiempo_Est_Total_Min} min</small><br>
-                    <small><strong>Setup / Notas CAM:</strong> ${notasSetup}</small>
-                </td>
-                <td style="width:140px; font-size:11px;">
-                    Buenas: ______<br><br>
-                    Scrap: _______<br><br>
-                    Firma: _______
-                </td>
-            </tr>
-        `;
-    }).join("");
-
-    const matHtml = reqsOm.map(r => `${r.ID_Req}: ${r.Material} (${r.Medidas_Bruto}) — Etiqueta: <strong>${r.Folio_Etiqueta || "Pendiente"}</strong> [${r.Ubicacion_Rack || "Rack"}]`).join("<br>") || "Sin requisiciones";
+    const matHtml = reqsOm.map(r => `${r.ID_Req}: ${r.Material} (${r.Medidas_Bruto}) — Etiqueta: <strong>${r.Folio_Etiqueta || "Pendiente"}</strong>`).join("<br>") || "Sin requisiciones";
 
     const win = window.open("", "_blank", "width=920,height=950");
     win.document.write(`
@@ -400,9 +551,7 @@ function imprimirHojaViajeraDirecta(om) {
             <style>
                 body { font-family: Arial, sans-serif; padding: 28px; color: #111; }
                 .header { border-bottom: 3px solid #000; padding-bottom: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
-                h1 { margin: 0; font-size: 20px; }
-                .info-box { border: 1px solid #333; padding: 10px 14px; background: #f8fafc; margin-bottom: 16px; font-size: 13px; line-height: 1.5; }
-                table { width: 100%; border-collapse: collapse; }
+                table { width: 100%; border-collapse: collapse; margin-top: 12px; }
                 th, td { border: 1px solid #333; padding: 8px; text-align: left; font-size: 13px; vertical-align: middle; }
                 th { background: #e2e8f0; }
                 @media print { .no-print { display: none; } }
@@ -413,37 +562,20 @@ function imprimirHojaViajeraDirecta(om) {
                 <button onclick="window.print()" style="padding:10px 20px; background:#0f172a; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">🖨️ Imprimir Hoja Viajera</button>
             </div>
             <div class="header">
-                <div>
-                    <h1>HOJA VIAJERA DE PRODUCCIÓN (RUTA CONTROLADA)</h1>
-                    <div>Escanear código de barras en estación de Producción al iniciar y pausar cada paso</div>
-                </div>
-                <div style="text-align:right;">
-                    <strong style="font-size:18px;">${om.Folio_OM}</strong><br>
-                    Entrega: <strong>${String(om.Fecha_Entrega).split("T")[0]}</strong>
-                </div>
+                <div><h1 style="margin:0; font-size:20px;">HOJA VIAJERA DE PRODUCCIÓN</h1><div>Escanear código de barras en Producción al iniciar y al terminar cada operación</div></div>
+                <div style="text-align:right;"><strong style="font-size:18px;">${om.Folio_OM}</strong><br>Entrega: <strong>${String(om.Fecha_Entrega).split("T")[0]}</strong></div>
             </div>
-
-            <div class="info-box">
-                <strong>Cliente:</strong> ${om.Cliente} &nbsp;|&nbsp; <strong>Cantidad Lote:</strong> ${om.Cantidad_Piezas} piezas<br>
-                <strong>Proyecto / Pieza:</strong> ${om.Proyecto_Descripcion}<br>
-                <strong>Materiales Asignados:</strong><br>${matHtml}
+            <div style="border:1px solid #333; padding:10px; background:#f8fafc; font-size:13px;">
+                <strong>Cliente:</strong> ${om.Cliente} | <strong>Proyecto:</strong> ${om.Proyecto_Descripcion} | <strong>Cantidad:</strong> ${om.Cantidad_Piezas} pzas<br>
+                <strong>Materiales:</strong><br>${matHtml}
             </div>
-
             <table>
-                <thead>
-                    <tr>
-                        <th style="text-align:center;">Código de Barras OT</th>
-                        <th>Operación / Especificaciones</th>
-                        <th>Control Piso</th>
-                    </tr>
-                </thead>
+                <thead><tr><th style="text-align:center;">Código de Barras OT</th><th>Operación Planificada</th><th>Control Piso</th></tr></thead>
                 <tbody>${filasHtml}</tbody>
             </table>
-
             <script>
                 document.querySelectorAll(".barcode-ot").forEach(svg => {
-                    const code = svg.getAttribute("data-code");
-                    JsBarcode(svg, code, { format: "CODE128", width: 1.8, height: 48, displayValue: true, fontSize: 14 });
+                    JsBarcode(svg, svg.getAttribute("data-code"), { format: "CODE128", width: 1.8, height: 48, displayValue: true, fontSize: 14 });
                 });
             <\/script>
         </body>
@@ -452,54 +584,131 @@ function imprimirHojaViajeraDirecta(om) {
     win.document.close();
 }
 
-function abrirModalProgramar(om) {
-    omActivaProgramar = om;
-    document.getElementById("modalProgramar").style.display = "flex";
-    document.getElementById("tituloProgramar").textContent = `🚀 Liberar a Producción: ${om.Folio_OM} — ${om.Cliente}`;
-    document.getElementById("txtCantLoteLib").value = om.Cantidad_Piezas || 1;
-}
+// =========================================================================
+// TABLERO GANTT HORA POR HORA (BLOQUES DE 30 MIN CON LUNCH COMO EXCEL)
+// =========================================================================
+function renderizarGanttExcel() {
+    const inpFecha = document.getElementById("ganttFechaBase");
+    if (!inpFecha.value) {
+        inpFecha.value = new Date().toISOString().split("T")[0];
+    }
 
-async function guardarProgramacion() {
-    const maq = document.getElementById("txtMaquina").value.trim();
-    const oper = document.getElementById("txtOperarioInit").value.trim() || "Por Asignar";
-    const fecha = document.getElementById("txtFechaInicio").value;
-    const notas = document.getElementById("txtNotasPlan").value.trim();
-    const politica = document.getElementById("selPoliticaEntrega").value;
-    const cantLote = Number(document.getElementById("txtCantLoteLib").value || omActivaProgramar.Cantidad_Piezas);
-    const prioridad = document.getElementById("selPrioridadLib").value;
+    const ots = (dataTallerCache.ordenes_trabajo || []).filter(x => x.Estado_OT !== "Cancelada");
+    const tbodyRes = document.getElementById("tbodyResumenGantt");
+    tbodyRes.innerHTML = ots.length ? "" : "<tr><td colspan='6'>Sin Órdenes de Trabajo formadas.</td></tr>";
 
-    if (!maq || !fecha) return alert("⚠️ Indica la máquina y la fecha de inicio.");
+    // Construir bloques de 30 min acumulados para cada OT activa
+    let minAcumInicio = 0;
+    const tramos = ots.map(ot => {
+        const planMin = Math.max(30, Number(ot.Tiempo_Est_Total_Min || 60));
+        const realMin = Math.round(Number(ot.Tiempo_Real_Seg || 0) / 60);
+        let estatus = "Planificado";
+        if (ot.Estado_OT === "En Curso") estatus = "⚙️ En Curso";
+        else if (ot.Estado_OT === "Terminada") {
+            const diff = realMin - planMin;
+            estatus = diff > 0 ? `Real (+${diff} min)` : (diff < 0 ? `Real (${diff} min)` : "Real (En tiempo)");
+        }
 
-    const btn = document.getElementById("btnGuardarProg");
-    btn.disabled = true;
-    btn.textContent = "Generando OTs...";
+        tbodyRes.innerHTML += `
+            <tr>
+                <td><strong>${ot.ID_OT}</strong> (${ot.Folio_OM})</td>
+                <td>Paso ${ot.Numero_Paso}: ${ot.Pieza}</td>
+                <td>${ot.Maquina_Asignada} / ${ot.Operario_Asignado}</td>
+                <td><strong>${planMin} min</strong></td>
+                <td>${realMin > 0 ? realMin + ' min' : '-'}</td>
+                <td><strong>${estatus}</strong></td>
+            </tr>
+        `;
 
-    const nuevoEstado = cantLote < Number(omActivaProgramar.Cantidad_Piezas) ? "En Producción Parcial" : "En Producción";
-    const detalle = `Máquina: ${maq} | Operario: ${oper} | ${politica} (${cantLote} pzas) | Inicio: ${fecha}${notas ? ` | ${notas}` : ""}`;
-
-    await fetch(API_URL, {
-        method: "POST",
-        body: JSON.stringify({
-            accion: "programar_orden_planeacion",
-            folioOM: omActivaProgramar.Folio_OM,
-            nuevoEstado: nuevoEstado,
-            detalleProgramacion: detalle,
-            tipoEntrega: politica,
-            cantidadLote: cantLote,
-            prioridad: prioridad,
-            maquina: maq,
-            operario: oper,
-            usuario: usuarioActual
-        })
+        const inicio = minAcumInicio;
+        const fin = minAcumInicio + planMin;
+        if (ot.Estado_OT !== "Terminada") {
+            minAcumInicio = fin;
+        }
+        return { ot, inicio, fin };
     });
 
-    alert(`🚀 Orden ${omActivaProgramar.Folio_OM} liberada a Producción. Ya puedes imprimir su Hoja Viajera con códigos de barras.`);
-    document.getElementById("modalProgramar").style.display = "none";
-    btn.disabled = false;
-    btn.textContent = "🚀 Crear Órdenes de Trabajo y Liberar";
-    await cargarPlaneacion();
+    // Generar matriz de 7 días x franjas de 30 min (06:00 a 21:00)
+    const baseDate = new Date(inpFecha.value + "T00:00:00");
+    const diasNombres = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+    const parseHoraMin = (hhmm) => {
+        const [h, m] = String(hhmm || "07:30").split(":").map(Number);
+        return h * 60 + m;
+    };
+
+    const entLV = parseHoraMin(document.getElementById("ganttEntradaLV").value);
+    const salLV = parseHoraMin(document.getElementById("ganttSalidaLV").value);
+    const lunLV = parseHoraMin(document.getElementById("ganttLunchLV").value);
+    const sabAct = document.getElementById("ganttSabActivo").checked;
+    const domAct = document.getElementById("ganttDomActivo").checked;
+
+    const dias = [];
+    for (let d = 0; d < 7; d++) {
+        const dt = new Date(baseDate);
+        dt.setDate(baseDate.getDate() + d);
+        const dow = dt.getDay();
+        let activo = (dow >= 1 && dow <= 5) || (dow === 6 && sabAct) || (dow === 0 && domAct);
+        let ent = dow === 6 ? 480 : entLV;
+        let sal = dow === 6 ? 780 : salLV;
+        let lun = dow === 6 ? 600 : lunLV;
+        dias.push({
+            label: `${diasNombres[dow]} ${dt.toISOString().split("T")[0]}`,
+            activo, ent, sal, lun
+        });
+    }
+
+    // Recorrer slots de 30 min de 06:00 (360) a 21:00 (1260)
+    const slots = [];
+    for (let m = 360; m < 1260; m += 30) slots.push(m);
+
+    // Precalcular minuto efectivo acumulado por (día, slot)
+    const mapaCeldas = {};
+    let cursorEfectivo = 0;
+    dias.forEach((dia, dIdx) => {
+        slots.forEach(m => {
+            if (!dia.activo || m < dia.ent || m >= dia.sal) {
+                mapaCeldas[`${dIdx}_${m}`] = { tipo: "OFF" };
+            } else if (m === dia.lun) {
+                mapaCeldas[`${dIdx}_${m}`] = { tipo: "LUNCH" };
+            } else {
+                const encontrado = tramos.find(t => cursorEfectivo >= t.inicio && cursorEfectivo < t.fin && t.ot.Estado_OT !== "Terminada");
+                mapaCeldas[`${dIdx}_${m}`] = encontrado
+                    ? { tipo: "OT", ot: encontrado.ot }
+                    : { tipo: "LIBRE" };
+                cursorEfectivo += 30;
+            }
+        });
+    });
+
+    let htmlTabla = `<table class="gantt-table"><thead><tr><th>Horario</th>` +
+        dias.map(d => `<th>${d.label}<br><small>${d.activo ? 'ACTIVO' : 'INACTIVO'}</small></th>`).join("") +
+        `</tr></thead><tbody>`;
+
+    slots.forEach(m => {
+        const hh = String(Math.floor(m / 60)).padStart(2, "0");
+        const mm = String(m % 60).padStart(2, "0");
+        htmlTabla += `<tr><td><strong>${hh}:${mm}</strong></td>`;
+        dias.forEach((dia, dIdx) => {
+            const c = mapaCeldas[`${dIdx}_${m}`];
+            if (c.tipo === "LUNCH") {
+                htmlTabla += `<td class="celda-lunch">LUNCH</td>`;
+            } else if (c.tipo === "OT") {
+                const cls = c.ot.Estado_OT === "En Curso" ? "celda-ot-curso" : "celda-ot";
+                htmlTabla += `<td class="${cls}">${c.ot.ID_OT} — ${c.ot.Pieza}</td>`;
+            } else {
+                htmlTabla += `<td style="background:${c.tipo === 'OFF' ? '#f1f5f9' : '#ffffff'};"></td>`;
+            }
+        });
+        htmlTabla += `</tr>`;
+    });
+
+    htmlTabla += `</tbody></table>`;
+    document.getElementById("contenedorMatrizGantt").innerHTML = htmlTabla;
 }
 
+// =========================================================================
+// DETALLE DE PISO, PLANOS EN VISOR, SOPORTE URGENTE Y REPOSICIÓN SCRAP
+// =========================================================================
 async function abrirEjecucionPiso(om) {
     omActivaPiso = om;
     const tck = (dataTallerCache.tickets_cad || []).find(t => String(t.Folio_OM).trim() === String(om.Folio_OM).trim());
@@ -507,206 +716,105 @@ async function abrirEjecucionPiso(om) {
 
     document.getElementById("modalEjecucionPiso").style.display = "flex";
     document.getElementById("boxSoporteUrgente").style.display = "none";
-    document.getElementById("tituloOmPiso").textContent = `${om.Folio_OM} — ${om.Cliente} (${om.Proyecto_Descripcion})${folioDis ? ` | Diseño PDM: ${folioDis}` : ""}`;
+    document.getElementById("tituloOmPiso").textContent = `${om.Folio_OM} — ${om.Cliente} (${om.Proyecto_Descripcion})`;
 
     reqsOmActivaCache = dataTallerCache.requisiciones.filter(r => r.Folio_OM === om.Folio_OM);
-    const tbodyMat = document.getElementById("tablaMatPiso");
-    tbodyMat.innerHTML = reqsOmActivaCache.length ? "" : "<tr><td colspan='6'>Sin material registrado en rack.</td></tr>";
-    reqsOmActivaCache.forEach(m => {
-        tbodyMat.innerHTML += `
-            <tr>
-                <td><strong>${m.Folio_Etiqueta || "Pendiente"}</strong></td>
-                <td>${m.ID_Req}</td>
-                <td>${m.Material}</td>
-                <td>${m.Medidas_Bruto}</td>
-                <td>${m.Cantidad_Recibida || 0} de ${m.Cantidad}</td>
-                <td>${m.Ubicacion_Rack || "-"}</td>
-            </tr>
-        `;
-    });
+    document.getElementById("tablaMatPiso").innerHTML = reqsOmActivaCache.length
+        ? reqsOmActivaCache.map(m => `<tr><td><strong>${m.Folio_Etiqueta || "Pendiente"}</strong></td><td>${m.ID_Req}</td><td>${m.Material}</td><td>${m.Medidas_Bruto}</td><td>${m.Cantidad_Recibida || 0} de ${m.Cantidad}</td><td>${m.Ubicacion_Rack || "-"}</td></tr>`).join("")
+        : "<tr><td colspan='6'>Sin material en rack.</td></tr>";
 
     pasosOmActivaCache = dataTallerCache.operaciones_cam.filter(p => p.Folio_OM === om.Folio_OM);
-    const tbodyCam = document.getElementById("tablaCamPiso");
-    tbodyCam.innerHTML = pasosOmActivaCache.length ? "" : "<tr><td colspan='7'>Sin operaciones registradas.</td></tr>";
-    pasosOmActivaCache.forEach(p => {
-        const tipoOp = p.Tipo_Operacion || "CNC";
-        const reqMat = reqsOmActivaCache.find(x => String(x.ID_Req).trim() === String(p.ID_Req_Material || "").trim());
-        const matTxt = reqMat
-            ? `<span class="badge bg-rack">📦 ${reqMat.ID_Req} (${reqMat.Folio_Etiqueta || 'Sin etiq.'}) - ${reqMat.Material}</span>`
-            : `<span style="color:#64748b; font-size:12px;">Paso anterior</span>`;
-
-        const btnDoc1 = p.Archivo_Hoja_Taller
-            ? `<button type="button" class="btn" onclick="descargarPorUrlPlan('${p.Archivo_Hoja_Taller}')">${tipoOp === 'CNC' ? '📄 Descargar Hoja' : '📐 Descargar Plano/Ref'}</button>`
-            : `<span style="color:#64748b; font-size:12px;">Sin plano (${tipoOp})</span>`;
-        const btnDoc2 = (tipoOp === "CNC" && p.Archivo_Programa_NC)
-            ? `<button type="button" class="btn btn-verde" onclick="descargarPorUrlPlan('${p.Archivo_Programa_NC}')">⚙️ Descargar NC</button>`
-            : `<span style="color:#64748b; font-size:12px;">N/A (${tipoOp})</span>`;
-
-        tbodyCam.innerHTML += `
-            <tr>
+    document.getElementById("tablaCamPiso").innerHTML = pasosOmActivaCache.length
+        ? pasosOmActivaCache.map(p => {
+            const tipoOp = p.Tipo_Operacion || "CNC";
+            return `<tr>
                 <td><strong>[${tipoOp}]</strong> ${p.Pieza}</td>
                 <td>Paso ${p.Numero_Paso}</td>
-                <td>${matTxt}</td>
-                <td>${btnDoc1}</td>
-                <td>${btnDoc2}</td>
+                <td>${p.Archivo_Hoja_Taller ? `<button type="button" class="btn" onclick="abrirVisorArchivo('${p.Archivo_Hoja_Taller}', 'Hoja_Paso_${p.Numero_Paso}')">👁️ Ver Hoja</button>` : '-'}</td>
+                <td>${(tipoOp === 'CNC' && p.Archivo_Programa_NC) ? `<button type="button" class="btn btn-verde" onclick="abrirVisorArchivo('${p.Archivo_Programa_NC}', 'Programa_Paso_${p.Numero_Paso}.nc')">👁️ Ver NC</button>` : 'N/A'}</td>
                 <td>${p.Tiempo_Estimado_Min} min</td>
                 <td>${p.Comentarios || "-"}</td>
-            </tr>
-        `;
-    });
+            </tr>`;
+        }).join("")
+        : "<tr><td colspan='6'>Sin ruta CAD/CAM.</td></tr>";
 
     const optsPasos = pasosOmActivaCache.length
-        ? pasosOmActivaCache.map(p => `<option value="Paso ${p.Numero_Paso} - ${p.Pieza} (${p.Tipo_Operacion || 'CNC'})">Paso ${p.Numero_Paso} - ${p.Pieza} (${p.Tipo_Operacion || 'CNC'})</option>`).join("")
+        ? pasosOmActivaCache.map(p => `<option value="Paso ${p.Numero_Paso} - ${p.Pieza}">Paso ${p.Numero_Paso} - ${p.Pieza}</option>`).join("")
         : `<option value="Paso 1 - General">Paso 1 - General</option>`;
     document.getElementById("urgPasoAfectado").innerHTML = optsPasos;
     document.getElementById("scrapPasoSelect").innerHTML = optsPasos;
-
     document.getElementById("scrapMaterialSelect").innerHTML = reqsOmActivaCache.length
-        ? reqsOmActivaCache.map(r => `<option value="${r.ID_Req}">${r.ID_Req}: ${r.Material} (${r.Medidas_Bruto})</option>`).join("")
-        : `<option value="">-- Sin requisición previa --</option>`;
+        ? reqsOmActivaCache.map(r => `<option value="${r.ID_Req}">${r.ID_Req}: ${r.Material}</option>`).join("")
+        : `<option value="">-- Sin requisición --</option>`;
 
     const boxPlanos = document.getElementById("archivosPlanosPiso");
-    boxPlanos.innerHTML = "⏳ Cargando planos y programas...";
-
+    boxPlanos.innerHTML = "⏳ Cargando archivos...";
     const resUnif = await fetch(API_URL, {
         method: "POST",
-        body: JSON.stringify({
-            accion: "listar_archivos_paquete_completo",
-            folioDiseno: folioDis,
-            folioOM: om.Folio_OM
-        })
+        body: JSON.stringify({ accion: "listar_archivos_paquete_completo", folioDiseno: folioDis, folioOM: om.Folio_OM })
     });
     const dataUnif = await resUnif.json();
-    let htmlArchivos = "";
-
-    const reworks = (dataUnif.archivosOM || []).filter(a => a.carpeta === "_Retrabajos_Temporales");
-    if (reworks.length > 0) {
-        htmlArchivos += `<div style="background:#fef3c7; border:2px solid #d97706; padding:10px; border-radius:8px; margin-bottom:10px;">
-            <strong style="color:#92400e;">⚡ PROGRAMAS TEMPORALES DE RETRABAJO (1 USO - SOPORTE URGENTE CAD):</strong><br>` +
-            reworks.map(a => `<button type="button" class="btn btn-naranja" style="margin:4px 6px 0 0;" onclick="descargarArchivoDirectoPlan('${a.id}')">⚡ Descargar ${a.nombre}</button>`).join("") +
-            `</div>`;
-    }
-
-    if (folioDis) {
-        const archDis = dataUnif.archivosDiseno || [];
-        const planos = archDis.filter(a => a.subcarpeta === "PLANOS");
-        const post = archDis.filter(a => a.subcarpeta === "POSTPROCESADOS");
-        const otros = archDis.filter(a => a.subcarpeta === "OTROS");
-
-        htmlArchivos += `<div><strong>📁 Archivos del Diseño Aprobado (${folioDis}) — Descarga Directa:</strong>`;
-        if (planos.length > 0) {
-            htmlArchivos += `<div style="margin-top:6px;"><strong>📐 PLANOS:</strong> ` +
-                planos.map(a => `<button type="button" class="btn" style="margin:2px 4px; padding:5px 10px;" onclick="descargarArchivoDirectoPlan('${a.id}')">⬇️ ${a.nombre}</button>`).join("") +
-                `</div>`;
-        }
-        if (post.length > 0) {
-            htmlArchivos += `<div style="margin-top:6px;"><strong>⚙️ POSTPROCESADOS (Hojas / NC):</strong> ` +
-                post.map(a => `<button type="button" class="btn btn-verde" style="margin:2px 4px; padding:5px 10px;" onclick="descargarArchivoDirectoPlan('${a.id}')">⬇️ ${a.nombre}</button>`).join("") +
-                `</div>`;
-        }
-        if (otros.length > 0) {
-            htmlArchivos += `<div style="margin-top:6px;"><strong>📎 OTROS / REFERENCIAS:</strong> ` +
-                otros.map(a => `<button type="button" class="btn btn-gris" style="margin:2px 4px; padding:5px 10px;" onclick="descargarArchivoDirectoPlan('${a.id}')">⬇️ ${a.nombre}</button>`).join("") +
-                `</div>`;
-        }
-        htmlArchivos += `</div>`;
-    }
-
-    const listaOm = (dataUnif.archivosOM || []).filter(a => a.carpeta !== "CAM_Hojas_NC" && a.carpeta !== "_Retrabajos_Temporales");
-    if (listaOm.length > 0) {
-        htmlArchivos += `<div style="margin-top:8px;"><strong>📐 Documentos Adjuntos de la Orden (${om.Folio_OM}):</strong><br>` +
-            listaOm.map(a => `<button type="button" class="btn btn-gris" style="margin:4px 6px 0 0;" onclick="descargarArchivoDirectoPlan('${a.id}')">⬇️ ${a.nombre} (${a.carpeta})</button>`).join("") +
-            `</div>`;
-    }
-
-    boxPlanos.innerHTML = htmlArchivos || "📐 Sin planos adjuntos en esta carpeta.";
+    const todos = [...(dataUnif.archivosDiseno || []), ...(dataUnif.archivosOM || [])];
+    boxPlanos.innerHTML = todos.length
+        ? todos.map(a => `<button type="button" class="btn" style="margin:3px 5px 0 0;" onclick="abrirVisorArchivo('${a.id}', '${a.nombre}')">👁️ ${a.nombre} (${a.subcarpeta || a.carpeta})</button>`).join("")
+        : "📐 Sin planos adjuntos.";
 }
 
 function abrirModalSoporteUrgente() {
     document.getElementById("boxSoporteUrgente").style.display = "block";
     document.getElementById("urgDetalle").value = "";
+    document.getElementById("urgHuboScrap").checked = false;
 }
 
 async function enviarSolicitudUrgenteMaquina() {
     if (!omActivaPiso) return;
-    const pasoInfo = document.getElementById("urgPasoAfectado").value;
-    const motivo = document.getElementById("urgMotivo").value;
     const detalle = document.getElementById("urgDetalle").value.trim();
-    if (!detalle) return alert("⚠️ Describe qué sucedió en la máquina para que CAD/CAM prepare el programa temporal.");
+    if (!detalle) return alert("⚠️ Describe qué sucedió en la máquina.");
 
     const tck = (dataTallerCache.tickets_cad || []).find(t => String(t.Folio_OM).trim() === String(omActivaPiso.Folio_OM).trim());
     const folioDis = tck && tck.Folio_Diseno ? String(tck.Folio_Diseno).trim() : "";
 
-    const btn = document.getElementById("btnEnviarUrgente");
-    btn.disabled = true;
-    btn.textContent = "Enviando alerta...";
-
-    try {
-        const res = await fetch(API_URL, {
-            method: "POST",
-            body: JSON.stringify({
-                accion: "solicitar_soporte_urgente_maquina",
-                folioOM: omActivaPiso.Folio_OM,
-                folioDiseno: folioDis,
-                pasoInfo: pasoInfo,
-                motivo: motivo,
-                detalle: detalle,
-                solicitante: usuarioActual
-            })
-        });
-        const data = await res.json();
-        if (data.exito) {
-            alert(`🚨 Alerta enviada a CAD/CAM (${data.idTicket}).`);
-            document.getElementById("boxSoporteUrgente").style.display = "none";
-            await cargarPlaneacion();
-        }
-    } finally {
-        btn.disabled = false;
-        btn.textContent = "🚨 Enviar Alerta Inmediata a CAD/CAM";
-    }
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "solicitar_soporte_urgente_maquina",
+            folioOM: omActivaPiso.Folio_OM,
+            folioDiseno: folioDis,
+            pasoInfo: document.getElementById("urgPasoAfectado").value,
+            motivo: document.getElementById("urgMotivo").value,
+            huboScrap: document.getElementById("urgHuboScrap").checked,
+            detalle: detalle,
+            solicitante: usuarioActual
+        })
+    });
+    alert("🚨 Alerta enviada a CAD/CAM.");
+    document.getElementById("boxSoporteUrgente").style.display = "none";
+    await cargarPlaneacion(false);
 }
 
 async function solicitarReposicionScrapPiso() {
     if (!omActivaPiso) return;
     const scrapCant = Number(document.getElementById("txtScrapCantDirecto").value || 0);
-    if (scrapCant <= 0) return alert("⚠️ Indica cuántas piezas de scrap hubo.");
-
     const idReqSel = document.getElementById("scrapMaterialSelect").value;
     const reqObj = reqsOmActivaCache.find(r => String(r.ID_Req).trim() === String(idReqSel).trim());
-    const pasoInfo = document.getElementById("scrapPasoSelect").value;
     const motivo = document.getElementById("scrapMotivoInput").value.trim();
+    if (!reqObj || !motivo) return alert("⚠️ Selecciona material y escribe el motivo.");
 
-    if (!reqObj) return alert("⚠️ Selecciona el material a reponer.");
-    if (!motivo) return alert("⚠️ Escribe el motivo del scrap.");
-
-    const btn = document.getElementById("btnPedirReposicionScrap");
-    btn.disabled = true;
-    btn.textContent = "Generando reposición...";
-
-    try {
-        const res = await fetch(API_URL, {
-            method: "POST",
-            body: JSON.stringify({
-                accion: "solicitar_reposicion_scrap",
-                folioOM: omActivaPiso.Folio_OM,
-                pasoInfo: pasoInfo,
-                material: reqObj.Material,
-                medidas: reqObj.Medidas_Bruto,
-                cantidadScrap: scrapCant,
-                motivo: motivo,
-                usuario: usuarioActual
-            })
-        });
-        const data = await res.json();
-        if (data.exito) {
-            alert(`✅ Requisición de reposición ${data.idReq} creada por ${scrapCant} pzas de ${reqObj.Material}.`);
-            document.getElementById("scrapMotivoInput").value = "";
-            await cargarPlaneacion();
-        }
-    } finally {
-        btn.disabled = false;
-        btn.textContent = "🔄 Reponer Material";
-    }
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "solicitar_reposicion_scrap",
+            folioOM: omActivaPiso.Folio_OM,
+            pasoInfo: document.getElementById("scrapPasoSelect").value,
+            material: reqObj.Material,
+            medidas: reqObj.Medidas_Bruto,
+            cantidadScrap: scrapCant,
+            motivo: motivo,
+            usuario: usuarioActual
+        })
+    });
+    alert("✅ Requisición de reposición creada.");
+    await cargarPlaneacion(false);
 }
 
-cargarPlaneacion();
+cargarPlaneacion(true);

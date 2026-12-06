@@ -4,30 +4,49 @@ let otSeleccionadaId = null;
 
 function cambiarTabProd(tab) {
     document.getElementById("seccionCola").style.display = tab === "cola" ? "block" : "none";
-    document.getElementById("seccionHorario").style.display = tab === "horario" ? "block" : "none";
     document.getElementById("seccionKpis").style.display = tab === "kpis" ? "block" : "none";
 
     document.getElementById("tabBtnCola").classList.toggle("activo", tab === "cola");
-    document.getElementById("tabBtnHorario").classList.toggle("activo", tab === "horario");
     document.getElementById("tabBtnKpis").classList.toggle("activo", tab === "kpis");
 }
 
 // =========================================================================
-// MODO PISTOLA ESCÁNER USB AUTOMÁTICO (START / PAUSE SIN MENÚ INTERMEDIO)
+// LISTENER GLOBAL DE ESCÁNER USB (NO REQUIERE ENFOCAR CURSOR)
+// REGLA: SOLO INICIA (si está En Cola) O ABRE CIERRE (si está En Curso)
 // =========================================================================
-document.getElementById("inputScannerOT").addEventListener("keydown", async function (e) {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    const codigo = this.value.trim().toUpperCase();
-    this.value = "";
-    if (!codigo) return;
+(function instalarLectorUsbGlobal() {
+    let bufferScan = "";
+    let ultimoKeyTime = 0;
 
-    await procesarLecturaPistolaOT(codigo);
-});
+    document.addEventListener("keydown", async function (e) {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+        const ahora = Date.now();
+        if (ahora - ultimoKeyTime > 120) {
+            bufferScan = "";
+        }
+        ultimoKeyTime = ahora;
+
+        if (e.key === "Enter") {
+            const code = bufferScan.trim().toUpperCase();
+            bufferScan = "";
+            if (code.startsWith("OT-")) {
+                e.preventDefault();
+                await procesarLecturaPistolaOT(code);
+            }
+            return;
+        }
+
+        if (e.key.length === 1) {
+            bufferScan += e.key;
+        }
+    });
+})();
 
 async function procesarLecturaPistolaOT(codigoLeido) {
     const fb = document.getElementById("feedbackScanner");
-    if (!dataTallerProd) await cargarProduccionMES(true);
+    if (!dataTallerProd) await cargarProduccionMES(false);
 
     const ot = (dataTallerProd.ordenes_trabajo || []).find(
         x => String(x.ID_OT || "").trim().toUpperCase() === codigoLeido
@@ -38,72 +57,34 @@ async function procesarLecturaPistolaOT(codigoLeido) {
         return;
     }
 
-    if (ot.Estado_OT === "Terminada") {
-        fb.innerHTML = `<span style="color:#fde047; font-weight:bold;">⚠️ ${ot.ID_OT} ya está TERMINADA.</span>`;
+    if (ot.Estado_OT === "Terminada" || ot.Estado_OT === "Cancelada") {
+        fb.innerHTML = `<span style="color:#fde047; font-weight:bold;">⚠️ ${ot.ID_OT} ya está ${ot.Estado_OT}.</span>`;
+        return;
+    }
+
+    if (ot.Estado_OT === "Pausada") {
+        fb.innerHTML = `<span style="color:#fbbf24; font-weight:bold;">⏸️ ${ot.ID_OT} está PAUSADA. La reanudación es manual con el botón ▶️ Reanudar.</span>`;
         return;
     }
 
     if (ot.Estado_OT === "En Curso") {
-        // Pausa automática inmediata al volver a escanear
-        fb.innerHTML = `<span style="color:#fbbf24; font-weight:bold;">⏸️ Pausando automáticamente ${ot.ID_OT} (${ot.Pieza} - Paso ${ot.Numero_Paso})...</span>`;
-        const segAcumulados = calcularSegundosActivos(ot);
-        const res = await fetch(API_URL, {
-            method: "POST",
-            body: JSON.stringify({
-                accion: "actualizar_estado_ot",
-                idOT: ot.ID_OT,
-                usuario: usuarioActual,
-                nuevoEstadoOT: "Pausada",
-                tiempoRealSeg: segAcumulados,
-                motivoPausa: "Pausa por Escáner USB",
-                eventoTexto: `Pausada automáticamente por escáner USB (${Math.round(segAcumulados / 60)} min)`
-            })
-        });
-        const data = await res.json();
-        if (data.exito) {
-            fb.innerHTML = `<span style="color:#fde047; font-weight:bold;">⏸️ ${ot.ID_OT} PAUSADA automáticamente.</span>`;
-        }
-        invalidarCacheMemoriaLocal();
-        await cargarProduccionMES(true);
-    } else {
-        // Inicio / Reanudación automática inmediata (respetando candado de secuencia en servidor)
-        fb.innerHTML = `<span style="color:#4ade80; font-weight:bold;">▶️ Arrancando automáticamente ${ot.ID_OT} (${ot.Pieza} - Paso ${ot.Numero_Paso})...</span>`;
-        const operario = (!ot.Operario_Asignado || ot.Operario_Asignado === "Por Asignar") ? usuarioActual : ot.Operario_Asignado;
-        const ahoraIso = new Date().toISOString().slice(0, 19).replace("T", " ");
-
-        const res = await fetch(API_URL, {
-            method: "POST",
-            body: JSON.stringify({
-                accion: "actualizar_estado_ot",
-                idOT: ot.ID_OT,
-                usuario: usuarioActual,
-                operarioAsignado: operario,
-                nuevoEstadoOT: "En Curso",
-                fechaInicioReal: ahoraIso,
-                motivoPausa: "",
-                eventoTexto: `Iniciada / Reanudada automáticamente por escáner USB (${operario})`
-            })
-        });
-        const data = await res.json();
-        if (!data.exito) {
-            fb.innerHTML = `<span style="color:#fca5a5; font-weight:bold;">🚫 ${data.error}</span>`;
-            alert("🚫 " + data.error);
-            return;
-        }
-        fb.innerHTML = `<span style="color:#4ade80; font-weight:bold;">▶️ ${ot.ID_OT} EN CURSO — Cronómetro corriendo (${operario}).</span>`;
-        invalidarCacheMemoriaLocal();
-        await cargarProduccionMES(true);
+        fb.innerHTML = `<span style="color:#4ade80; font-weight:bold;">⏹️ Abriendo cierre de ${ot.ID_OT} (${ot.Pieza})...</span>`;
+        abrirModalCerrar(ot.ID_OT);
+        return;
     }
+
+    // Estado === "En Cola" -> Arranca automáticamente
+    fb.innerHTML = `<span style="color:#4ade80; font-weight:bold;">▶️ Arrancando ${ot.ID_OT} (${ot.Pieza})...</span>`;
+    await iniciarOReanudarOT(ot.ID_OT, true);
 }
 
 async function cargarProduccionMES(forzar = false) {
     try {
         dataTallerProd = await cargarTodoTaller(forzar);
-        mostrarBannerEcoGlobal(dataTallerProd.ordenes, "Produccion", usuarioActual, () => cargarProduccionMES(true));
+        mostrarBannerEcoGlobal(dataTallerProd.ordenes, "Produccion", usuarioActual, () => cargarProduccionMES(false));
 
         llenarFiltroOperarios();
         renderizarColaOT();
-        renderizarTableroHoraPorHora();
         renderizarKpisYActas();
     } catch (e) {
         alert("⚠️ Error cargando Producción MES: " + e.message);
@@ -112,14 +93,14 @@ async function cargarProduccionMES(forzar = false) {
 
 function llenarFiltroOperarios() {
     const ots = dataTallerProd.ordenes_trabajo || [];
-    const operarios = [...new Set(ots.map(o => String(o.Operario_Asignado || "").trim()).filter(x => x && x !== "Por Asignar"))];
+    const opsCat = (dataTallerProd.operadores || []).filter(o => String(o.Activo || "Sí") === "Sí").map(o => o.Nombre);
+    const opsOts = ots.map(o => String(o.Operario_Asignado || "").trim()).filter(x => x && x !== "Por Asignar");
+    const operarios = [...new Set([...opsCat, ...opsOts])];
+
     const sel = document.getElementById("filtroOperarioCola");
     const valPrev = sel.value;
-    sel.innerHTML = `<option value="">Todos los operarios (${ots.length} OTs)</option>` +
-        operarios.map(op => {
-            const pendientesOp = ots.filter(x => x.Operario_Asignado === op && x.Estado_OT !== "Terminada").length;
-            return `<option value="${op}">${op} (${pendientesOp} en cola)</option>`;
-        }).join("");
+    sel.innerHTML = `<option value="">Todos los operadores (${ots.length} OTs)</option>` +
+        operarios.map(op => `<option value="${op}">${op}</option>`).join("");
     sel.value = valPrev;
 }
 
@@ -154,16 +135,16 @@ function pasoAnteriorPendiente(ot, todasOts) {
 
     return todasOts.find(x =>
         String(x.Folio_OM).trim() === String(ot.Folio_OM).trim() &&
-        String(x.Pieza).trim() === String(ot.Pieza).trim() &&
         Number(x.Numero_Paso || 1) < numPaso &&
-        String(x.Estado_OT).trim() !== "Terminada"
+        String(x.Estado_OT).trim() !== "Terminada" &&
+        String(x.Estado_OT).trim() !== "Cancelada"
     ) || null;
 }
 
 function renderizarColaOT() {
     const tbody = document.getElementById("tablaColaOT");
     const filtroOp = document.getElementById("filtroOperarioCola").value;
-    const todasOts = dataTallerProd.ordenes_trabajo || [];
+    const todasOts = (dataTallerProd.ordenes_trabajo || []).filter(o => o.Estado_OT !== "Cancelada");
     let ots = [...todasOts];
 
     if (filtroOp) {
@@ -181,17 +162,9 @@ function renderizarColaOT() {
     });
 
     if (ots.length === 0) {
-        tbody.innerHTML = "<tr><td colspan='9'>✅ No hay Órdenes de Trabajo formadas aún. Libera una orden desde Planeación.</td></tr>";
+        tbody.innerHTML = "<tr><td colspan='9'>✅ No hay Órdenes de Trabajo formadas aún.</td></tr>";
         return;
     }
-
-    const cargaPorOperario = {};
-    ots.forEach(o => {
-        if (o.Estado_OT !== "Terminada") {
-            const op = o.Operario_Asignado || "Sin Asignar";
-            cargaPorOperario[op] = (cargaPorOperario[op] || 0) + 1;
-        }
-    });
 
     tbody.innerHTML = "";
     ots.forEach(ot => {
@@ -211,13 +184,9 @@ function renderizarColaOT() {
         const atrasado = segActivos > (estMin * 60) && est !== "Terminada";
         const atrasoMin = atrasado ? Math.floor((segActivos - estMin * 60) / 60) : 0;
 
-        const acumOp = cargaPorOperario[ot.Operario_Asignado] || 0;
-        const alertaAcum = (acumOp > 1 && est !== "Terminada")
-            ? `<div style="font-size:11px; color:#b45309; font-weight:bold;">📚 ${acumOp} OTs acumuladas</div>`
-            : "";
-
-        const omObj = (dataTallerProd.ordenes || []).find(x => String(x.Folio_OM).trim() === String(ot.Folio_OM).trim());
-        const reworkListo = omObj && String(omObj.Programacion_Taller || "").includes("RETRABAJO LISTO");
+        // SOLO MOSTRAR BOTÓN DE RESCATE SI HAY ARCHIVO DE RESCATE LIBERADO EN ESTA OT
+        const tieneRescate = Boolean(ot.Archivo_Rescate_URL && String(ot.Archivo_Rescate_URL).trim() !== "");
+        const tieneReporteRechazo = Boolean(ot.Reporte_Rechazo_JSON && String(ot.Reporte_Rechazo_JSON).trim() !== "");
 
         const bloqueoPrevio = est !== "Terminada" ? pasoAnteriorPendiente(ot, todasOts) : null;
 
@@ -227,14 +196,14 @@ function renderizarColaOT() {
                 controles = `<span class="badge" style="background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1;">🔒 Esperando Paso ${bloqueoPrevio.Numero_Paso} (${bloqueoPrevio.ID_OT})</span>`;
             } else {
                 controles = `
-                    <button class="btn btn-verde" onclick="iniciarOReanudarOT('${ot.ID_OT}')">▶️ ${est === 'Pausada' ? 'Reanudar' : 'Iniciar'}</button>
-                    <button class="btn btn-gris" onclick="asignarOperarioMaquinaOT('${ot.ID_OT}')">👤 Asignar</button>
+                    <button class="btn btn-verde" onclick="iniciarOReanudarOT('${ot.ID_OT}')">▶️ ${est === 'Pausada' ? 'Reanudar (Manual)' : 'Iniciar'}</button>
+                    <button class="btn btn-gris" onclick="abrirModalAsignarOp('${ot.ID_OT}')">👷 Operador</button>
                     <button class="btn btn-rojo" onclick="abrirModalUrgenteProd('${ot.ID_OT}')">🚨 Paro Máquina</button>
                 `;
             }
         } else if (est === "En Curso") {
             controles = `
-                <button class="btn btn-naranja" onclick="abrirModalPausa('${ot.ID_OT}')">⏸️ Pausar</button>
+                <button class="btn btn-naranja" onclick="abrirModalPausa('${ot.ID_OT}')">⏸️ Pausar (Manual)</button>
                 <button class="btn btn-verde" onclick="abrirModalCerrar('${ot.ID_OT}')">⏹️ Terminar</button>
                 <button class="btn btn-rojo" onclick="abrirModalUrgenteProd('${ot.ID_OT}')">🚨 Paro Máquina</button>
             `;
@@ -246,8 +215,11 @@ function renderizarColaOT() {
             `;
         }
 
-        if (reworkListo && est !== "Terminada") {
-            controles += ` <button class="btn btn-naranja" onclick="descargarReworkDeOM('${ot.Folio_OM}')">⚡ Bajar NC Rescate</button>`;
+        if (tieneRescate && est !== "Terminada") {
+            controles += ` <button class="btn btn-naranja" onclick="abrirVisorArchivo('${ot.Archivo_Rescate_URL}', '${ot.Archivo_Rescate_Nombre || 'Rescate.nc'}')" title="${ot.Notas_Rescate || ''}">⚡ Ver NC Rescate</button>`;
+        }
+        if (tieneReporteRechazo) {
+            controles += ` <button class="btn btn-rojo" onclick="verReporteRechazoOT('${ot.ID_OT}')">🔍 Ver Reporte Rechazo</button>`;
         }
 
         tbody.innerHTML += `
@@ -255,16 +227,16 @@ function renderizarColaOT() {
                 <td><strong>${ot.ID_OT}</strong><br><small>${ot.Folio_OM}</small></td>
                 <td><span class="badge ${badgePrio}">${prio}</span></td>
                 <td><strong>Paso ${ot.Numero_Paso}</strong> (${ot.Tipo_Operacion})<br><small>${ot.Pieza}</small></td>
-                <td><strong>${ot.Maquina_Asignada}</strong><br><small>${ot.Operario_Asignado}</small>${alertaAcum}</td>
+                <td><strong>${ot.Maquina_Asignada}</strong><br><small>${ot.Operario_Asignado}</small></td>
                 <td><strong>${ot.Cantidad_Lote} pzas</strong><br><small>${ot.Tipo_Entrega_Plan || ''}</small></td>
-                <td><strong>${estMin} min</strong><br><small>(${ot.Tiempo_Est_Unit_Min} min/pz)</small></td>
+                <td><strong>${estMin} min</strong></td>
                 <td>
                     <span class="reloj-vivo ${atrasado ? 'reloj-atrasado' : ''}" data-ot-reloj="${ot.ID_OT}" data-base="${ot.Tiempo_Real_Seg || 0}" data-inicio="${ot.Estado_OT === 'En Curso' ? ot.Fecha_Inicio_Real : ''}" data-est="${estMin * 60}">
                         ${formatearMinSeg(segActivos)}
                     </span>
                     ${atrasado ? `<div style="color:#dc2626; font-size:11px; font-weight:bold;">⚠️ +${atrasoMin} min retraso</div>` : ''}
                 </td>
-                <td><span class="badge ${badgeEst}">${est}</span>${ot.Motivo_Pausa_Actual ? `<div style="font-size:11px; color:#15803d; font-weight:600;">${ot.Motivo_Pausa_Actual}</div>` : ''}</td>
+                <td><span class="badge ${badgeEst}">${est}</span>${ot.Motivo_Pausa_Actual ? `<div style="font-size:11px; color:#b45309; font-weight:600;">${ot.Motivo_Pausa_Actual}</div>` : ''}</td>
                 <td style="white-space:nowrap;">${controles}</td>
             </tr>
         `;
@@ -285,23 +257,72 @@ setInterval(() => {
     });
 }, 1000);
 
+function verReporteRechazoOT(idOT) {
+    const ot = dataTallerProd.ordenes_trabajo.find(x => x.ID_OT === idOT);
+    if (!ot || !ot.Reporte_Rechazo_JSON) return;
+    const rep = JSON.parse(String(ot.Reporte_Rechazo_JSON));
+
+    document.getElementById("modalReporteRechazo").style.display = "flex";
+    document.getElementById("tituloRepRechazo").textContent = `🔍 Dictamen de Rechazo (${rep.idInsp}) — ${ot.ID_OT}`;
+
+    const cotasHtml = (rep.cotas && rep.cotas.length)
+        ? `<table><thead><tr><th>Medida</th><th>Nominal</th><th>Tolerancia</th><th>Real</th><th>Resultado</th></tr></thead><tbody>` +
+        rep.cotas.map(c => `<tr style="${!c.pasa ? 'background:#fef2f2;' : ''}"><td>${c.descripcion}</td><td>${c.nominal}</td><td>${c.tolerancia}</td><td><strong>${c.real}</strong></td><td>${c.pasa ? '✅ Pasa' : '❌ No pasa'}</td></tr>`).join("") +
+        `</tbody></table>`
+        : "<p>Sin tabla dimensional detallada.</p>";
+
+    document.getElementById("bodyRepRechazo").innerHTML = `
+        <p><strong>Inspector:</strong> ${rep.inspector} | <strong>Fecha:</strong> ${rep.fecha} | <strong>Piezas Rechazadas:</strong> ${rep.piezasRechazadas}</p>
+        <div style="background:#fef2f2; border:1px solid #fecaca; padding:10px; border-radius:8px; margin-bottom:12px;">
+            <strong>Observaciones / Qué corregir:</strong><br>${rep.observaciones || "Sin notas"}
+        </div>
+        ${cotasHtml}
+    `;
+}
+
+function abrirModalAsignarOp(idOT) {
+    otSeleccionadaId = idOT;
+    const ot = dataTallerProd.ordenes_trabajo.find(x => x.ID_OT === idOT);
+    document.getElementById("modalAsignarOp").style.display = "flex";
+    document.getElementById("selOperadorModal").innerHTML = generarOpcionesOperadores(dataTallerProd, ot.Operario_Asignado, false);
+    document.getElementById("txtMaquinaModal").value = ot.Maquina_Asignada || "";
+}
+
+async function guardarAsignacionOperador() {
+    const op = document.getElementById("selOperadorModal").value;
+    const maq = document.getElementById("txtMaquinaModal").value.trim();
+    if (!op || !maq) return alert("⚠️ Selecciona operador y máquina.");
+
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "actualizar_estado_ot",
+            idOT: otSeleccionadaId,
+            usuario: usuarioActual,
+            operarioAsignado: op,
+            maquinaAsignada: maq,
+            eventoTexto: `Asignada a ${op} en ${maq}`
+        })
+    });
+    document.getElementById("modalAsignarOp").style.display = "none";
+    await cargarProduccionMES(false);
+}
+
 function abrirModalUrgenteProd(idOT) {
     otSeleccionadaId = idOT;
     const ot = dataTallerProd.ordenes_trabajo.find(x => x.ID_OT === idOT);
     document.getElementById("modalUrgenteProd").style.display = "flex";
     document.getElementById("tituloUrgenteProd").textContent = `🚨 Paro de Máquina en ${ot.ID_OT} (${ot.Folio_OM} - Paso ${ot.Numero_Paso})`;
     document.getElementById("urgProdDetalle").value = "";
+    document.getElementById("urgProdScrap").checked = false;
 }
 
 async function confirmarUrgenteDesdeProd() {
     const ot = dataTallerProd.ordenes_trabajo.find(x => x.ID_OT === otSeleccionadaId);
     const motivo = document.getElementById("urgProdMotivo").value;
     const detalle = document.getElementById("urgProdDetalle").value.trim();
+    const huboScrap = document.getElementById("urgProdScrap").checked;
     if (!detalle) return alert("⚠️ Describe qué sucedió en la máquina para CAD/CAM.");
-
-    const btn = document.getElementById("btnEnviarUrgProd");
-    btn.disabled = true;
-    btn.textContent = "Enviando alerta...";
 
     const segAcum = calcularSegundosActivos(ot);
     const tck = (dataTallerProd.tickets_cad || []).find(t => String(t.Folio_OM).trim() === String(ot.Folio_OM).trim());
@@ -328,6 +349,7 @@ async function confirmarUrgenteDesdeProd() {
             folioDiseno: folioDis,
             pasoInfo: `Paso ${ot.Numero_Paso} - ${ot.Pieza} (${ot.Tipo_Operacion})`,
             motivo: motivo,
+            huboScrap: huboScrap,
             detalle: detalle,
             solicitante: usuarioActual
         })
@@ -335,75 +357,23 @@ async function confirmarUrgenteDesdeProd() {
     const data = await res.json();
 
     document.getElementById("modalUrgenteProd").style.display = "none";
-    btn.disabled = false;
-    btn.textContent = "🚨 Pausar OT y Enviar Alerta a CAD/CAM";
     if (data.exito) {
-        alert(`🚨 OT pausada y alerta urgente enviada a CAD/CAM (${data.idTicket}). En cuanto liberen el programa aparecerá el botón "⚡ Bajar NC Rescate" en esta fila.`);
+        alert(`🚨 OT pausada y alerta urgente enviada a CAD/CAM (${data.idTicket}).`);
     }
-    invalidarCacheMemoriaLocal();
-    await cargarProduccionMES(true);
+    await cargarProduccionMES(false);
 }
 
-async function descargarReworkDeOM(folioOM) {
-    const res = await fetch(API_URL, {
-        method: "POST",
-        body: JSON.stringify({ accion: "listar_archivos_carpeta", folioOM: folioOM })
-    });
-    const data = await res.json();
-    const reworks = (data.archivos || []).filter(a => a.carpeta === "_Retrabajos_Temporales");
-    if (reworks.length === 0) return alert("⚠️ No se encontraron archivos en _Retrabajos_Temporales.");
-
-    const ultimo = reworks[reworks.length - 1];
-    const resFile = await fetch(API_URL, {
-        method: "POST",
-        body: JSON.stringify({ accion: "descargar_archivo_drive", fileId: ultimo.id })
-    });
-    const dataFile = await resFile.json();
-    if (!dataFile.exito) return alert("⚠️ Error descargando archivo.");
-
-    const byteChars = atob(dataFile.base64);
-    const byteNums = new Array(byteChars.length);
-    for (let i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
-    const blob = new Blob([new Uint8Array(byteNums)], { type: dataFile.tipo });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = dataFile.nombre;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-}
-
-async function asignarOperarioMaquinaOT(idOT) {
-    const ot = dataTallerProd.ordenes_trabajo.find(x => x.ID_OT === idOT);
-    const op = prompt("Nombre del Operario que ejecutará esta OT:", ot.Operario_Asignado === "Por Asignar" ? usuarioActual : ot.Operario_Asignado);
-    if (op === null || op.trim() === "") return;
-    const maq = prompt("Máquina asignada:", ot.Maquina_Asignada);
-    if (maq === null || maq.trim() === "") return;
-
-    await fetch(API_URL, {
-        method: "POST",
-        body: JSON.stringify({
-            accion: "actualizar_estado_ot",
-            idOT: idOT,
-            usuario: usuarioActual,
-            operarioAsignado: op.trim(),
-            maquinaAsignada: maq.trim(),
-            eventoTexto: `Asignada a ${op.trim()} en ${maq.trim()}`
-        })
-    });
-    invalidarCacheMemoriaLocal();
-    await cargarProduccionMES(true);
-}
-
-async function iniciarOReanudarOT(idOT) {
+async function iniciarOReanudarOT(idOT, desdeEscaner = false) {
     const ot = dataTallerProd.ordenes_trabajo.find(x => x.ID_OT === idOT);
     let operario = ot.Operario_Asignado;
     if (!operario || operario === "Por Asignar") {
-        const resp = prompt("¿Qué operario inicia esta operación?", usuarioActual);
-        if (!resp || resp.trim() === "") return;
-        operario = resp.trim();
+        if (desdeEscaner) {
+            alert("⚠️ Asigna primero un Operador del catálogo a esta OT antes de arrancarla.");
+            abrirModalAsignarOp(idOT);
+            return;
+        }
+        abrirModalAsignarOp(idOT);
+        return;
     }
 
     const ahoraIso = new Date().toISOString().slice(0, 19).replace("T", " ");
@@ -417,7 +387,7 @@ async function iniciarOReanudarOT(idOT) {
             nuevoEstadoOT: "En Curso",
             fechaInicioReal: ahoraIso,
             motivoPausa: "",
-            eventoTexto: `Inició / Reanudó trabajo (${operario})`
+            eventoTexto: `${desdeEscaner ? 'Iniciada por escáner USB' : 'Iniciada / Reanudada'} (${operario})`
         })
     });
     const data = await res.json();
@@ -425,8 +395,10 @@ async function iniciarOReanudarOT(idOT) {
         alert("🚫 " + data.error);
         return;
     }
-    invalidarCacheMemoriaLocal();
-    await cargarProduccionMES(true);
+    if (desdeEscaner) {
+        document.getElementById("feedbackScanner").innerHTML = `<span style="color:#4ade80; font-weight:bold;">▶️ ${ot.ID_OT} INICIADA por escáner (${operario}).</span>`;
+    }
+    await cargarProduccionMES(false);
 }
 
 function abrirModalPausa(idOT) {
@@ -448,12 +420,11 @@ async function confirmarPausaOT() {
             nuevoEstadoOT: "Pausada",
             tiempoRealSeg: segAcumulados,
             motivoPausa: motivo,
-            eventoTexto: `Pausada por: ${motivo} (Tiempo activo acumulado: ${Math.round(segAcumulados / 60)} min)`
+            eventoTexto: `Pausada manualmente por: ${motivo}`
         })
     });
     document.getElementById("modalPausaOT").style.display = "none";
-    invalidarCacheMemoriaLocal();
-    await cargarProduccionMES(true);
+    await cargarProduccionMES(false);
 }
 
 function abrirModalCerrar(idOT) {
@@ -471,9 +442,6 @@ async function confirmarCierreOT() {
     const scrap = Number(document.getElementById("otScrap").value || 0);
     const segFinales = calcularSegundosActivos(ot);
     const ahoraIso = new Date().toISOString().slice(0, 19).replace("T", " ");
-
-    const btn = document.getElementById("btnConfirmarCierreOT");
-    btn.disabled = true;
 
     await fetch(API_URL, {
         method: "POST",
@@ -493,126 +461,8 @@ async function confirmarCierreOT() {
     });
 
     document.getElementById("modalCerrarOT").style.display = "none";
-    btn.disabled = false;
-    invalidarCacheMemoriaLocal();
-    await cargarProduccionMES(true);
+    await cargarProduccionMES(false);
 }
-
-function proyectarFechaFinConTurnos(fechaInicioBase, minutosRequeridos, maquina) {
-    let cursor = new Date(fechaInicioBase.getTime());
-    let restantes = Math.max(1, Math.ceil(minutosRequeridos));
-    const extras = dataTallerProd.horarios_extra || [];
-
-    const tieneExtra = (fechaStr, campo) => {
-        return extras.some(e =>
-            String(e.Fecha_Dia).startsWith(fechaStr) &&
-            (String(e.Maquina_O_Area).toLowerCase() === String(maquina).toLowerCase() || String(e.Maquina_O_Area).toLowerCase() === "general") &&
-            String(e[campo]) === "Sí"
-        );
-    };
-
-    let guard = 0;
-    while (restantes > 0 && guard < 15000) {
-        guard++;
-        const diaSem = cursor.getDay();
-        const yyyy = cursor.getFullYear();
-        const mm = String(cursor.getMonth() + 1).padStart(2, "0");
-        const dd = String(cursor.getDate()).padStart(2, "0");
-        const fechaStr = `${yyyy}-${mm}-${dd}`;
-        const minDelDia = cursor.getHours() * 60 + cursor.getMinutes();
-
-        let esLaborable = false;
-        if (diaSem >= 1 && diaSem <= 5) {
-            if ((minDelDia >= 450 && minDelDia < 780) || (minDelDia >= 810 && minDelDia < 1020)) {
-                esLaborable = true;
-            } else if (minDelDia >= 360 && minDelDia < 450 && tieneExtra(fechaStr, "Pre_Turno_6_730")) {
-                esLaborable = true;
-            } else if (minDelDia >= 1020 && minDelDia < 1260 && tieneExtra(fechaStr, "Post_Turno_17_21")) {
-                esLaborable = true;
-            }
-        } else if (diaSem === 6) {
-            if (((minDelDia >= 480 && minDelDia < 600) || (minDelDia >= 630 && minDelDia < 780)) && tieneExtra(fechaStr, "Sabado_8_13")) {
-                esLaborable = true;
-            }
-        }
-
-        if (esLaborable) {
-            restantes -= 15;
-        }
-        cursor = new Date(cursor.getTime() + 15 * 60 * 1000);
-    }
-    return cursor;
-}
-
-function renderizarTableroHoraPorHora() {
-    const tbody = document.getElementById("tablaProyeccionHora");
-    const activas = (dataTallerProd.ordenes_trabajo || []).filter(o => o.Estado_OT !== "Terminada");
-    activas.sort((a, b) => pesoPrioridad(a.Prioridad) - pesoPrioridad(b.Prioridad));
-
-    if (activas.length === 0) {
-        tbody.innerHTML = "<tr><td colspan='8'>✅ Sin carga pendiente en máquinas.</td></tr>";
-        return;
-    }
-
-    const relojPorMaquina = {};
-    const ahora = new Date();
-
-    tbody.innerHTML = "";
-    activas.forEach(ot => {
-        const maq = ot.Maquina_Asignada || "General";
-        if (!relojPorMaquina[maq]) relojPorMaquina[maq] = new Date(ahora.getTime());
-
-        const inicioEst = new Date(relojPorMaquina[maq].getTime());
-        const minConsumidos = Math.floor(calcularSegundosActivos(ot) / 60);
-        const minPendientes = Math.max(15, Number(ot.Tiempo_Est_Total_Min || 60) - minConsumidos);
-        const finEst = proyectarFechaFinConTurnos(inicioEst, minPendientes, maq);
-        relojPorMaquina[maq] = new Date(finEst.getTime());
-
-        const om = (dataTallerProd.ordenes || []).find(x => x.Folio_OM === ot.Folio_OM);
-        const fechaCompromiso = om ? String(om.Fecha_Entrega).split("T")[0] : "-";
-        const finStr = `${finEst.toISOString().split("T")[0]} ${String(finEst.getHours()).padStart(2, "0")}:${String(finEst.getMinutes()).padStart(2, "0")}`;
-        const aTiempo = fechaCompromiso === "-" || finEst.toISOString().split("T")[0] <= fechaCompromiso;
-
-        tbody.innerHTML += `
-            <tr>
-                <td><strong>${ot.ID_OT}</strong> (${ot.Folio_OM})</td>
-                <td>${om ? om.Cliente : "-"}</td>
-                <td><strong>${maq}</strong><br><small>${ot.Operario_Asignado}</small></td>
-                <td><strong>${minPendientes} min</strong></td>
-                <td>${inicioEst.toISOString().split("T")[0]} ${String(inicioEst.getHours()).padStart(2, "0")}:${String(inicioEst.getMinutes()).padStart(2, "0")}</td>
-                <td><strong>${finStr}</strong></td>
-                <td>${fechaCompromiso}</td>
-                <td><span class="badge ${aTiempo ? 'prio-normal' : 'prio-rechazo'}">${aTiempo ? '✅ En Tiempo' : '⚠️ Requiere Tiempo Extra'}</span></td>
-            </tr>
-        `;
-    });
-}
-
-document.getElementById("formExtra").addEventListener("submit", async function (e) {
-    e.preventDefault();
-    const btn = document.getElementById("btnGuardarExtra");
-    btn.disabled = true;
-
-    await fetch(API_URL, {
-        method: "POST",
-        body: JSON.stringify({
-            accion: "guardar_horario_extra",
-            fechaDia: document.getElementById("extFecha").value,
-            maquina: document.getElementById("extMaquina").value.trim(),
-            preTurno: document.getElementById("extPre").checked,
-            postTurno: document.getElementById("extPost").checked,
-            sabado: document.getElementById("extSab").checked,
-            notas: document.getElementById("extNotas").value.trim(),
-            usuario: usuarioActual
-        })
-    });
-
-    alert("✅ Tiempo extra autorizado y aplicado al tablero hora por hora.");
-    document.getElementById("formExtra").reset();
-    btn.disabled = false;
-    invalidarCacheMemoriaLocal();
-    await cargarProduccionMES(true);
-});
 
 function renderizarKpisYActas() {
     const ots = dataTallerProd.ordenes_trabajo || [];
@@ -642,7 +492,7 @@ function renderizarKpisYActas() {
 
     const tbodyKpi = document.getElementById("tablaKpisOperarios");
     const listaOps = Object.keys(mapa);
-    tbodyKpi.innerHTML = listaOps.length ? "" : "<tr><td colspan='8'>Aún no hay datos de operarios registrados.</td></tr>";
+    tbodyKpi.innerHTML = listaOps.length ? "" : "<tr><td colspan='8'>Aún no hay datos de operadores registrados.</td></tr>";
 
     listaOps.forEach(op => {
         const d = mapa[op];
@@ -658,7 +508,7 @@ function renderizarKpisYActas() {
                 <td>${d.asignadas}</td>
                 <td>${d.terminadas}</td>
                 <td><strong style="color:${efic >= 95 ? '#15803d' : (efic >= 80 ? '#b45309' : '#dc2626')};">${efic}%</strong></td>
-                <td>${tiempoMuerto} min sobre estándar</td>
+                <td>${tiempoMuerto} min sobre plan</td>
                 <td><strong>${d.scrap} pzas</strong></td>
                 <td><strong>${d.actas}</strong></td>
                 <td>${diag}</td>
@@ -686,13 +536,14 @@ function renderizarKpisYActas() {
 function abrirModalNuevaActa() {
     document.getElementById("modalActa").style.display = "flex";
     document.getElementById("formActa").reset();
+    document.getElementById("actaOperario").innerHTML = generarOpcionesOperadores(dataTallerProd, "", false);
 }
 
 function levantarActaDesdeOT(idOT) {
     const ot = dataTallerProd.ordenes_trabajo.find(x => x.ID_OT === idOT);
     abrirModalNuevaActa();
     if (ot) {
-        document.getElementById("actaOperario").value = ot.Operario_Asignado;
+        document.getElementById("actaOperario").innerHTML = generarOpcionesOperadores(dataTallerProd, ot.Operario_Asignado, false);
         document.getElementById("actaOM").value = ot.Folio_OM;
         document.getElementById("actaOT").value = ot.ID_OT;
         const retraso = Math.max(0, Math.round(Number(ot.Tiempo_Real_Seg || 0) / 60) - Number(ot.Tiempo_Est_Total_Min || 0));
@@ -703,9 +554,6 @@ function levantarActaDesdeOT(idOT) {
 
 document.getElementById("formActa").addEventListener("submit", async function (e) {
     e.preventDefault();
-    const btn = document.getElementById("btnGuardarActa");
-    btn.disabled = true;
-
     const payload = {
         accion: "registrar_incidencia_personal",
         operario: document.getElementById("actaOperario").value.trim(),
@@ -721,12 +569,10 @@ document.getElementById("formActa").addEventListener("submit", async function (e
 
     const res = await fetch(API_URL, { method: "POST", body: JSON.stringify(payload) });
     const data = await res.json();
-    btn.disabled = false;
 
     if (data.exito) {
         document.getElementById("modalActa").style.display = "none";
-        invalidarCacheMemoriaLocal();
-        await cargarProduccionMES(true);
+        await cargarProduccionMES(false);
         imprimirActaFormato({
             ID_Acta: data.idActa,
             Fecha_Registro: data.fechaRegistro,
@@ -768,32 +614,16 @@ function imprimirActaFormato(acta) {
                 <button onclick="window.print()" style="padding:10px 20px; background:#1e293b; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">🖨️ Imprimir / Guardar PDF</button>
             </div>
             <div class="header">
-                <div>
-                    <h1>Notificación Formal / Acta Administrativa Operativa</h1>
-                    <div>Departamento de Producción y Control de Calidad</div>
-                </div>
-                <div style="text-align:right;">
-                    <strong>Folio: ${acta.ID_Acta}</strong><br>
-                    Fecha: ${acta.Fecha_Registro}
-                </div>
+                <div><h1>Notificación Formal / Acta Administrativa Operativa</h1><div>Departamento de Producción y Control de Calidad</div></div>
+                <div style="text-align:right;"><strong>Folio: ${acta.ID_Acta}</strong><br>Fecha: ${acta.Fecha_Registro}</div>
             </div>
-
-            <p>Por medio de la presente se deja constancia formal de la incidencia operativa ocurrida durante el proceso de manufactura, documentada para su integración en el expediente de desempeño y KPIs del trabajador:</p>
-
             <table>
                 <tr><th>Trabajador Involucrado:</th><td><strong>${acta.Operario}</strong></td><th>Orden / OT:</th><td>${acta.Folio_OM} ${acta.ID_OT ? `(${acta.ID_OT})` : ''}</td></tr>
                 <tr><th>Clasificación de Falta:</th><td><strong>${acta.Tipo_Falta}</strong></td><th>Supervisor que Emite:</th><td>${acta.Supervisor_Emite}</td></tr>
                 <tr><th>Tiempo Perdido / Retraso:</th><td><strong>${acta.Minutos_Perdidos} minutos</strong></td><th>Piezas Dañadas (Scrap):</th><td><strong>${acta.Piezas_Danadas} piezas</strong></td></tr>
                 <tr><th>Material / Herramienta Afectada:</th><td colspan="3">${acta.Material_Afectado || "N/A"}</td></tr>
             </table>
-
-            <div class="box">
-                <strong>DESGLOSE DE LOS HECHOS E IMPACTO EN PRODUCCIÓN:</strong>
-                <p style="margin:8px 0 0 0; white-space:pre-wrap;">${acta.Descripcion_Hechos}</p>
-            </div>
-
-            <p style="font-size:12px;">El trabajador toma conocimiento de la presente notificación y se compromete a apegarse estrictamente a las hojas de proceso, parámetros de corte y tiempos estándar establecidos, entendiendo que la reincidencia será considerada para evaluaciones de continuidad laboral.</p>
-
+            <div class="box"><strong>DESGLOSE DE LOS HECHOS:</strong><p style="margin:8px 0 0 0; white-space:pre-wrap;">${acta.Descripcion_Hechos}</p></div>
             <div class="firmas">
                 <div class="linea-firma">${acta.Operario}<br><span style="font-weight:normal;">Firma del Trabajador</span></div>
                 <div class="linea-firma">${acta.Supervisor_Emite}<br><span style="font-weight:normal;">Supervisor de Producción</span></div>
@@ -805,4 +635,4 @@ function imprimirActaFormato(acta) {
     win.document.close();
 }
 
-cargarProduccionMES(false);
+cargarProduccionMES(true);

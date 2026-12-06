@@ -4,9 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <meta http-equiv="Pragma" content="no-cache">
-    <meta http-equiv="Expires" content="0">
-    <title>CAD / CAM - Gestión de Paquetes y Tickets</title>
+    <title>Diseño CAD/CAM y PDM - Taller</title>
     <script>
         const sesion = sessionStorage.getItem("sesionTaller");
         if (!sesion) window.location.replace("index.html");
@@ -26,7 +24,7 @@
         }
 
         .navbar {
-            background-color: #1e293b;
+            background-color: #4f46e5;
             color: white;
             padding: 15px 25px;
             display: flex;
@@ -37,7 +35,7 @@
         }
 
         .btn-volver {
-            background-color: #475569;
+            background-color: #1e293b;
             color: white;
             border: none;
             padding: 8px 14px;
@@ -79,7 +77,7 @@
         }
 
         .btn {
-            padding: 8px 13px;
+            padding: 7px 12px;
             border: none;
             border-radius: 6px;
             cursor: pointer;
@@ -98,12 +96,16 @@
             background: #16a34a;
         }
 
-        .btn-naranja {
-            background: #d97706;
+        .btn-morado {
+            background: #7c3aed;
         }
 
         .btn-rojo {
             background: #dc2626;
+        }
+
+        .btn-naranja {
+            background: #d97706;
         }
 
         .btn-gris {
@@ -114,6 +116,29 @@
             background: #0d9488;
         }
 
+        .grid-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 4px;
+        }
+
         .badge {
             padding: 4px 8px;
             border-radius: 6px;
@@ -121,14 +146,24 @@
             font-size: 12px;
         }
 
-        .bg-pendiente {
+        .bg-pend {
             background: #fef3c7;
             color: #92400e;
         }
 
-        .bg-rechazado {
+        .bg-rech {
             background: #fee2e2;
             color: #991b1b;
+        }
+
+        .bg-ok {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .bg-bloq {
+            background: #ffedd5;
+            color: #9a3412;
         }
 
         .bg-pdm {
@@ -136,25 +171,31 @@
             color: #115e59;
         }
 
-        .bg-cnc {
-            background: #dbeafe;
-            color: #1e40af;
+        .seccion-titulo {
+            background: #eef2ff;
+            padding: 10px 14px;
+            border-left: 4px solid #4f46e5;
+            margin: 22px 0 12px 0;
+            font-weight: bold;
+            color: #1e1b4b;
         }
 
-        .bg-conv {
-            background: #fef3c7;
-            color: #92400e;
-        }
-
-        .bg-man {
-            background: #f3e8ff;
-            color: #6b21a8;
+        .chat-box {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            font-size: 13px;
+            margin-bottom: 10px;
         }
 
         .modal-overlay {
             position: fixed;
             inset: 0;
-            background: rgba(15,23,42,0.75);
+            background: rgba(15, 23, 42, 0.75);
             backdrop-filter: blur(4px);
             display: none;
             justify-content: center;
@@ -167,7 +208,7 @@
         .modal-ventana {
             background: white;
             width: 100%;
-            max-width: 1220px;
+            max-width: 1120px;
             border-radius: 14px;
             box-shadow: 0 25px 50px rgba(0,0,0,0.35);
             overflow: hidden;
@@ -175,1391 +216,344 @@
         }
 
         .modal-header {
-            background: #0f172a;
+            background: #1e1b4b;
             color: white;
             padding: 16px 24px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            position: sticky;
-            top: 0;
-            z-index: 10;
         }
 
         .modal-body {
             padding: 24px;
         }
 
-        .grid-form {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-            gap: 10px;
-            margin-top: 10px;
-        }
-
-        input, select, textarea {
-            width: 100%;
-            padding: 8px;
-            border: 1px solid #cbd5e1;
-            border-radius: 6px;
-            font-size: 13px;
-            background: white;
-        }
-
-        label {
-            display: block;
+        .alerta-puente {
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
+            color: #065f46;
+            padding: 10px 14px;
+            border-radius: 8px;
             font-size: 12px;
-            font-weight: 600;
-            color: #334155;
-            margin-bottom: 4px;
-        }
-
-        .bloque-pdm {
-            background: #f0fdfa;
-            border: 2px solid #5eead4;
-            border-left: 6px solid #0d9488;
-            padding: 16px;
-            border-radius: 10px;
-            margin-bottom: 18px;
-        }
-
-        .bloque-materiales {
-            background: #fffbeb;
-            border: 2px solid #fde68a;
-            border-left: 6px solid #d97706;
-            padding: 16px;
-            border-radius: 10px;
-            margin-bottom: 18px;
-        }
-
-        .bloque-ruta {
-            background: #eff6ff;
-            border: 2px solid #bfdbfe;
-            border-left: 6px solid #2563eb;
-            padding: 16px;
-            border-radius: 10px;
-            margin-bottom: 18px;
-        }
-
-        .bloque-titulo {
-            font-size: 15px;
-            font-weight: bold;
-            margin: 0 0 10px 0;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .alerta-rechazo {
-            background: #fef2f2;
-            border: 1px solid #fecaca;
-            color: #991b1b;
-            padding: 12px;
-            border-radius: 8px;
-            margin-bottom: 15px;
-            display: none;
-        }
-
-        .ficha-orden {
-            background: #f8fafc;
-            border: 1px solid #cbd5e1;
-            border-radius: 10px;
-            padding: 16px;
-            margin-bottom: 18px;
-        }
-
-        .ficha-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 12px;
-            margin-bottom: 12px;
-        }
-
-        .ficha-dato {
-            background: white;
-            padding: 10px 12px;
-            border-radius: 8px;
-            border: 1px solid #e2e8f0;
-        }
-
-            .ficha-dato span {
-                display: block;
-                font-size: 11px;
-                color: #64748b;
-                text-transform: uppercase;
-                font-weight: bold;
-            }
-
-            .ficha-dato strong {
-                font-size: 15px;
-                color: #0f172a;
-            }
-
-        .chat-box {
-            background: #f8fafc;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            padding: 12px;
-            max-height: 200px;
-            overflow-y: auto;
-            white-space: pre-wrap;
-            font-size: 13px;
-            line-height: 1.5;
-            margin-bottom: 12px;
-        }
-
-        .barra-acciones-finales {
-            margin-top: 20px;
-            border-top: 2px solid #e2e8f0;
-            padding-top: 18px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
-
-        .overlay-carga {
-            position: fixed;
-            inset: 0;
-            background: rgba(15,23,42,0.75);
-            display: none;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            z-index: 99999;
-        }
-
-        .spinner {
-            width: 52px;
-            height: 52px;
-            border: 5px solid rgba(255,255,255,0.25);
-            border-top-color: #38bdf8;
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
             margin-bottom: 14px;
         }
 
-        @keyframes spin {
-            to {
-                transform: rotate(360deg);
-            }
+        .alerta-puente-off {
+            background: #fef3c7;
+            border: 1px solid #fde68a;
+            color: #92400e;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 12px;
+            margin-bottom: 14px;
+        }
+
+        .caja-pdm-vinc {
+            background: #f0fdfa;
+            border: 1px solid #99f6e4;
+            padding: 14px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .lista-archivos-pdm {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .chip-archivo {
+            background: #e2e8f0;
+            color: #1e293b;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
         }
     </style>
 </head>
 <body>
 
-    <div id="overlayCarga" class="overlay-carga">
-        <div class="spinner"></div>
-        <div id="txtOverlay" style="font-size:16px; font-weight:bold;">Procesando...</div>
-    </div>
-
     <div class="navbar">
-        <h2>🖥️ Diseño CAD / CAM — Bandeja de Trabajo</h2>
+        <h2>🖥️ Departamento de Diseño CAD / CAM y PDM</h2>
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button class="btn btn-teal" style="padding:9px 14px;" onclick="window.location.href='disenos.html?v=' + Date.now()">📁 Diseños (PDM)</button>
-            <button class="btn" style="background:#7c3aed; padding:9px 14px;" onclick="window.location.href='calculos_cnc.html?v=' + Date.now()">🧮 Cálculos CNC</button>
-            <button class="btn btn-gris" style="padding:9px 14px;" onclick="inicializarBandejaCad(true)">🔄 Actualizar Lista</button>
-            <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
+            <button type="button" class="btn btn-teal" style="padding:9px 14px;" onclick="window.location.href='disenos.html?v=' + Date.now()">📁 Diseños (PDM)</button>
+            <button type="button" class="btn btn-morado" style="padding:9px 14px;" onclick="window.location.href='calculos_cnc.html?v=' + Date.now()">🧮 Cálculos CNC</button>
+            <button type="button" class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
         </div>
     </div>
 
     <div class="contenedor">
-        <div id="zonaParoMaquina"></div>
-        <div id="zonaBannerEco"></div>
+        <div id="estadoCarpetaPuenteBanner"></div>
 
+        <!-- Elementos ocultos de compatibilidad con cad.js -->
+        <div style="display:none;">
+            <input type="text" id="buscadorDisenosPDM">
+            <table><tbody id="tablaDisenosPDM"></tbody></table>
+        </div>
+
+        <!-- 1. BANDEJA DE TICKETS DE ÓRDENES DE MAQUINADO -->
         <div class="card">
-            <h3 style="margin-top:0;">1. Órdenes de Maquinado (Ventas)</h3>
+            <h3 style="margin-top:0;">1. Tickets de Órdenes de Maquinado (Ventas)</h3>
             <div style="overflow-x:auto;">
                 <table>
                     <thead>
                         <tr>
                             <th>Ticket</th>
                             <th>Orden (OM)</th>
-                            <th>Cliente</th>
-                            <th>Proyecto</th>
-                            <th>Cant. Piezas</th>
                             <th>Diseño PDM</th>
+                            <th>Proyecto / Pieza y Notas</th>
                             <th>Entrega</th>
-                            <th>Estado</th>
+                            <th>Estado / Bloqueo</th>
                             <th>Acción</th>
                         </tr>
                     </thead>
                     <tbody id="tablaTickets">
-                        <tr><td colspan="9">⏳ Cargando tickets de órdenes...</td></tr>
+                        <tr><td colspan="7">⏳ Cargando tickets...</td></tr>
                     </tbody>
                 </table>
             </div>
         </div>
 
+        <!-- 2. BANDEJA DE TICKETS INTERNOS Y PAROS DE MÁQUINA -->
         <div class="card">
-            <h3 style="margin-top:0; color:#0f766e;">2. Tickets Internos Directos (Solicitudes sin Orden de Venta)</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>ID Ticket</th>
-                        <th>Solicitante</th>
-                        <th>Título / Trabajo</th>
-                        <th>Prioridad</th>
-                        <th>Diseño PDM</th>
-                        <th>Fecha Solicitada</th>
-                        <th>Compromiso CAD</th>
-                        <th>Estado</th>
-                        <th>Acción</th>
-                    </tr>
-                </thead>
-                <tbody id="tablaTicketsInternos">
-                    <tr><td colspan="9">⏳ Cargando tickets internos...</td></tr>
-                </tbody>
-            </table>
+            <h3 style="margin-top:0; color:#0369a1;">2. Tickets Internos Directos y 🚨 Paros de Máquina (Carril Exprés)</h3>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID Ticket</th>
+                            <th>Solicitante</th>
+                            <th>Pieza / Proyecto</th>
+                            <th>Diseño PDM</th>
+                            <th>Prioridad</th>
+                            <th>Fecha Req.</th>
+                            <th>Compromiso</th>
+                            <th>Estado</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaTicketsInternos">
+                        <tr><td colspan="9">⏳ Cargando solicitudes internas...</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 
-    <!-- VENTANA MODAL ENFOCADA: PAQUETE DE ORDEN DE MAQUINADO -->
-    <div id="modalPaqueteOm" class="modal-overlay">
-        <div class="modal-ventana">
-            <div class="modal-header">
-                <h3 id="tituloTicketActivo" style="margin:0; font-size:18px;">Trabajando en Ticket</h3>
-                <button type="button" class="btn btn-gris" onclick="cerrarPanelPaquete()">✖ Cerrar Ventana</button>
+    <!-- MODAL CREAR NUEVO DISEÑO PDM (Acceso rápido desde adentro de una OM) -->
+    <div id="modalNuevoDiseno" class="modal-overlay">
+        <div class="modal-ventana" style="max-width:650px;">
+            <div class="modal-header" style="background:#0f766e;">
+                <h3 style="margin:0;">➕ Registrar Nuevo Diseño Maestro (PDM)</h3>
+                <button type="button" class="btn btn-gris" onclick="document.getElementById('modalNuevoDiseno').style.display='none'">✖ Cerrar</button>
             </div>
             <div class="modal-body">
-                <div id="boxRechazo" class="alerta-rechazo"></div>
-                <div id="fichaOrdenCad" class="ficha-orden"></div>
-
-                <!-- BLOQUE 1: VERDE AGUA - DISEÑO PDM -->
-                <div class="bloque-pdm">
-                    <div class="bloque-titulo" style="color:#0f766e;">1. Diseño PDM Vinculado (DIS-XXX) — Fuente Única de Planos, 3D y Postprocesados</div>
-                    <div style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;">
-                        <div style="flex:1; min-width:260px;">
-                            <label>Selecciona el Diseño PDM creado en C:\CarpetaPuente *</label>
-                            <select id="selDisenoPdmOm" onchange="onCambiarDisenoOm()">
-                                <option value="">-- Selecciona un Diseño PDM (DIS-XXX) --</option>
-                            </select>
-                        </div>
-                        <button type="button" class="btn btn-teal" onclick="window.open('disenos.html?v=' + Date.now(), '_blank')">➕ Crear / Gestionar Diseño en PDM</button>
-                        <button type="button" class="btn btn-gris" onclick="recargarSelectorDisenos()">🔄 Refrescar Lista DIS</button>
-                    </div>
-                    <div id="previewArchivosPdmOm" style="margin-top:12px; font-size:12px; color:#0f766e;"></div>
-                </div>
-
-                <!-- BLOQUE 2: ÁMBAR - REQUISICIÓN DE MATERIAL EN BRUTO -->
-                <div class="bloque-materiales">
-                    <div class="bloque-titulo" style="color:#b45309;">2. Requisición de Material en Bruto (Folios reiniciables por OM: REQ-001-OMXXX)</div>
-                    <form id="formReq" class="grid-form">
-                        <input type="hidden" id="editReqId">
-                        <div><label>Material *</label><input type="text" id="reqMaterial" placeholder="Ej. Acero 4140" required></div>
-                        <div><label>Medidas en Bruto *</label><input type="text" id="reqMedidas" placeholder="Ø 2.5' x 150 mm" required></div>
-                        <div><label>Cantidad *</label><input type="number" id="reqCantidad" min="1" placeholder="10" required></div>
-                        <div><label>Comentarios</label><input type="text" id="reqComentarios" placeholder="Corte con sierra cinta"></div>
-                        <div style="display:flex; align-items:flex-end; gap:6px;">
-                            <button type="submit" id="btnGuardarReq" class="btn btn-naranja" style="width:100%;">➕ Pedir Material</button>
-                            <button type="button" id="btnCancelarReq" class="btn btn-gris" style="display:none;" onclick="cancelarEdicionReq()">✖</button>
-                        </div>
-                    </form>
-
-                    <div style="overflow-x:auto; background:white; border-radius:8px; margin-top:10px; border:1px solid #fde68a;">
-                        <table style="margin-top:0;">
-                            <thead>
-                                <tr>
-                                    <th>ID Req</th>
-                                    <th>Material</th>
-                                    <th>Medidas</th>
-                                    <th>Cant.</th>
-                                    <th>Estado</th>
-                                    <th>Comentarios</th>
-                                    <th>Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tablaReq"></tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- BLOQUE 3: AZUL - SECUENCIA DE OPERACIONES (SELECCIÓN DESDE DISEÑO PDM) -->
-                <div class="bloque-ruta">
-                    <div class="bloque-titulo" style="color:#1e40af;">3. Secuencia de Operaciones / Ruta de Fabricación (Selección directa del Diseño PDM)</div>
-                    <form id="formCam" class="grid-form">
-                        <input type="hidden" id="editCamId">
-                        <div>
-                            <label>Tipo de Operación *</label>
-                            <select id="camTipoOp" onchange="actualizarModoInputsCam()">
-                                <option value="CNC">🖥️ CNC (Hoja + NC)</option>
-                                <option value="Convencional">⚙️ Convencional (Plano/Foto opcional)</option>
-                                <option value="Manual">🔧 Manual (Sin plano obligatorio)</option>
-                            </select>
-                        </div>
-                        <div><label>Pieza / Componente *</label><input type="text" id="camPieza" placeholder="Ej. Cuerpo Principal" required></div>
-                        <div><label>N° Paso *</label><input type="number" id="camPaso" min="1" placeholder="1" required></div>
-                        <div>
-                            <label>Material a Utilizar (REQ-XXX)</label>
-                            <select id="camReqMaterial">
-                                <option value="">-- Pieza del paso anterior / Sin material nuevo --</option>
-                            </select>
-                        </div>
-                        <div id="divCampoDoc1">
-                            <label id="lblDoc1">Hoja de Taller (.html) <span id="reqHtml">*</span></label>
-                            <select id="selCamHtmlPdm"></select>
-                        </div>
-                        <div id="divCampoDoc2">
-                            <label id="lblDoc2">Código CNC (.nc / .tap / .txt) <span id="reqNc">*</span></label>
-                            <select id="selCamNcPdm"></select>
-                        </div>
-                        <div><label>Tiempo Est. (min) *</label><input type="number" id="camTiempo" min="1" placeholder="45" required></div>
-                        <div><label>Comentarios / Setup / Instrucción *</label><input type="text" id="camComentarios" placeholder="Ej. En fresadora a 4mm / Prensa 1"></div>
-                        <div style="display:flex; align-items:flex-end; gap:6px;">
-                            <button type="submit" id="btnGuardarCam" class="btn" style="width:100%;">➕ Agregar Paso</button>
-                            <button type="button" id="btnCancelarCam" class="btn btn-gris" style="display:none;" onclick="cancelarEdicionCam()">✖</button>
-                        </div>
-                    </form>
-
-                    <div style="overflow-x:auto; background:white; border-radius:8px; margin-top:10px; border:1px solid #bfdbfe;">
-                        <table style="margin-top:0;">
-                            <thead>
-                                <tr>
-                                    <th>Tipo</th>
-                                    <th>Pieza</th>
-                                    <th>Paso</th>
-                                    <th>Material Ligado</th>
-                                    <th>Hoja / Plano / Ref.</th>
-                                    <th>Código NC</th>
-                                    <th>Tiempo</th>
-                                    <th>Comentarios / Setup</th>
-                                    <th>Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tablaPasosCam"></tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="barra-acciones-finales">
-                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                        <button type="button" id="btnGuardarBorrador" class="btn" style="padding: 11px 18px; font-size: 13px;" onclick="guardarBorradorPaquete()">
-                            💾 Guardar Progreso (Sin Enviar)
-                        </button>
-                        <button type="button" class="btn btn-rojo" style="padding: 11px 16px; font-size: 13px;" onclick="limpiarTodoPaquete()">
-                            🧹 Limpiar Todo el Paquete
-                        </button>
-                        <button type="button" class="btn btn-gris" style="padding: 11px 16px; font-size: 13px;" onclick="cerrarPanelPaquete()">
-                            ✖ Cancelar / Cerrar
-                        </button>
+                <form id="formNuevoDiseno" class="grid-form">
+                    <div>
+                        <label>Nombre Oficial del Diseño / Pieza *</label>
+                        <input type="text" id="pdmNombreDiseno" placeholder="Ej. Fixture Sujeción Válvula" required>
                     </div>
                     <div>
-                        <button type="button" id="btnEnviarIng" class="btn btn-verde" style="padding: 12px 24px; font-size: 14px;" onclick="enviarPaqueteAIngenieria()">
-                            🚀 Enviar Paquete Definitivo a Ingeniería
-                        </button>
+                        <label>Cliente *</label>
+                        <input type="text" id="pdmCliente" placeholder="Ej. Bosch" required>
                     </div>
+                    <div>
+                        <label>Proyecto / Línea</label>
+                        <input type="text" id="pdmProyecto" placeholder="Ej. Línea Ensamble 4">
+                    </div>
+                    <div>
+                        <label>Notas Técnicas</label>
+                        <input type="text" id="pdmNotas" placeholder="Ej. Aluminio 6061-T6, tolerancia ±0.05">
+                    </div>
+                    <div style="grid-column:1 / -1; display:flex; gap:10px; margin-top:8px;">
+                        <button type="submit" id="btnGuardarNuevoDiseno" class="btn btn-teal">📁 Crear Carpeta PDM y Folio</button>
+                        <button type="button" class="btn btn-gris" onclick="document.getElementById('modalNuevoDiseno').style.display='none'">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL GESTIÓN DE PAQUETE OM -->
+    <div id="modalTrabajo" class="modal-overlay">
+        <div class="modal-ventana">
+            <div class="modal-header">
+                <h3 id="tituloModal" style="margin:0;">Gestión de Paquete Técnico</h3>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" class="btn btn-naranja" onclick="liberarTicketActualCAD()">🔓 Liberar Ticket a Otro Diseñador</button>
+                    <button type="button" class="btn btn-gris" onclick="cerrarModalTrabajo()">✖ Cerrar</button>
+                </div>
+            </div>
+
+            <div class="modal-body">
+                <div id="boxObsIng" style="display:none; background:#fee2e2; color:#991b1b; padding:12px; border-radius:8px; margin-bottom:14px;"></div>
+                <div id="boxNotasVentasCAD" style="display:none; background:#e0f2fe; color:#075985; padding:10px 14px; border-radius:8px; margin-bottom:14px; font-size:13px;"></div>
+
+                <div class="caja-pdm-vinc">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <div>
+                            <strong style="color:#0f766e; font-size:14px;">🔗 Vincular Diseño del Repositorio PDM a esta Orden:</strong>
+                            <div style="font-size:12px; color:#334155;">Selecciona un diseño ya existente o crea uno nuevo. Sus planos y programas postprocesados estarán disponibles abajo y para Ingeniería/Planeación.</div>
+                        </div>
+                        <button type="button" class="btn btn-teal" onclick="abrirModalNuevoDiseno(true)">➕ Nuevo Diseño PDM</button>
+                    </div>
+                    <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+                        <select id="selDisenoParaTicketOM" style="flex:1; min-width:260px;"></select>
+                        <button type="button" class="btn btn-teal" onclick="vincularDisenoATicketOM()">💾 Guardar Vínculo de Diseño</button>
+                    </div>
+                    <div id="detalleDisenoVinculadoOM" style="margin-top:10px;"></div>
+                </div>
+
+                <!-- 1. REQUISICIONES -->
+                <div class="seccion-titulo">1. Requisiciones de Material (Para Ingeniería y Compras)</div>
+                <form id="formReq" class="grid-form">
+                    <input type="hidden" id="editReqId">
+                    <div><label>Material *</label><input type="text" id="reqMat" placeholder="Ej. Aluminio 6061" required></div>
+                    <div><label>Medidas Bruto *</label><input type="text" id="reqMed" placeholder="Ej. 4x4x10 in" required></div>
+                    <div><label>Cantidad *</label><input type="number" id="reqCant" min="1" required></div>
+                    <div><label>Comentarios</label><input type="text" id="reqCom" placeholder="Opcional"></div>
+                    <div style="display:flex; align-items:flex-end; gap:6px;">
+                        <button type="submit" id="btnGuardarReq" class="btn btn-verde">+ Agregar Material</button>
+                        <button type="button" id="btnCancelarReq" class="btn btn-gris" style="display:none;" onclick="cancelarEdicionReq()">Cancelar</button>
+                    </div>
+                </form>
+
+                <table>
+                    <thead><tr><th>ID Req</th><th>Material</th><th>Medidas</th><th>Cant.</th><th>Estado</th><th>Comentarios</th><th>Acciones</th></tr></thead>
+                    <tbody id="tablaReqsOM"></tbody>
+                </table>
+
+                <!-- 2. RUTAS Y PROCESOS DE FABRICACIÓN -->
+                <div class="seccion-titulo">2. Ruta de Fabricación (CNC, Convencional y Procesos Manuales)</div>
+                <form id="formCam" class="grid-form">
+                    <input type="hidden" id="editCamId">
+                    <div>
+                        <label>Tipo de Operación *</label>
+                        <select id="camTipoOp" onchange="actualizarCamposSegunTipoOp()">
+                            <option value="CNC">🖥️ Maquinado CNC (Con Programa NC)</option>
+                            <option value="Convencional">⚙️ Máquina Convencional (Torno / Fresadora)</option>
+                            <option value="Manual">🔧 Proceso Manual / Banco / Soldadura / Ensamble</option>
+                        </select>
+                    </div>
+                    <div><label>Nombre de Pieza *</label><input type="text" id="camPieza" placeholder="Ej. Placa Base" required></div>
+                    <div><label>Paso # *</label><input type="number" id="camPaso" min="1" required></div>
+                    <div>
+                        <label>Material que Consume (Opcional)</label>
+                        <select id="camReqMatSelect">
+                            <option value="">-- Usa pieza del paso anterior --</option>
+                        </select>
+                    </div>
+                    <div><label>Tiempo Est. (min) *</label><input type="number" id="camTiempo" min="1" required></div>
+                    <div id="boxArchivoHoja">
+                        <label id="lblArchivoHoja">Hoja de Taller (HTML/PDF)</label>
+                        <select id="selHojaDesdeDiseno" style="margin-bottom:4px; display:none;"></select>
+                        <input type="file" id="camFileHtml" accept=".html,.htm,.pdf">
+                    </div>
+                    <div id="boxArchivoNc">
+                        <label id="lblArchivoNc">Programa Código NC</label>
+                        <select id="selNcDesdeDiseno" style="margin-bottom:4px; display:none;"></select>
+                        <input type="file" id="camFileNc" accept=".nc,.txt,.tap,.cnc,.gcode">
+                    </div>
+                    <div style="grid-column: 1 / -1;"><label>Comentarios / Setup / Herramientas</label><input type="text" id="camCom" placeholder="Ej. Cortador 1/2, barrenar a 10mm, soldar cordón continuo..."></div>
+                    <div style="display:flex; align-items:flex-end; gap:6px;">
+                        <button type="submit" id="btnGuardarCam" class="btn btn-verde">+ Agregar Paso</button>
+                        <button type="button" id="btnCancelarCam" class="btn btn-gris" style="display:none;" onclick="cancelarEdicionCam()">Cancelar</button>
+                    </div>
+                </form>
+
+                <table>
+                    <thead><tr><th>Tipo</th><th>Pieza</th><th>Paso</th><th>Material Ligado</th><th>Hoja / Plano</th><th>NC</th><th>Tiempo</th><th>Comentarios</th><th>Acciones</th></tr></thead>
+                    <tbody id="tablaCamOM"></tbody>
+                </table>
+
+                <!-- 3. ARCHIVOS ADICIONALES -->
+                <div class="seccion-titulo">3. Documentos Adicionales de la Orden (Opcional si ya vinculaste Diseño PDM)</div>
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
+                    <input type="file" id="inputArchivosInventor" multiple style="max-width:450px;">
+                    <button type="button" id="btnSubirInventor" class="btn" onclick="subirArchivosSeleccionados()">⬆️ Subir Archivos a la Orden</button>
+                </div>
+                <div id="listaArchivosDrive" style="font-size:13px; color:#334155;"></div>
+
+                <!-- 4. ENVÍO A INGENIERÍA -->
+                <div style="margin-top: 25px; padding-top: 15px; border-top: 2px solid #e2e8f0; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+                    <button type="button" id="btnLimpiarPaquete" class="btn btn-rojo" onclick="limpiarPaqueteCompletoCAD()">🗑️ Limpiar Paquete / Volver a Cargar</button>
+                    <button type="button" id="btnFinalizar" class="btn btn-morado" style="padding:12px 24px; font-size:15px;" onclick="enviarPaqueteAIngenieria()">🚀 Finalizar y Enviar Todo a Ingeniería</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- VENTANA MODAL ENFOCADA: TICKET INTERNO -->
+    <!-- MODAL TICKET INTERNO / PARO DE MÁQUINA -->
     <div id="modalTicketInterno" class="modal-overlay">
-        <div class="modal-ventana" style="max-width:950px;">
-            <div class="modal-header" style="background:#0f766e;">
-                <h3 id="tituloTckInt" style="margin:0; font-size:18px;">Gestionando Ticket Interno</h3>
+        <div class="modal-ventana" style="max-width:840px;">
+            <div class="modal-header" style="background:#0369a1;">
+                <h3 id="tituloTicketInt" style="margin:0;">Gestión de Solicitud Interna CAD/CAM</h3>
                 <button type="button" class="btn btn-gris" onclick="document.getElementById('modalTicketInterno').style.display='none'">✖ Cerrar</button>
             </div>
             <div class="modal-body">
-                <div id="descTckInt" style="background:#f0fdfa; padding:12px; border-radius:6px; border:1px solid #99f6e4; font-size:13px; margin-bottom:14px;"></div>
+                <!-- SECCIÓN ÁGIL DE RESCATE POR PARO DE MÁQUINA -->
+                <div id="boxRetrabajoUrgenteCAD" style="display:none; background:#fef2f2; border:2px solid #dc2626; border-radius:10px; padding:16px; margin-bottom:16px;">
+                    <h4 style="margin:0 0 8px 0; color:#991b1b;">🚨 PARO DE MÁQUINA — Rescate Rápido desde Carpeta de Diseño</h4>
+                    <div id="infoScrapParo" style="font-size:12.5px; font-weight:bold; margin-bottom:10px;"></div>
 
-                <h4>💬 Bitácora / Chat con Solicitante</h4>
-                <div id="chatTckInt" class="chat-box"></div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+                        <button type="button" class="btn btn-teal" id="btnAbrirDisenoParo" onclick="abrirDisenoParoEnPuente()">📂 1. Abrir Diseño en CarpetaPuente (Modificar en Inventor)</button>
+                        <button type="button" class="btn btn-verde" id="btnSyncDisenoParo" style="display:none;" onclick="sincronizarDisenoParoDesdePuente()">🔓 2. Sincronizar y Desbloquear Diseño</button>
+                    </div>
 
-                <div class="grid-form" style="background:#f8fafc; padding:15px; border-radius:8px; border:1px solid #e2e8f0;">
-                    <div>
-                        <label>Vincular Diseño PDM (DIS-XXX)</label>
-                        <select id="selDisenoPdmInt">
-                            <option value="">-- Ninguno --</option>
-                        </select>
+                    <div class="grid-form">
+                        <div>
+                            <label>3. Seleccionar Archivo de Rescate Existente (POSTPROCESADOS) *</label>
+                            <select id="selArchivoRescateExistente">
+                                <option value="">-- Cargando archivos del diseño... --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>4. Indicaciones de Rescate para Operador *</label>
+                            <input type="text" id="reworkMensaje" placeholder="Ej. Ejecutar desde bloque N140, herramienta T4 nueva">
+                        </div>
                     </div>
-                    <div>
-                        <label>Confirmación de Fecha de Entrega *</label>
-                        <select id="selTipoFechaCad" onchange="toggleNuevaFechaCad()">
-                            <option value="confirmar">✅ Confirmar fecha solicitada</option>
-                            <option value="reprogramar">📅 Proponer nueva fecha compromiso</option>
-                            <option value="entregado">🚀 Marcar como Entregado / Cerrado</option>
-                        </select>
-                    </div>
-                    <div id="divNuevaFechaCad" style="display:none;">
-                        <label>Nueva Fecha Compromiso *</label>
-                        <input type="date" id="txtNuevaFechaCad">
-                    </div>
-                    <div>
-                        <label>Subir Archivos Entregables Extra (Opcional)</label>
-                        <input type="file" id="archivosEntregablesInt" multiple>
-                    </div>
-                    <div>
-                        <label>Mensaje / Motivo de fecha *</label>
-                        <input type="text" id="txtMsgCadInt" placeholder="Ej. Confirmado / Listo en diseño DIS-001" required>
+                    <div style="margin-top:12px;">
+                        <button type="button" id="btnLiberarRework" class="btn btn-rojo" onclick="liberarRetrabajoUrgente()">⚡ Liberar Programa de Rescate</button>
                     </div>
                 </div>
-                <div style="margin-top:14px; display:flex; gap:10px;">
-                    <button type="button" id="btnResponderTckInt" class="btn btn-verde" onclick="guardarRespuestaTicketInterno()">💾 Confirmar Fecha / Enviar Respuesta</button>
-                    <button type="button" class="btn btn-gris" onclick="document.getElementById('modalTicketInterno').style.display='none'">Cancelar</button>
+
+                <div class="caja-pdm-vinc">
+                    <strong style="color:#0f766e;">📁 Diseño PDM Vinculado:</strong>
+                    <div style="display:flex; gap:8px; margin-top:8px;">
+                        <select id="selDisenoParaTicketInt" style="flex:1;"></select>
+                        <button type="button" class="btn btn-teal" onclick="vincularDisenoATicketInterno()">💾 Vincular Diseño</button>
+                    </div>
+                </div>
+
+                <div id="infoTicketInt" style="background:#f0f9ff; padding:12px; border-radius:8px; margin-bottom:12px; font-size:13px;"></div>
+                <label>Historial / Chat con Solicitante:</label>
+                <div id="chatTicketInt" class="chat-box"></div>
+
+                <div id="boxControlesNormalesInt" class="grid-form">
+                    <div><label>Fecha Compromiso CAD *</label><input type="date" id="intFechaCompromiso"></div>
+                    <div>
+                        <label>Actualizar Estatus</label>
+                        <select id="intNuevoEstado">
+                            <option value="En Proceso CAD">En Proceso CAD</option>
+                            <option value="Entregado / Cerrado">Entregado / Cerrado</option>
+                        </select>
+                    </div>
+                    <div style="grid-column: 1 / -1;"><label>Mensaje / Respuesta</label><input type="text" id="intMensaje" placeholder="Escribe actualización o link..."></div>
+                </div>
+                <div id="boxBotonesNormalesInt" style="margin-top:14px; display:flex; gap:10px;">
+                    <button type="button" id="btnResponderInt" class="btn btn-verde" onclick="guardarRespuestaTicketInterno()">💾 Guardar y Notificar</button>
                 </div>
             </div>
         </div>
     </div>
 
     <script src="config.js"></script>
-    <script>
-        const usuarioActual = usr.nombre;
-        let ticketActivo = null;
-        let ticketInternoActivo = null;
-        let ordenesCacheCad = [];
-        let listaTicketsOmCache = [];
-        let listaTicketsIntCache = [];
-        let listaDisenosCache = [];
-        let todosArchivosPdmActivos = [];
-        let reqsOrdenActivaCache = [];
-
-        function mostrarOverlay(mostrar, texto = "Procesando...") {
-            const ov = document.getElementById("overlayCarga");
-            document.getElementById("txtOverlay").textContent = texto;
-            ov.style.display = mostrar ? "flex" : "none";
-        }
-
-        function archivoABase64(file) {
-            return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve({
-                    nombre: file.name,
-                    tipo: file.type || "application/octet-stream",
-                    base64: reader.result.split(",")[1]
-                });
-                reader.onerror = reject;
-                reader.readAsDataURL(file);
-            });
-        }
-
-        function llenarSelectoresDisenos(disenos) {
-            listaDisenosCache = disenos || [];
-            const opts = `<option value="">-- Selecciona un Diseño PDM (DIS-XXX) --</option>` +
-                [...listaDisenosCache].reverse().map(d =>
-                    `<option value="${d.Folio_Diseno}">${d.Folio_Diseno} (${d.Cliente}) ${d.Estado_Bloqueo === 'Bloqueado' ? '[🔒 Bloqueado]' : ''}</option>`
-                ).join("");
-            document.getElementById("selDisenoPdmOm").innerHTML = opts;
-            document.getElementById("selDisenoPdmInt").innerHTML = opts;
-        }
-
-        async function recargarSelectorDisenos() {
-            const selActual = document.getElementById("selDisenoPdmOm").value;
-            const res = await fetch(`${API_URL}?tabla=disenos_cad&nocache=1&t=${Date.now()}`, { cache: "no-store" });
-            const dis = await res.json();
-            llenarSelectoresDisenos(dis);
-            document.getElementById("selDisenoPdmOm").value = selActual;
-            await onCambiarDisenoOm();
-        }
-
-        function actualizarModoInputsCam() {
-            const tipoOp = document.getElementById("camTipoOp").value;
-            const folioDis = document.getElementById("selDisenoPdmOm").value;
-            const selDoc1 = document.getElementById("selCamHtmlPdm");
-            const selDoc2 = document.getElementById("selCamNcPdm");
-            const divDoc2 = document.getElementById("divCampoDoc2");
-            const lblDoc1 = document.getElementById("lblDoc1");
-            const lblDoc2 = document.getElementById("lblDoc2");
-            const comInput = document.getElementById("camComentarios");
-            const esEdicion = !!document.getElementById("editCamId").value;
-
-            divDoc2.style.display = tipoOp === "CNC" ? "block" : "none";
-            comInput.required = (tipoOp === "Manual" || tipoOp === "Convencional");
-
-            if (!folioDis) {
-                selDoc1.innerHTML = `<option value="">⚠️ Vincula arriba un Diseño DIS-XXX primero</option>`;
-                selDoc2.innerHTML = `<option value="">⚠️ Vincula arriba un Diseño DIS-XXX primero</option>`;
-                selDoc1.required = (tipoOp === "CNC" && !esEdicion);
-                selDoc2.required = (tipoOp === "CNC" && !esEdicion);
-                return;
-            }
-
-            if (tipoOp === "CNC") {
-                lblDoc1.innerHTML = `Hoja de Taller (.html) <span id="reqHtml">${esEdicion ? '(opcional)' : '*'}</span>`;
-                lblDoc2.innerHTML = `Código CNC (.nc / .tap / .txt) <span id="reqNc">${esEdicion ? '(opcional)' : '*'}</span>`;
-                selDoc1.required = !esEdicion;
-                selDoc2.required = !esEdicion;
-
-                const post = todosArchivosPdmActivos.filter(a => a.subcarpeta === "POSTPROCESADOS");
-                const htmls = post.filter(a => /\.(html|htm)$/i.test(a.nombre));
-                const ncs = post.filter(a => !/\.(html|htm)$/i.test(a.nombre));
-
-                selDoc1.innerHTML = htmls.length
-                    ? `<option value="">-- Elegir Hoja (.html) de POSTPROCESADOS --</option>` + htmls.map(a => `<option value="${a.url || ('https://drive.google.com/file/d/' + a.id + '/view')}">${a.nombre}</option>`).join("")
-                    : `<option value="">⚠️ Sin archivos .html en POSTPROCESADOS</option>`;
-
-                selDoc2.innerHTML = ncs.length
-                    ? `<option value="">-- Elegir Código NC de POSTPROCESADOS --</option>` + ncs.map(a => `<option value="${a.url || ('https://drive.google.com/file/d/' + a.id + '/view')}">${a.nombre}</option>`).join("")
-                    : `<option value="">⚠️ Sin archivos .nc/.tap/.txt en POSTPROCESADOS</option>`;
-            } else {
-                // CONVENCIONAL Y MANUAL: Plano / Foto SIEMPRE OPCIONAL
-                lblDoc1.innerHTML = tipoOp === "Convencional"
-                    ? `Plano o Foto <span id="reqHtml">(opcional)</span>`
-                    : `Plano / Foto Ref. <span id="reqHtml">(opcional)</span>`;
-                selDoc1.required = false;
-                selDoc2.required = false;
-
-                const refs = todosArchivosPdmActivos.filter(a => a.subcarpeta === "PLANOS" || a.subcarpeta === "OTROS");
-                selDoc1.innerHTML = `<option value="">-- Sin archivo (Solo instrucción escrita) --</option>` +
-                    refs.map(a => `<option value="${a.url || ('https://drive.google.com/file/d/' + a.id + '/view')}">[${a.subcarpeta}] ${a.nombre}</option>`).join("");
-            }
-        }
-
-        async function onCambiarDisenoOm() {
-            const folioDis = document.getElementById("selDisenoPdmOm").value;
-            const preview = document.getElementById("previewArchivosPdmOm");
-
-            if (!folioDis) {
-                todosArchivosPdmActivos = [];
-                preview.innerHTML = `<span style="color:#b45309;">⚠️ Selecciona arriba el diseño PDM (DIS-XXX) para habilitar los selectores de planos y postprocesados.</span>`;
-                actualizarModoInputsCam();
-                return;
-            }
-
-            preview.innerHTML = "⏳ Consultando subcarpetas de " + folioDis + "...";
-            try {
-                const res = await fetch(API_URL, {
-                    method: "POST",
-                    body: JSON.stringify({ accion: "listar_archivos_diseno", folioDiseno: folioDis })
-                });
-                const data = await res.json();
-                todosArchivosPdmActivos = data.archivos || [];
-
-                const porSub = { CAD_CAM: 0, PLANOS: 0, POSTPROCESADOS: 0, OTROS: 0 };
-                todosArchivosPdmActivos.forEach(a => { if (porSub[a.subcarpeta] !== undefined) porSub[a.subcarpeta]++; });
-
-                preview.innerHTML = `
-                        ✅ <strong>Diseño vinculado: ${folioDis}</strong> (${todosArchivosPdmActivos.length} archivos totales:
-                        <code>CAD_CAM: ${porSub.CAD_CAM}</code> |
-                        <code>PLANOS: ${porSub.PLANOS}</code> |
-                        <code>POSTPROCESADOS: ${porSub.POSTPROCESADOS}</code> |
-                        <code>OTROS: ${porSub.OTROS}</code>).
-                        Los desplegables de la sección 3 ya están cargados con estos archivos.
-                    `;
-                actualizarModoInputsCam();
-            } catch (e) {
-                preview.innerHTML = "⚠️ Error consultando diseño.";
-            }
-        }
-
-        function renderizarBannerParoMaquina(ticketsInt) {
-            const zona = document.getElementById("zonaParoMaquina");
-            zona.innerHTML = "";
-            const paros = (ticketsInt || []).filter(t =>
-                t.Prioridad === "PARO DE MÁQUINA" && t.Estado !== "Retrabajo Temporal Liberado" && t.Estado !== "Entregado / Cerrado"
-            );
-            if (paros.length === 0) return;
-
-            let html = `<div style="background:#7f1d1d; color:white; padding:18px; border-radius:12px; margin-bottom:22px; box-shadow:0 6px 16px rgba(127,29,29,0.35); border:3px solid #fca5a5;">
-                            <h3 style="margin:0 0 10px 0; color:#fef2f2;">🚨 ALERTA DE PARO DE MÁQUINA — SOPORTE URGENTE DE RETRABAJO (1 USO)</h3>`;
-
-            paros.forEach(p => {
-                const matchOm = String(p.Titulo_Pieza).match(/OM-2026-\d+/);
-                const folioOm = matchOm ? matchOm[0] : "";
-                html += `
-                        <div style="background:white; color:#0f172a; border-radius:8px; padding:14px; margin-top:10px;">
-                            <div>
-                                <strong style="color:#b91c1c; font-size:15px;">${p.ID_Ticket_Int} — ${p.Titulo_Pieza}</strong>
-                                <div style="font-size:13px; margin-top:4px;"><strong>Solicitó:</strong> ${p.Solicitante} | <strong>Detalle:</strong> ${p.Descripcion}</div>
-                            </div>
-                            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; margin-top:12px; background:#fef2f2; padding:12px; border-radius:8px; border:1px solid #fecaca;">
-                                <div>
-                                    <label>Programa NC Temporal de Rescate *</label>
-                                    <input type="file" id="fileRework_${p.ID_Ticket_Int}" accept=".nc,.tap,.txt,.cnc">
-                                </div>
-                                <div>
-                                    <label>Indicaciones para el Operador *</label>
-                                    <input type="text" id="msgRework_${p.ID_Ticket_Int}" placeholder="Ej. Z-0.5mm, bajar avance al 70%">
-                                </div>
-                                <div style="display:flex; flex-direction:column; justify-content:center;">
-                                    <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:12px; color:#991b1b;">
-                                        <input type="checkbox" id="chkMaestro_${p.ID_Ticket_Int}" style="width:auto;">
-                                        Marcar también para corregir diseño maestro después
-                                    </label>
-                                    <button type="button" class="btn btn-verde" style="margin-top:6px;" onclick="enviarRetrabajoUrgente('${p.ID_Ticket_Int}', '${folioOm}')">⚡ Liberar Programa Temporal Ahora</button>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-            });
-            html += `</div>`;
-            zona.innerHTML = html;
-        }
-
-        async function enviarRetrabajoUrgente(idTicket, folioOM) {
-            const fileInput = document.getElementById(`fileRework_${idTicket}`);
-            const msgInput = document.getElementById(`msgRework_${idTicket}`);
-            const chkMaestro = document.getElementById(`chkMaestro_${idTicket}`);
-
-            if (!fileInput || !fileInput.files[0]) return alert("⚠️ Selecciona el archivo .nc temporal de rescate.");
-            if (!msgInput || !msgInput.value.trim()) return alert("⚠️ Escribe una breve indicación para piso.");
-
-            mostrarOverlay(true, "⚡ Liberando programa temporal de retrabajo...");
-            try {
-                const fileObj = await archivoABase64(fileInput.files[0]);
-                const res = await fetch(API_URL, {
-                    method: "POST",
-                    body: JSON.stringify({
-                        accion: "entregar_retrabajo_urgente_cad",
-                        idTicket: idTicket,
-                        folioOM: folioOM,
-                        usuario: usuarioActual,
-                        mensaje: msgInput.value.trim(),
-                        requiereAjusteMaestro: chkMaestro ? chkMaestro.checked : false,
-                        archivo: fileObj
-                    })
-                });
-                const data = await res.json();
-                if (data.exito) {
-                    alert(`✅ Programa temporal liberado.`);
-                    invalidarCacheMemoriaLocal();
-                    await inicializarBandejaCad(true);
-                } else {
-                    alert("❌ Error: " + data.error);
-                }
-            } catch (e) {
-                alert("⚠️ Error: " + e.message);
-            } finally {
-                mostrarOverlay(false);
-            }
-        }
-
-        function renderizarBannerEcoCad(ordenes) {
-            const zona = document.getElementById("zonaBannerEco");
-            zona.innerHTML = "";
-            const pendientes = (ordenes || []).filter(o => {
-                const eco = parsearEco(o.Cambios_ECO);
-                if (!eco || eco.estado === "CERRADO") return false;
-                if (!Array.isArray(eco.requeridos) || !eco.requeridos.includes("CAD")) return false;
-                const resp = eco.respuestas ? eco.respuestas["CAD"] : null;
-                const duda = eco.dudasPendientes ? eco.dudasPendientes["CAD"] : null;
-                return !resp && !duda;
-            });
-
-            if (pendientes.length === 0) return;
-
-            let html = `<div style="background:#fef2f2; border:2px solid #dc2626; padding:18px; border-radius:10px; margin-bottom:22px; box-shadow:0 4px 10px rgba(220,38,38,0.12);">
-                            <h3 style="margin:0 0 10px 0; color:#991b1b;">🚨 ALERTA DE CAMBIO DE CLIENTE (ECO) — REQUIERE RESPUESTA DE CAD</h3>`;
-
-            pendientes.forEach(o => {
-                const eco = parsearEco(o.Cambios_ECO);
-                const chatTexto = (eco.chat || []).join("\n");
-                const fechaOrig = String(o.Fecha_Entrega).split("T")[0];
-                html += `
-                        <div style="background:white; border:1px solid #fecaca; border-radius:8px; padding:14px; margin-top:10px;">
-                            <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;">
-                                <div style="max-width:750px;">
-                                    <strong style="color:#991b1b; font-size:15px;">${o.Folio_OM} — ${o.Cliente} (Rev. ${eco.revision || 1})</strong>
-                                    <div style="margin-top:6px; font-size:13px; color:#1e293b;"><strong>Motivo:</strong> ${eco.motivo}</div>
-                                    ${eco.detalleDiseno ? `<div style="margin-top:4px; background:#fffbeb; border:1px solid #fde68a; padding:8px; border-radius:6px; font-size:13px; color:#78350f;"><strong>📐 Especificación Técnica del Nuevo Diseño:</strong><br>${eco.detalleDiseno}</div>` : ""}
-                                    <div style="margin-top:6px; font-size:12px; color:#334155;">
-                                        <strong>Cantidad:</strong> ${o.Cantidad_Piezas} pzas &rarr; <span style="color:#dc2626; font-weight:bold;">${eco.propuestaCantidad || o.Cantidad_Piezas} pzas</span> &nbsp;|&nbsp;
-                                        <strong>Entrega:</strong> ${fechaOrig} &rarr; <span style="color:#dc2626; font-weight:bold;">${eco.propuestaFecha || fechaOrig}</span>
-                                    </div>
-                                </div>
-                                <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                                    <button type="button" class="btn btn-verde" onclick="responderEcoCad('${o.Folio_OM}', true)">✅ Aprobar Cambio</button>
-                                    <button type="button" class="btn btn-rojo" onclick="responderEcoCad('${o.Folio_OM}', false)">❌ Rechazar / Objeción</button>
-                                </div>
-                            </div>
-                            <div style="margin-top:12px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px;">
-                                <div style="font-size:12px; font-weight:bold; color:#475569; margin-bottom:6px;">💬 Bitácora / Chat:</div>
-                                <pre style="margin:0 0 8px 0; white-space:pre-wrap; font-family:inherit; font-size:12px; color:#0f172a; max-height:130px; overflow-y:auto;">${chatTexto}</pre>
-                                <div style="display:flex; gap:8px;">
-                                    <input type="text" id="msgEco_${o.Folio_OM}" placeholder="Escribir duda para Ventas..." style="flex:1; padding:7px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
-                                    <button type="button" class="btn" onclick="enviarChatEcoCad('${o.Folio_OM}')">❓ Enviar Duda a Ventas</button>
-                                </div>
-                            </div>
-                        </div>`;
-            });
-            html += `</div>`;
-            zona.innerHTML = html;
-        }
-
-        async function cargarArchivosCarpetaOM(folioOM, contenedorId) {
-            const el = document.getElementById(contenedorId);
-            if (!el) return;
-            try {
-                const res = await fetch(API_URL, {
-                    method: "POST",
-                    body: JSON.stringify({ accion: "listar_archivos_carpeta", folioOM: folioOM })
-                });
-                const data = await res.json();
-                const lista = (data.archivos || []).filter(a => a.carpeta === "Referencias_Ventas" || a.carpeta === "ECO_Referencias");
-                if (lista.length > 0) {
-                    el.innerHTML = `<strong>📁 Archivos Adjuntos de Ventas:</strong> ` +
-                        lista.map(a => `<button type="button" class="btn btn-gris" style="margin:3px 4px; padding:4px 9px;" onclick="descargarArchivoDirectoCad('${a.id}')">⬇️ ${a.nombre}</button>`).join("");
-                }
-            } catch (e) { }
-        }
-
-        async function responderEcoCad(folioOM, aprobado) {
-            const promptTxt = aprobado
-                ? `✅ APROBAR CAMBIO (ECO) en ${folioOM}\n\nComentario opcional:`
-                : `❌ RECHAZAR / OBJETAR CAMBIO (ECO) en ${folioOM}\n\nEscribe el motivo obligatorio:`;
-            const mensaje = prompt(promptTxt);
-            if (mensaje === null) return;
-            if (!aprobado && mensaje.trim() === "") return alert("⚠️ Debes escribir el motivo del rechazo.");
-
-            mostrarOverlay(true, "Guardando respuesta ECO...");
-            await fetch(API_URL, {
-                method: "POST",
-                body: JSON.stringify({
-                    accion: "responder_eco_departamento",
-                    folioOM: folioOM,
-                    departamento: "CAD",
-                    usuario: usuarioActual,
-                    aprobado: aprobado,
-                    mensaje: mensaje.trim()
-                })
-            });
-            invalidarCacheMemoriaLocal();
-            await inicializarBandejaCad(true);
-            mostrarOverlay(false);
-        }
-
-        async function enviarChatEcoCad(folioOM) {
-            const input = document.getElementById(`msgEco_${folioOM}`);
-            if (!input || !input.value.trim()) return;
-            mostrarOverlay(true, "Enviando duda a Ventas...");
-            await fetch(API_URL, {
-                method: "POST",
-                body: JSON.stringify({
-                    accion: "mensaje_chat_eco",
-                    folioOM: folioOM,
-                    area: "CAD",
-                    usuario: usuarioActual,
-                    mensaje: input.value.trim()
-                })
-            });
-            invalidarCacheMemoriaLocal();
-            await inicializarBandejaCad(true);
-            mostrarOverlay(false);
-        }
-
-        function verBitacoraEcoCad(folioOM) {
-            const o = ordenesCacheCad.find(x => String(x.Folio_OM).trim() === String(folioOM).trim());
-            if (!o) return;
-            const eco = parsearEco(o.Cambios_ECO);
-            if (!eco) return;
-            alert(`💬 BITÁCORA ECO — ${folioOM}\n\n${(eco.chat || []).join("\n")}`);
-        }
-
-        function obtenerEstadoTicket(t) { return String(t.Estado_CAD || t.Estado || "").trim(); }
-        function obtenerDescripcionTicket(t) { return t.Descripcion_Trabajo || t.Descripcion || ""; }
-        function obtenerFechaEntregaTicket(t) {
-            const f = t.Fecha_Entrega || t.Fecha_Entrega_Solicitada || t.Fecha_Entrega_Cliente || "";
-            return String(f).split("T")[0];
-        }
-
-        async function inicializarBandejaCad(forzar = false) {
-            const tbodyOm = document.getElementById("tablaTickets");
-            const tbodyInt = document.getElementById("tablaTicketsInternos");
-            try {
-                const todo = await cargarTodoTaller(forzar);
-                ordenesCacheCad = todo.ordenes || [];
-                llenarSelectoresDisenos(todo.disenos_cad || []);
-                renderizarBannerParoMaquina(todo.tickets_internos_cad || []);
-                renderizarBannerEcoCad(ordenesCacheCad);
-
-                const ordenesConEco = new Set(
-                    ordenesCacheCad
-                        .filter(o => String(o.Estado_General).includes("ECO"))
-                        .map(o => String(o.Folio_OM).trim())
-                );
-
-                listaTicketsOmCache = todo.tickets_cad || [];
-                const pendientes = listaTicketsOmCache.filter(t => {
-                    const est = obtenerEstadoTicket(t);
-                    return est === "Pendiente CAD" || est === "Rechazado por Ing";
-                });
-
-                if (pendientes.length === 0) {
-                    tbodyOm.innerHTML = "<tr><td colspan='9'>✅ No tienes órdenes de maquinado pendientes.</td></tr>";
-                } else {
-                    tbodyOm.innerHTML = "";
-                    pendientes.forEach(t => {
-                        const est = obtenerEstadoTicket(t);
-                        const esRechazo = est === "Rechazado por Ing";
-                        const tieneEco = ordenesConEco.has(String(t.Folio_OM).trim());
-                        const ordenObj = ordenesCacheCad.find(o => String(o.Folio_OM).trim() === String(t.Folio_OM).trim());
-
-                        const clienteTxt = ordenObj ? ordenObj.Cliente : "-";
-                        const cantPiezasTxt = ordenObj ? ordenObj.Cantidad_Piezas : "-";
-                        const descCompleta = ordenObj ? ordenObj.Proyecto_Descripcion : obtenerDescripcionTicket(t);
-                        const fechaEntrega = ordenObj ? String(ordenObj.Fecha_Entrega).split("T")[0] : obtenerFechaEntregaTicket(t);
-                        const disBadge = t.Folio_Diseno ? `<span class="badge bg-pdm">${t.Folio_Diseno}</span>` : "-";
-
-                        const btnBitacora = tieneEco && ordenObj
-                            ? ` <button type="button" class="btn btn-gris" onclick="verBitacoraEcoCad('${t.Folio_OM}')">💬 Bitácora</button>`
-                            : "";
-
-                        const tr = document.createElement("tr");
-                        if (tieneEco) {
-                            tr.style.backgroundColor = "#fee2e2";
-                            tr.style.borderLeft = "5px solid #dc2626";
-                        }
-                        tr.innerHTML = `
-                                <td><strong>${t.ID_Ticket}</strong> ${tieneEco ? '<span style="color:#dc2626;font-weight:bold;">🚨 ECO</span>' : ''}</td>
-                                <td>${t.Folio_OM}</td>
-                                <td><strong>${clienteTxt}</strong></td>
-                                <td style="white-space:pre-wrap;">${descCompleta}</td>
-                                <td><strong style="font-size:14px; color:#1e40af;">${cantPiezasTxt} pzas</strong></td>
-                                <td>${disBadge}</td>
-                                <td>${fechaEntrega}</td>
-                                <td><span class="badge ${esRechazo || tieneEco ? 'bg-rechazado' : 'bg-pendiente'}">${tieneEco ? ordenObj.Estado_General : est}</span></td>
-                                <td style="white-space:nowrap;"><button type="button" class="btn" onclick="abrirTicket('${t.ID_Ticket}')">📂 Abrir Paquete</button>${btnBitacora}</td>
-                            `;
-                        tbodyOm.appendChild(tr);
-                    });
-                }
-
-                listaTicketsIntCache = todo.tickets_internos_cad || [];
-                const activosInt = listaTicketsIntCache.filter(t =>
-                    t.Estado !== "Entregado / Cerrado" && t.Estado !== "Retrabajo Temporal Liberado"
-                );
-
-                if (activosInt.length === 0) {
-                    tbodyInt.innerHTML = "<tr><td colspan='9'>✅ No tienes tickets internos pendientes.</td></tr>";
-                } else {
-                    tbodyInt.innerHTML = "";
-                    activosInt.forEach(t => {
-                        const disBadge = t.Folio_Diseno ? `<span class="badge bg-pdm">${t.Folio_Diseno}</span>` : "-";
-                        const tr = document.createElement("tr");
-                        tr.innerHTML = `
-                                <td><strong>${t.ID_Ticket_Int}</strong></td>
-                                <td>${t.Solicitante}</td>
-                                <td><strong>${t.Titulo_Pieza}</strong></td>
-                                <td>${t.Prioridad === "Urgente" || t.Prioridad === "PARO DE MÁQUINA" ? "🔥 " + t.Prioridad : "Normal"}</td>
-                                <td>${disBadge}</td>
-                                <td>${String(t.Fecha_Solicitada).split("T")[0]}</td>
-                                <td><strong>${String(t.Fecha_Compromiso_CAD).split("T")[0]}</strong></td>
-                                <td><span class="badge bg-pendiente">${t.Estado}</span></td>
-                                <td><button type="button" class="btn" onclick="abrirTicketInterno('${t.ID_Ticket_Int}')">Gestionar</button></td>
-                            `;
-                        tbodyInt.appendChild(tr);
-                    });
-                }
-            } catch (e) {
-                tbodyOm.innerHTML = "<tr><td colspan='9'>⚠️ Error cargando tickets: " + e.message + "</td></tr>";
-                tbodyInt.innerHTML = "<tr><td colspan='9'>⚠️ Error cargando tickets internos: " + e.message + "</td></tr>";
-            }
-        }
-
-        async function abrirTicket(idTicket) {
-            const ticket = listaTicketsOmCache.find(x => String(x.ID_Ticket).trim() === String(idTicket).trim());
-            if (!ticket) return;
-
-            ticketActivo = ticket;
-            const ordenObj = ordenesCacheCad.find(o => String(o.Folio_OM).trim() === String(ticket.Folio_OM).trim());
-
-            document.getElementById("modalPaqueteOm").style.display = "flex";
-            document.getElementById("tituloTicketActivo").textContent = `📦 Paquete Técnico: ${ticket.ID_Ticket} — ${ticket.Folio_OM}`;
-            document.getElementById("selDisenoPdmOm").value = ticket.Folio_Diseno || "";
-            await onCambiarDisenoOm();
-
-            const ficha = document.getElementById("fichaOrdenCad");
-            if (ordenObj) {
-                const matClienteEsSi = String(ordenObj.Material_Cliente || "").trim() === "Sí";
-                const eco = parsearEco(ordenObj.Cambios_ECO);
-                const bloqueEco = eco ? `
-                        <div style="margin-top:10px; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:10px; color:#991b1b; font-size:12px;">
-                            <strong>🚨 Historial de Cambios de Cliente (ECO):</strong>
-                            <pre style="margin:6px 0 0 0; white-space:pre-wrap; font-family:inherit;">${(eco.chat || []).join("\n")}</pre>
-                        </div>` : "";
-
-                ficha.innerHTML = `
-                        <div style="font-size:13px; font-weight:bold; color:#1e40af; margin-bottom:10px;">📋 DATOS COMPLETOS DE LA ORDEN DE MAQUINADO (VENTAS)</div>
-                        <div class="ficha-grid">
-                            <div class="ficha-dato"><span>Cliente</span><strong>${ordenObj.Cliente}</strong></div>
-                            <div class="ficha-dato" style="border-color:#93c5fd; background:#dbeafe;"><span>Cantidad de Piezas</span><strong style="font-size:18px; color:#1d4ed8;">${ordenObj.Cantidad_Piezas} piezas</strong></div>
-                            <div class="ficha-dato"><span>Material en Bruto</span><strong style="color:${matClienteEsSi ? '#15803d' : '#b45309'};">${matClienteEsSi ? '📦 Proporciona el Cliente' : '🛒 Comprar / Revisar Sobrante'}</strong></div>
-                            <div class="ficha-dato"><span>Fecha Entrega Compromiso</span><strong>${String(ordenObj.Fecha_Entrega).split("T")[0]}</strong></div>
-                            <div class="ficha-dato"><span>Ejecutivo Ventas</span><strong>${ordenObj.Usuario_Creador || "-"}</strong></div>
-                        </div>
-                        <div class="ficha-dato">
-                            <span>Descripción Completa del Proyecto / Pieza</span>
-                            <div style="margin-top:4px; font-size:14px; color:#0f172a; white-space:pre-wrap;">${ordenObj.Proyecto_Descripcion}</div>
-                            <div id="archivosVentasFicha_${ordenObj.Folio_OM}" style="margin-top:8px;"></div>
-                        </div>
-                        ${bloqueEco}
-                    `;
-                cargarArchivosCarpetaOM(ordenObj.Folio_OM, `archivosVentasFicha_${ordenObj.Folio_OM}`);
-            } else {
-                ficha.innerHTML = `<strong>Descripción:</strong> ${obtenerDescripcionTicket(ticket)}`;
-            }
-
-            const boxRechazo = document.getElementById("boxRechazo");
-            if (obtenerEstadoTicket(ticket) === "Rechazado por Ing" && ticket.Observaciones_Ing) {
-                boxRechazo.style.display = "block";
-                boxRechazo.innerHTML = `<strong>⚠️ Motivo de Rechazo de Ingeniería:</strong> ${ticket.Observaciones_Ing}`;
-            } else {
-                boxRechazo.style.display = "none";
-            }
-
-            cancelarEdicionCam();
-            cancelarEdicionReq();
-            await cargarDetallesOM(false);
-        }
-
-        function actualizarSelectorMaterialesEnPasos(reqs) {
-            reqsOrdenActivaCache = reqs || [];
-            const sel = document.getElementById("camReqMaterial");
-            const valPrev = sel.value;
-            sel.innerHTML = `<option value="">-- Pieza del paso anterior / Sin material nuevo --</option>` +
-                reqsOrdenActivaCache.map(r => `<option value="${r.ID_Req}">${r.ID_Req}: ${r.Material} (${r.Medidas_Bruto} - ${r.Cantidad} pzas)</option>`).join("");
-            sel.value = valPrev;
-        }
-
-        async function cargarDetallesOM(forzar = true) {
-            const todo = await cargarTodoTaller(forzar);
-            const pasos = (todo.operaciones_cam || []).filter(p => p.Folio_OM === ticketActivo.Folio_OM);
-            const reqs = (todo.requisiciones || []).filter(r => r.Folio_OM === ticketActivo.Folio_OM);
-
-            actualizarSelectorMaterialesEnPasos(reqs);
-
-            const tbodyReq = document.getElementById("tablaReq");
-            tbodyReq.innerHTML = reqs.length ? "" : "<tr><td colspan='7'>Sin requisiciones de material aún.</td></tr>";
-            reqs.forEach(r => {
-                tbodyReq.innerHTML += `<tr>
-                        <td><strong>${r.ID_Req}</strong></td>
-                        <td>${r.Material}</td>
-                        <td>${r.Medidas_Bruto}</td>
-                        <td>${r.Cantidad}</td>
-                        <td>${r.Estado_Material}</td>
-                        <td>${r.Comentarios || ""}</td>
-                        <td style="white-space:nowrap;">
-                            <button type="button" class="btn btn-naranja" onclick='prepararEdicionReq(${JSON.stringify(r)})'>✏️</button>
-                            <button type="button" class="btn btn-rojo" onclick="eliminarReq('${r.ID_Req}')">🗑️</button>
-                        </td>
-                    </tr>`;
-            });
-
-            const tbodyCam = document.getElementById("tablaPasosCam");
-            tbodyCam.innerHTML = pasos.length ? "" : "<tr><td colspan='9'>Sin pasos registrados aún.</td></tr>";
-            pasos.forEach(p => {
-                const tipoOp = p.Tipo_Operacion || "CNC";
-                let claseTipo = "bg-cnc";
-                let iconoTipo = "🖥️ CNC";
-                if (tipoOp === "Convencional") { claseTipo = "bg-conv"; iconoTipo = "⚙️ Convencional"; }
-                if (tipoOp === "Manual") { claseTipo = "bg-man"; iconoTipo = "🔧 Manual"; }
-
-                const reqObj = reqs.find(x => String(x.ID_Req).trim() === String(p.ID_Req_Material || "").trim());
-                const matBadge = reqObj
-                    ? `<span class="badge" style="background:#fef3c7; color:#92400e;">📦 ${reqObj.ID_Req}: ${reqObj.Material}</span>`
-                    : `<span style="color:#64748b; font-size:12px;">Paso anterior</span>`;
-
-                const btnDoc1 = p.Archivo_Hoja_Taller
-                    ? `<button type="button" class="btn btn-gris" onclick="descargarPorUrlDrive('${p.Archivo_Hoja_Taller}')">${tipoOp === 'CNC' ? '📄 Descargar Hoja' : '📐 Descargar Plano/Ref'}</button>`
-                    : `<span style="color:#94a3b8; font-size:12px;">Sin archivo</span>`;
-
-                const btnDoc2 = (tipoOp === "CNC" && p.Archivo_Programa_NC)
-                    ? `<button type="button" class="btn btn-gris" onclick="descargarPorUrlDrive('${p.Archivo_Programa_NC}')">⚙️ Descargar NC</button>`
-                    : `<span style="color:#94a3b8; font-size:12px;">N/A</span>`;
-
-                tbodyCam.innerHTML += `<tr>
-                        <td><span class="badge ${claseTipo}">${iconoTipo}</span></td>
-                        <td>${p.Pieza}</td>
-                        <td>Paso ${p.Numero_Paso}</td>
-                        <td>${matBadge}</td>
-                        <td>${btnDoc1}</td>
-                        <td>${btnDoc2}</td>
-                        <td>${p.Tiempo_Estimado_Min} min</td>
-                        <td>${p.Comentarios || ""}</td>
-                        <td style="white-space:nowrap;">
-                            <button type="button" class="btn btn-naranja" onclick='prepararEdicionCam(${JSON.stringify(p)})'>✏️</button>
-                            <button type="button" class="btn btn-rojo" onclick="eliminarPasoCam('${p.ID_Paso}')">🗑️</button>
-                        </td>
-                    </tr>`;
-            });
-        }
-
-        async function descargarPorUrlDrive(url) {
-            const match = String(url || "").match(/[-\w]{25,}/);
-            if (!match) return alert("⚠️ Archivo no disponible.");
-            await descargarArchivoDirectoCad(match[0]);
-        }
-
-        async function descargarArchivoDirectoCad(fileId) {
-            mostrarOverlay(true, "⬇️ Descargando archivo...");
-            try {
-                const res = await fetch(API_URL, {
-                    method: "POST",
-                    body: JSON.stringify({ accion: "descargar_archivo_drive", fileId: fileId })
-                });
-                const data = await res.json();
-                if (!data.exito) throw new Error(data.error);
-
-                const byteChars = atob(data.base64);
-                const byteNums = new Array(byteChars.length);
-                for (let i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
-                const blob = new Blob([new Uint8Array(byteNums)], { type: data.tipo });
-
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = data.nombre;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                URL.revokeObjectURL(url);
-            } catch (e) {
-                alert("⚠️ Error al descargar archivo: " + e.message);
-            } finally {
-                mostrarOverlay(false);
-            }
-        }
-
-        function prepararEdicionCam(p) {
-            document.getElementById("editCamId").value = p.ID_Paso;
-            document.getElementById("camTipoOp").value = p.Tipo_Operacion || "CNC";
-            document.getElementById("camPieza").value = p.Pieza;
-            document.getElementById("camPaso").value = p.Numero_Paso;
-            document.getElementById("camReqMaterial").value = p.ID_Req_Material || "";
-            document.getElementById("camTiempo").value = p.Tiempo_Estimado_Min;
-            document.getElementById("camComentarios").value = p.Comentarios || "";
-            document.getElementById("btnGuardarCam").textContent = "💾 Actualizar";
-            document.getElementById("btnGuardarCam").className = "btn btn-naranja";
-            document.getElementById("btnCancelarCam").style.display = "inline-block";
-            actualizarModoInputsCam();
-        }
-
-        function cancelarEdicionCam() {
-            document.getElementById("formCam").reset();
-            document.getElementById("editCamId").value = "";
-            document.getElementById("camTipoOp").value = "CNC";
-            document.getElementById("btnGuardarCam").textContent = "➕ Agregar Paso";
-            document.getElementById("btnGuardarCam").className = "btn";
-            document.getElementById("btnCancelarCam").style.display = "none";
-            actualizarModoInputsCam();
-        }
-
-        document.getElementById("formCam").addEventListener("submit", async function (e) {
-            e.preventDefault();
-            const btn = document.getElementById("btnGuardarCam");
-            btn.disabled = true;
-            mostrarOverlay(true, "Guardando paso...");
-
-            const idEditar = document.getElementById("editCamId").value;
-            const tipoOp = document.getElementById("camTipoOp").value;
-            const folioDis = document.getElementById("selDisenoPdmOm").value;
-
-            if (!folioDis) {
-                mostrarOverlay(false);
-                btn.disabled = false;
-                return alert("⚠️ Selecciona arriba un Diseño PDM (DIS-XXX) primero.");
-            }
-
-            const urlDoc1Sel = document.getElementById("selCamHtmlPdm").value;
-            const urlDoc2Sel = tipoOp === "CNC" ? document.getElementById("selCamNcPdm").value : "";
-
-            try {
-                const payload = {
-                    accion: idEditar ? "editar_paso_cam" : "agregar_paso_cam_archivo",
-                    idPaso: idEditar,
-                    folioOM: ticketActivo.Folio_OM,
-                    tipoOperacion: tipoOp,
-                    idReqMaterial: document.getElementById("camReqMaterial").value,
-                    pieza: document.getElementById("camPieza").value.trim(),
-                    numPaso: document.getElementById("camPaso").value,
-                    tiempoEst: document.getElementById("camTiempo").value,
-                    comentarios: document.getElementById("camComentarios").value.trim(),
-                    urlHtmlExistente: urlDoc1Sel || null,
-                    urlNcExistente: tipoOp === "CNC" ? (urlDoc2Sel || null) : null,
-                    limpiarNc: tipoOp !== "CNC"
-                };
-                const res = await fetch(API_URL, { method: "POST", body: JSON.stringify(payload) });
-                const data = await res.json();
-                if (!data.exito) alert("❌ Error: " + data.error);
-                cancelarEdicionCam();
-                invalidarCacheMemoriaLocal();
-                await cargarDetallesOM(true);
-            } catch (err) {
-                alert("⚠️ Error: " + err.message);
-            } finally {
-                mostrarOverlay(false);
-                btn.disabled = false;
-            }
-        });
-
-        async function eliminarPasoCam(idPaso) {
-            if (!confirm("¿Eliminar este paso de la secuencia?")) return;
-            mostrarOverlay(true, "Eliminando paso...");
-            await fetch(API_URL, {
-                method: "POST",
-                body: JSON.stringify({ accion: "eliminar_paso_cam", idPaso, preservarArchivosPdm: true })
-            });
-            invalidarCacheMemoriaLocal();
-            await cargarDetallesOM(true);
-            mostrarOverlay(false);
-        }
-
-        function prepararEdicionReq(r) {
-            document.getElementById("editReqId").value = r.ID_Req;
-            document.getElementById("reqMaterial").value = r.Material;
-            document.getElementById("reqMedidas").value = r.Medidas_Bruto;
-            document.getElementById("reqCantidad").value = r.Cantidad;
-            document.getElementById("reqComentarios").value = r.Comentarios || "";
-            document.getElementById("btnGuardarReq").textContent = "💾 Actualizar";
-            document.getElementById("btnGuardarReq").className = "btn btn-verde";
-            document.getElementById("btnCancelarReq").style.display = "inline-block";
-        }
-
-        function cancelarEdicionReq() {
-            document.getElementById("formReq").reset();
-            document.getElementById("editReqId").value = "";
-            document.getElementById("btnGuardarReq").textContent = "➕ Pedir Material";
-            document.getElementById("btnGuardarReq").className = "btn btn-naranja";
-            document.getElementById("btnCancelarReq").style.display = "none";
-        }
-
-        document.getElementById("formReq").addEventListener("submit", async function (e) {
-            e.preventDefault();
-            const btn = document.getElementById("btnGuardarReq");
-            btn.disabled = true;
-            mostrarOverlay(true, "Guardando requisición...");
-            const idEditar = document.getElementById("editReqId").value;
-
-            const res = await fetch(API_URL, {
-                method: "POST",
-                body: JSON.stringify({
-                    accion: idEditar ? "editar_requisicion" : "agregar_requisicion",
-                    idReq: idEditar,
-                    folioOM: ticketActivo.Folio_OM,
-                    material: document.getElementById("reqMaterial").value.trim(),
-                    medidas: document.getElementById("reqMedidas").value.trim(),
-                    cantidad: document.getElementById("reqCantidad").value,
-                    comentarios: document.getElementById("reqComentarios").value.trim()
-                })
-            });
-            const data = await res.json();
-            if (!data.exito) alert("❌ " + data.error);
-            cancelarEdicionReq();
-            invalidarCacheMemoriaLocal();
-            await cargarDetallesOM(true);
-            mostrarOverlay(false);
-            btn.disabled = false;
-        });
-
-        async function eliminarReq(idReq) {
-            if (!confirm("¿Eliminar esta requisición de material?")) return;
-            mostrarOverlay(true, "Eliminando requisición...");
-            const res = await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "eliminar_requisicion", idReq }) });
-            const data = await res.json();
-            if (!data.exito) alert("❌ " + data.error);
-            invalidarCacheMemoriaLocal();
-            await cargarDetallesOM(true);
-            mostrarOverlay(false);
-        }
-
-        async function guardarBorradorPaquete() {
-            if (!ticketActivo) return;
-            const folioDiseno = document.getElementById("selDisenoPdmOm").value;
-
-            mostrarOverlay(true, "💾 Guardando progreso...");
-            try {
-                await fetch(API_URL, {
-                    method: "POST",
-                    body: JSON.stringify({
-                        accion: "vincular_diseno_ticket",
-                        tipoTicket: "om",
-                        idTicket: ticketActivo.ID_Ticket,
-                        folioDiseno: folioDiseno
-                    })
-                });
-
-                ticketActivo.Folio_Diseno = folioDiseno;
-                invalidarCacheMemoriaLocal();
-                await inicializarBandejaCad(true);
-                mostrarOverlay(false);
-                alert(`💾 Progreso guardado en ${ticketActivo.ID_Ticket}.`);
-            } catch (e) {
-                mostrarOverlay(false);
-                alert("⚠️ Error guardando borrador: " + e.message);
-            }
-        }
-
-        async function limpiarTodoPaquete() {
-            if (!ticketActivo) return;
-            if (!confirm(`⚠️ ¿Seguro que deseas LIMPIAR TODO el paquete de ${ticketActivo.Folio_OM}?`)) return;
-
-            mostrarOverlay(true, "🧹 Limpiando paquete...");
-            try {
-                const res = await fetch(API_URL, {
-                    method: "POST",
-                    body: JSON.stringify({
-                        accion: "limpiar_paquete_cad",
-                        idTicket: ticketActivo.ID_Ticket,
-                        folioOM: ticketActivo.Folio_OM
-                    })
-                });
-                const data = await res.json();
-                if (!data.exito) throw new Error(data.error);
-
-                document.getElementById("selDisenoPdmOm").value = "";
-                ticketActivo.Folio_Diseno = "";
-                await onCambiarDisenoOm();
-                cancelarEdicionCam();
-                cancelarEdicionReq();
-                invalidarCacheMemoriaLocal();
-                await cargarDetallesOM(true);
-                await inicializarBandejaCad(true);
-                mostrarOverlay(false);
-                alert(`🧹 Paquete ${ticketActivo.Folio_OM} limpiado por completo.`);
-            } catch (e) {
-                mostrarOverlay(false);
-                alert("⚠️ Error limpiando paquete: " + e.message);
-            }
-        }
-
-        function cerrarPanelPaquete() {
-            document.getElementById("modalPaqueteOm").style.display = "none";
-            ticketActivo = null;
-        }
-
-        async function enviarPaqueteAIngenieria() {
-            const folioDiseno = document.getElementById("selDisenoPdmOm").value;
-            if (!folioDiseno) {
-                return alert("⚠️ Vincula primero un Diseño PDM (DIS-XXX) en la sección 1 antes de enviar a Ingeniería.");
-            }
-
-            if (!confirm(`¿Confirmas enviar definitivamente el paquete ${ticketActivo.Folio_OM} vinculado a ${folioDiseno} hacia Ingeniería?`)) return;
-
-            const btn = document.getElementById("btnEnviarIng");
-            btn.disabled = true;
-
-            try {
-                mostrarOverlay(true, "⏳ Enviando paquete definitivo a Ingeniería...");
-                await fetch(API_URL, {
-                    method: "POST",
-                    body: JSON.stringify({
-                        accion: "finalizar_envio_ingenieria",
-                        idTicket: ticketActivo.ID_Ticket,
-                        folioOM: ticketActivo.Folio_OM,
-                        folioDiseno: folioDiseno
-                    })
-                });
-
-                alert(`✅ Paquete ${ticketActivo.Folio_OM} enviado a Ingeniería.`);
-                cerrarPanelPaquete();
-                invalidarCacheMemoriaLocal();
-                await inicializarBandejaCad(true);
-            } catch (e) {
-                alert("⚠️ Error al enviar paquete: " + e.message);
-            } finally {
-                mostrarOverlay(false);
-                btn.disabled = false;
-            }
-        }
-
-        async function abrirTicketInterno(idTicketInt) {
-            const t = listaTicketsIntCache.find(x => String(x.ID_Ticket_Int).trim() === String(idTicketInt).trim());
-            if (!t) return;
-
-            ticketInternoActivo = t;
-            document.getElementById("modalTicketInterno").style.display = "flex";
-            document.getElementById("tituloTckInt").textContent = `${t.ID_Ticket_Int} — ${t.Titulo_Pieza} (Solicitado por: ${t.Solicitante})`;
-            document.getElementById("selDisenoPdmInt").value = t.Folio_Diseno || "";
-            document.getElementById("descTckInt").innerHTML = `
-                    <strong>Requerimiento:</strong> ${t.Descripcion} <br>
-                    <strong>Fecha solicitada:</strong> ${String(t.Fecha_Solicitada).split("T")[0]}
-                    <div id="listaArchivosTckIntCad" style="margin-top:10px; padding-top:8px; border-top:1px dashed #5eead4;">⏳ Buscando archivos adjuntos...</div>
-                `;
-            document.getElementById("chatTckInt").textContent = t.Bitacora_Chat || "";
-            document.getElementById("txtNuevaFechaCad").value = String(t.Fecha_Solicitada).split("T")[0];
-
-            try {
-                const res = await fetch(API_URL, {
-                    method: "POST",
-                    body: JSON.stringify({ accion: "listar_archivos_carpeta", folioOM: t.ID_Ticket_Int })
-                });
-                const data = await res.json();
-                const contArch = document.getElementById("listaArchivosTckIntCad");
-                if (!data.exito || !data.archivos || data.archivos.length === 0) {
-                    contArch.innerHTML = "<strong>Archivos adjuntos:</strong> Ninguno.";
-                } else {
-                    contArch.innerHTML = "<strong>📁 Archivos del ticket (Descarga directa):</strong><br>" +
-                        data.archivos.map(a => `<button type="button" class="btn btn-gris" style="margin:4px 6px 0 0;" onclick="descargarArchivoDirectoCad('${a.id}')">⬇️ ${a.nombre} (${a.carpeta})</button>`).join("");
-                }
-            } catch (e) { }
-        }
-
-        function toggleNuevaFechaCad() {
-            const tipo = document.getElementById("selTipoFechaCad").value;
-            document.getElementById("divNuevaFechaCad").style.display = tipo === "reprogramar" ? "block" : "none";
-        }
-
-        async function guardarRespuestaTicketInterno() {
-            if (!ticketInternoActivo) return;
-            const tipo = document.getElementById("selTipoFechaCad").value;
-            const msg = document.getElementById("txtMsgCadInt").value.trim();
-            const folioDisenoInt = document.getElementById("selDisenoPdmInt").value;
-            if (!msg) return alert("⚠️ Escribe un mensaje o confirmación para el solicitante.");
-
-            let fechaCompromiso = String(ticketInternoActivo.Fecha_Solicitada).split("T")[0];
-            let nuevoEstado = "Fecha Confirmada por CAD";
-
-            if (tipo === "reprogramar") {
-                fechaCompromiso = document.getElementById("txtNuevaFechaCad").value;
-                if (!fechaCompromiso) return alert("⚠️ Selecciona la nueva fecha compromiso.");
-                nuevoEstado = "Reprogramado por CAD";
-            } else if (tipo === "entregado") {
-                fechaCompromiso = String(ticketInternoActivo.Fecha_Compromiso_CAD).split("T")[0];
-                nuevoEstado = "Entregado / Cerrado";
-            }
-
-            const btn = document.getElementById("btnResponderTckInt");
-            btn.disabled = true;
-            mostrarOverlay(true, "Guardando respuesta...");
-
-            try {
-                const archivos = document.getElementById("archivosEntregablesInt").files;
-                for (let i = 0; i < archivos.length; i++) {
-                    mostrarOverlay(true, `Subiendo entregable ${i + 1} de ${archivos.length}...`);
-                    const fileObj = await archivoABase64(archivos[i]);
-                    await fetch(API_URL, {
-                        method: "POST",
-                        body: JSON.stringify({
-                            accion: "subir_archivo_diseno_individual",
-                            folioOM: ticketInternoActivo.ID_Ticket_Int,
-                            subcarpeta: "Entregables_CAD",
-                            archivo: fileObj
-                        })
-                    });
-                }
-
-                const res = await fetch(API_URL, {
-                    method: "POST",
-                    body: JSON.stringify({
-                        accion: "responder_ticket_interno_cad",
-                        idTicket: ticketInternoActivo.ID_Ticket_Int,
-                        usuario: usuarioActual,
-                        mensaje: `${msg}${folioDisenoInt ? ` [Diseño PDM: ${folioDisenoInt}]` : ""} [Fecha compromiso: ${fechaCompromiso}]`,
-                        fechaCompromiso: fechaCompromiso,
-                        nuevoEstado: nuevoEstado,
-                        folioDiseno: folioDisenoInt
-                    })
-                });
-                const data = await res.json();
-                if (data.exito) {
-                    alert("✅ Respuesta y vinculación guardadas.");
-                    document.getElementById("txtMsgCadInt").value = "";
-                    document.getElementById("archivosEntregablesInt").value = "";
-                    document.getElementById("modalTicketInterno").style.display = "none";
-                    invalidarCacheMemoriaLocal();
-                    await inicializarBandejaCad(true);
-                }
-            } catch (e) {
-                alert("⚠️ Error: " + e.message);
-            } finally {
-                mostrarOverlay(false);
-                btn.disabled = false;
-            }
-        }
-
-        inicializarBandejaCad(false);
-    </script>
+    <script src="cad.js"></script>
 </body>
 </html>
