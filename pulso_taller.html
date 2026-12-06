@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <title>Pulso Operativo en Vivo - Control de Taller</title>
+    <title>Monitor Dinámico en Vivo - Control de Taller</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script>
         const sesion = sessionStorage.getItem("sesionTaller");
@@ -53,7 +53,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 14px;
+            margin-bottom: 16px;
             flex-wrap: wrap;
             gap: 10px;
         }
@@ -65,112 +65,135 @@
             font-size: 12px;
             font-weight: 800;
             color: #4ade80;
-            background: rgba(22, 163, 74, 0.2);
-            border: 1px solid #22c55e;
+            background: rgba(34, 197, 94, 0.14);
             padding: 5px 12px;
             border-radius: 20px;
+            border: 1px solid rgba(34, 197, 94, 0.35);
         }
 
-        .pulso-dot {
-            width: 9px;
-            height: 9px;
-            background: #22c55e;
+        .dot-live {
+            width: 8px;
+            height: 8px;
+            background: #4ade80;
             border-radius: 50%;
-            animation: latidoPulso 1.1s infinite;
+            animation: pulsoLive 1.4s infinite;
         }
 
-        @keyframes latidoPulso {
+        @keyframes pulsoLive {
             0% {
-                transform: scale(0.95);
-                box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.8);
+                opacity: 1;
+                transform: scale(1);
             }
 
-            70% {
-                transform: scale(1.15);
-                box-shadow: 0 0 0 9px rgba(34, 197, 94, 0);
+            50% {
+                opacity: 0.35;
+                transform: scale(1.4);
             }
 
             100% {
-                transform: scale(0.95);
-                box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+                opacity: 1;
+                transform: scale(1);
             }
         }
-        /* TARJETAS VERDES DE MÁQUINAS CORRIENDO AHORA MISMO */
-        .grid-activas {
+
+        .pulso-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-            gap: 12px;
-            margin-bottom: 20px;
+            grid-template-columns: 1.55fr 1fr;
+            gap: 16px;
         }
 
-        .card-maquina-viva {
-            background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%);
-            border: 2px solid #22c55e;
-            border-radius: 12px;
-            padding: 14px;
-            box-shadow: 0 0 18px rgba(34, 197, 94, 0.25);
+        @media (max-width: 960px) {
+            .pulso-grid {
+                grid-template-columns: 1fr;
+            }
         }
 
-        .reloj-ot-vivo {
-            font-family: monospace;
-            font-size: 20px;
-            font-weight: 800;
-            color: #4ade80;
-        }
-
-        .card {
+        .pulso-card {
             background: #1e293b;
             border: 1px solid #334155;
-            border-radius: 14px;
-            padding: 20px;
-            margin-bottom: 20px;
+            border-radius: 12px;
+            padding: 18px;
         }
 
-        .kpi-strip {
+            .pulso-card h4 {
+                margin: 0 0 12px 0;
+                font-size: 14px;
+                color: #cbd5e1;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+
+        .kpis-mini {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-            gap: 12px;
-            margin-bottom: 18px;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 14px;
         }
 
-        .kpi-item {
+        .kpi-mini-box {
             background: #0f172a;
             border: 1px solid #334155;
-            border-radius: 10px;
-            padding: 12px;
-            border-left: 4px solid #38bdf8;
-        }
-
-        .kpi-lbl {
-            font-size: 11px;
-            color: #94a3b8;
-            font-weight: 700;
-            text-transform: uppercase;
-        }
-
-        .kpi-val {
-            font-size: 22px;
-            font-weight: 800;
-            color: #f8fafc;
-            margin-top: 3px;
-        }
-
-        .chart-box {
-            position: relative;
-            height: 240px;
-            width: 100%;
-            background: #0f172a;
-            border-radius: 10px;
+            border-radius: 8px;
             padding: 10px;
-            border: 1px solid #334155;
+            text-align: center;
         }
 
-        .lista-progreso {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-            gap: 12px;
-            max-height: 460px;
+            .kpi-mini-box .num {
+                font-size: 22px;
+                font-weight: 800;
+                color: #38bdf8;
+            }
+
+            .kpi-mini-box .lbl {
+                font-size: 11px;
+                color: #94a3b8;
+            }
+
+        .lista-vivo {
+            max-height: 290px;
             overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .item-vivo {
+            background: #0f172a;
+            border-left: 4px solid #22c55e;
+            padding: 10px 12px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+            .item-vivo.pausa {
+                border-left-color: #f59e0b;
+            }
+
+        .reloj-live-card {
+            font-family: monospace;
+            font-size: 15px;
+            font-weight: 800;
+            color: #4ade80;
+            background: rgba(34, 197, 94, 0.14);
+            padding: 4px 10px;
+            border-radius: 6px;
+            white-space: nowrap;
+        }
+
+            .reloj-live-card.pausa {
+                color: #fbbf24;
+                background: rgba(245, 158, 11, 0.14);
+            }
+
+        .grid-progreso-om {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+            gap: 12px;
+            margin-top: 12px;
         }
 
         .om-prog-card {
@@ -182,8 +205,8 @@
 
         .barra-bg {
             width: 100%;
-            height: 10px;
-            background: #334155;
+            height: 8px;
+            background: #1e293b;
             border-radius: 99px;
             overflow: hidden;
             margin-top: 8px;
@@ -191,6 +214,7 @@
 
         .barra-fill {
             height: 100%;
+            background: linear-gradient(90deg, #38bdf8, #22c55e);
             border-radius: 99px;
             transition: width 0.5s ease;
         }
@@ -199,232 +223,207 @@
 <body>
 
     <div class="navbar">
-        <h2>📈 Monitor Dinámico del Taller en Vivo</h2>
+        <h2>📈 Monitor Dinámico en Vivo — Pulso Operativo del Taller</h2>
         <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
     </div>
 
     <div class="contenedor">
-        <!-- 1. MÁQUINAS Y OTs EJECUTÁNDOSE EN TIEMPO REAL -->
         <div class="pulso-header">
-            <h3 style="margin:0; color:#4ade80;">⚡ 1. Órdenes de Trabajo Ejecutándose Ahora Mismo en Piso</h3>
-            <span class="pulso-live"><span class="pulso-dot"></span> EN VIVO — ACTUALIZACIÓN AUTOMÁTICA</span>
-        </div>
-        <div class="grid-activas" id="gridMaquinasActivas">
-            <div style="color:#94a3b8; font-size:13px;">⏳ Consultando máquinas en ejecución...</div>
+            <div style="font-size:15px; font-weight:800; color:#e2e8f0;">
+                Estado en Tiempo Real de Máquinas, Operadores y Órdenes Abiertas
+            </div>
+            <div class="pulso-live"><span class="dot-live"></span> EN VIVO — ACTUALIZACIÓN AUTOMÁTICA</div>
         </div>
 
-        <!-- 2. ELECTROCARDIOGRAMA / PULSO DE ACTIVIDAD EN TIEMPO REAL -->
-        <div class="card">
-            <h3 style="margin:0 0 12px 0; color:#38bdf8;">📊 2. Pulso Dinámico de Actividad en Planta (Latido en Tiempo Real)</h3>
-            <div class="kpi-strip" id="pulsoKpiStrip"></div>
-            <div class="chart-box">
-                <canvas id="graficaPulsoTaller"></canvas>
+        <div class="pulso-grid">
+            <div class="pulso-card">
+                <h4>
+                    <span>📊 Carga y Producción Semanal (Minutos Plan vs Real)</span>
+                    <span id="lblSemanaPulso" style="font-size:11.5px; color:#38bdf8;"></span>
+                </h4>
+                <div class="kpis-mini">
+                    <div class="kpi-mini-box"><div class="num" id="kpiPulsoCorriendo">0</div><div class="lbl">Corriendo Ahora</div></div>
+                    <div class="kpi-mini-box"><div class="num" id="kpiPulsoTerminadas" style="color:#4ade80;">0</div><div class="lbl">OTs Terminadas</div></div>
+                    <div class="kpi-mini-box"><div class="num" id="kpiPulsoEfic" style="color:#fbbf24;">100%</div><div class="lbl">Eficiencia Global</div></div>
+                </div>
+                <div style="height:220px;"><canvas id="graficaPulsoTaller"></canvas></div>
+            </div>
+
+            <div class="pulso-card">
+                <h4><span>⚙️ Máquinas y Operadores Activos Ahora</span></h4>
+                <div id="listaMaquinasVivo" class="lista-vivo">
+                    <div style="color:#64748b; font-size:13px;">Sincronizando pulso...</div>
+                </div>
             </div>
         </div>
 
-        <!-- 3. AVANCE POR ORDEN ABIERTA -->
-        <div class="card">
-            <h3 style="margin:0 0 12px 0; color:#f8fafc;">📦 3. Avance Operativo por Cada Orden Abierta</h3>
-            <div class="lista-progreso" id="listaAvanceOrdenes"></div>
+        <div class="pulso-card" style="margin-top:18px;">
+            <h4><span>📦 Avance por Orden Abierta en Planta</span></h4>
+            <div id="gridProgresoOrdenes" class="grid-progreso-om"></div>
         </div>
     </div>
 
     <script src="config.js"></script>
     <script>
-        let chartPulsoInstance = null;
-        let dataTallerCache = null;
-        let historialLatidos = [];
-        let etiquetasLatidos = [];
+        let chartPulso = null;
+        let cacheUltimoTodo = null;
 
-        function calcularPorcentajeAvanceOM(om, todo) {
-            const est = String(om.Estado_General || "").trim();
-            if (est.includes("CANCELADA")) return { pct: 0, texto: "Cancelada", color: "#64748b" };
-            if (est.includes("Terminado") || est.includes("Aprobado Calidad")) {
-                return { pct: 100, texto: "100% — Terminado y Liberado", color: "#22c55e" };
-            }
-            const ots = (todo.ordenes_trabajo || []).filter(x => String(x.Folio_OM).trim() === String(om.Folio_OM).trim() && x.Estado_OT !== "Cancelada");
-            const corriendo = ots.some(x => x.Estado_OT === "En Curso");
-
-            if (ots.length > 0) {
-                const terminadas = ots.filter(x => x.Estado_OT === "Terminada").length;
-                const enCurso = ots.filter(x => x.Estado_OT === "En Curso").length;
-                const pctProd = Math.round(((terminadas + enCurso * 0.5) / ots.length) * 35);
-                const pctTotal = Math.min(90, 55 + pctProd);
-                return {
-                    pct: pctTotal,
-                    texto: corriendo ? `${pctTotal}% — ⚙️ EJECUTANDO EN MÁQUINA (${terminadas}/${ots.length} OTs)` : `${pctTotal}% — En Piso (${terminadas}/${ots.length} OTs)`,
-                    color: corriendo ? "#22c55e" : "#38bdf8"
-                };
-            }
-            if (est.includes("Planeación")) return { pct: 45, texto: "45% — En Planeación / Rack", color: "#38bdf8" };
-            if (est.includes("Ingeniería")) return { pct: 30, texto: "30% — En Revisión Ingeniería", color: "#a855f7" };
-            return { pct: 15, texto: "15% — En Diseño CAD/CAM", color: "#f59e0b" };
+        function formatearSegundosPulso(segTot) {
+            const h = Math.floor(segTot / 3600);
+            const m = Math.floor((segTot % 3600) / 60);
+            const s = segTot % 60;
+            return h > 0
+                ? `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+                : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
         }
 
-        function formatearSeg(s) {
-            const h = Math.floor(s / 3600);
-            const m = Math.floor((s % 3600) / 60);
-            const sec = s % 60;
-            return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
-        }
+        function renderizarPulsoEnVivo(todo) {
+            if (!todo) return;
+            cacheUltimoTodo = todo;
 
-        function renderizarTarjetasActivas() {
-            if (!dataTallerCache) return;
-            const corriendo = (dataTallerCache.ordenes_trabajo || []).filter(x => x.Estado_OT === "En Curso");
-            const grid = document.getElementById("gridMaquinasActivas");
+            const ots = (todo.ordenes_trabajo || []).filter(x => x.Estado_OT !== "Cancelada");
+            const ordenes = (todo.ordenes || []).filter(o => !String(o.Estado_General || "").includes("CANCELADA"));
 
-            if (corriendo.length === 0) {
-                grid.innerHTML = `<div style="background:#1e293b; border:1px dashed #475569; padding:16px; border-radius:10px; color:#94a3b8; grid-column:1 / -1;">
-                            ⏸️ Ninguna Orden de Trabajo está corriendo en este instante. Cuando un operador escanee una OT en Producción aparecerá aquí en verde pulsando en vivo.
-                        </div>`;
-                return;
-            }
+            const corriendo = ots.filter(x => x.Estado_OT === "En Curso");
+            const pausadas = ots.filter(x => x.Estado_OT === "Pausada");
+            const terminadas = ots.filter(x => x.Estado_OT === "Terminada");
 
-            grid.innerHTML = corriendo.map(ot => {
-                let seg = Number(ot.Tiempo_Real_Seg || 0);
-                if (ot.Fecha_Inicio_Real) {
-                    const ms = new Date(String(ot.Fecha_Inicio_Real).replace(" ", "T")).getTime();
-                    if (!isNaN(ms)) seg += Math.max(0, Math.floor((Date.now() - ms) / 1000));
-                }
-                return `
-                            <div class="card-maquina-viva">
-                                <div style="display:flex; justify-content:space-between; align-items:center;">
-                                    <span style="font-size:11px; font-weight:800; color:#4ade80;">🟢 EJECUTANDO EN VIVO</span>
-                                    <span style="font-size:12px; font-weight:bold; color:#cbd5e1;">${ot.ID_OT}</span>
-                                </div>
-                                <div style="font-size:15px; font-weight:800; margin:6px 0 2px 0;">${ot.Maquina_Asignada} — ${ot.Operario_Asignado}</div>
-                                <div style="font-size:12.5px; color:#a7f3d0; margin-bottom:8px;">${ot.Folio_OM} | Paso ${ot.Numero_Paso}: ${ot.Pieza}</div>
-                                <div class="reloj-ot-vivo">⏱️ ${formatearSeg(seg)}</div>
-                            </div>
-                        `;
-            }).join("");
-        }
+            document.getElementById("kpiPulsoCorriendo").textContent = corriendo.length;
+            document.getElementById("kpiPulsoTerminadas").textContent = terminadas.length;
 
-        function actualizarLatidoGrafica() {
-            if (!dataTallerCache) return;
-            const corriendo = (dataTallerCache.ordenes_trabajo || []).filter(x => x.Estado_OT === "En Curso");
-            const ahora = new Date();
-            const horaStr = ahora.toTimeString().slice(0, 8);
+            let sumPlan = 0, sumReal = 0;
+            terminadas.forEach(x => {
+                sumPlan += Number(x.Tiempo_Est_Total_Min || 0);
+                sumReal += Math.max(1, Math.round(Number(x.Tiempo_Real_Seg || 0) / 60));
+            });
+            const efic = sumReal > 0 ? Math.round((sumPlan / sumReal) * 100) : 100;
+            document.getElementById("kpiPulsoEfic").textContent = `${efic}%`;
 
-            // Pulso dinámico: base según máquinas activas + oscilación suave de ritmo en vivo
-            const baseActividad = corriendo.length * 25;
-            const pulsoVivo = corriendo.length > 0
-                ? baseActividad + Math.round(8 + Math.sin(Date.now() / 900) * 6 + Math.random() * 5)
-                : 0;
-
-            etiquetasLatidos.push(horaStr);
-            historialLatidos.push(pulsoVivo);
-            if (etiquetasLatidos.length > 30) {
-                etiquetasLatidos.shift();
-                historialLatidos.shift();
-            }
-
-            const ctx = document.getElementById("graficaPulsoTaller");
-            if (!chartPulsoInstance) {
-                chartPulsoInstance = new Chart(ctx, {
-                    type: "line",
-                    data: {
-                        labels: etiquetasLatidos,
-                        datasets: [{
-                            label: "Índice de Actividad en Planta (Tiempo Real)",
-                            data: historialLatidos,
-                            borderColor: "#22c55e",
-                            backgroundColor: "rgba(34, 197, 94, 0.18)",
-                            fill: true,
-                            tension: 0.38,
-                            borderWidth: 3,
-                            pointRadius: 3
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        animation: { duration: 300 },
-                        scales: {
-                            y: { beginAtZero: true, suggestedMax: 100, grid: { color: "#1e293b" }, ticks: { color: "#94a3b8" } },
-                            x: { grid: { display: false }, ticks: { color: "#94a3b8", maxTicksLimit: 10 } }
-                        },
-                        plugins: { legend: { labels: { color: "#f8fafc" } } }
-                    }
-                });
+            // Lista de máquinas corriendo / pausadas
+            const listaVivo = document.getElementById("listaMaquinasVivo");
+            const activas = [...corriendo, ...pausadas];
+            if (activas.length === 0) {
+                listaVivo.innerHTML = `<div style="color:#94a3b8; font-size:13px; padding:12px;">Sin operaciones corriendo o pausadas en este instante.</div>`;
             } else {
-                chartPulsoInstance.data.labels = etiquetasLatidos;
-                chartPulsoInstance.data.datasets[0].data = historialLatidos;
-                chartPulsoInstance.update("none");
-            }
-        }
-
-        async function refrescarDatosServidorSilencioso() {
-            try {
-                // Fetch silencioso directo sin activar velo de bloqueo
-                const res = await fetch(`${API_URL}?tabla=todo&nocache=1&t=${Date.now()}`, {
-                    cache: "no-store",
-                    headers: { "X-Silencioso": "1" }
-                });
-                const todo = await res.json();
-                if (todo.error) return;
-                dataTallerCache = todo;
-
-                const ordenes = todo.ordenes || [];
-                const ots = todo.ordenes_trabajo || [];
-                const activas = ordenes.filter(o => !String(o.Estado_General || "").includes("Terminado") && !String(o.Estado_General || "").includes("CANCELADA"));
-                const corriendo = ots.filter(x => x.Estado_OT === "En Curso");
-
-                let minTrabajados = 0;
-                ots.forEach(x => {
-                    let seg = Number(x.Tiempo_Real_Seg || 0);
-                    if (x.Estado_OT === "En Curso" && x.Fecha_Inicio_Real) {
-                        const ms = new Date(String(x.Fecha_Inicio_Real).replace(" ", "T")).getTime();
+                listaVivo.innerHTML = activas.map(ot => {
+                    const esPausa = ot.Estado_OT === "Pausada";
+                    let seg = Number(ot.Tiempo_Real_Seg || 0);
+                    if (!esPausa && ot.Fecha_Inicio_Real) {
+                        const ms = new Date(String(ot.Fecha_Inicio_Real).replace(" ", "T")).getTime();
                         if (!isNaN(ms)) seg += Math.max(0, Math.floor((Date.now() - ms) / 1000));
                     }
-                    minTrabajados += Math.floor(seg / 60);
-                });
-
-                document.getElementById("pulsoKpiStrip").innerHTML = `
-                            <div class="kpi-item" style="border-left-color:#22c55e;">
-                                <div class="kpi-lbl">Máquinas / OTs Corriendo</div>
-                                <div class="kpi-val" style="color:#4ade80;">${corriendo.length} activas</div>
-                            </div>
-                            <div class="kpi-item" style="border-left-color:#38bdf8;">
-                                <div class="kpi-lbl">Órdenes Abiertas</div>
-                                <div class="kpi-val">${activas.length}</div>
-                            </div>
-                            <div class="kpi-item" style="border-left-color:#a855f7;">
-                                <div class="kpi-lbl">Horas Reales Acumuladas</div>
-                                <div class="kpi-val">${(minTrabajados / 60).toFixed(1)} hrs</div>
+                    return `
+                            <div class="item-vivo ${esPausa ? 'pausa' : ''}">
+                                <div>
+                                    <div style="font-weight:800; font-size:13.5px; color:#f8fafc;">${ot.Maquina_Asignada} — ${ot.Operario_Asignado}</div>
+                                    <div style="font-size:12px; color:#94a3b8;"><strong>${ot.ID_OT}</strong> (${ot.Folio_OM}) • Paso ${ot.Numero_Paso}: ${ot.Pieza}</div>
+                                    ${esPausa ? `<div style="font-size:11px; color:#fbbf24;">⏸️ ${ot.Motivo_Pausa_Actual || "Pausada"}</div>` : ""}
+                                </div>
+                                <div class="reloj-live-card ${esPausa ? 'pausa' : ''}" data-pulso-reloj="1" data-base="${ot.Tiempo_Real_Seg || 0}" data-inicio="${!esPausa ? (ot.Fecha_Inicio_Real || '') : ''}">
+                                    ${formatearSegundosPulso(seg)}
+                                </div>
                             </div>
                         `;
+                }).join("");
+            }
 
-                const listaDiv = document.getElementById("listaAvanceOrdenes");
-                listaDiv.innerHTML = activas.length
-                    ? activas.map(om => {
-                        const av = calcularPorcentajeAvanceOM(om, todo);
-                        return `
-                                    <div class="om-prog-card" style="${av.color === '#22c55e' ? 'border-color:#22c55e;' : ''}">
-                                        <div style="display:flex; justify-content:space-between; font-size:13px;">
-                                            <strong>${om.Folio_OM} — ${om.Cliente}</strong>
-                                            <span style="color:#94a3b8;">Entrega: ${String(om.Fecha_Entrega).split("T")[0]}</span>
-                                        </div>
-                                        <div style="font-size:12px; color:#cbd5e1; margin-top:2px;">${om.Proyecto_Descripcion} (${om.Cantidad_Piezas} pzas)</div>
-                                        <div class="barra-bg"><div class="barra-fill" style="width:${av.pct}%; background:${av.color};"></div></div>
-                                        <div style="font-size:11.5px; font-weight:700; color:${av.color}; margin-top:5px;">${av.texto}</div>
-                                    </div>
-                                `;
-                    }).join("")
-                    : "<div style='color:#94a3b8;'>✅ Sin órdenes abiertas actualmente.</div>";
+            // Avance por cada orden abierta
+            const abiertas = ordenes.filter(o => !String(o.Estado_General || "").includes("Terminado"));
+            const gridOm = document.getElementById("gridProgresoOrdenes");
+            if (abiertas.length === 0) {
+                gridOm.innerHTML = `<div style="color:#94a3b8; font-size:13px;">No hay órdenes abiertas actualmente.</div>`;
+            } else {
+                gridOm.innerHTML = abiertas.map(o => {
+                    const otsOm = ots.filter(x => String(x.Folio_OM).trim() === String(o.Folio_OM).trim());
+                    const termOm = otsOm.filter(x => x.Estado_OT === "Terminada").length;
+                    let pct = 15;
+                    const est = String(o.Estado_General || "");
+                    if (otsOm.length > 0) pct = Math.min(95, Math.round((termOm / otsOm.length) * 80) + 15);
+                    else if (est.includes("Calidad")) pct = 92;
+                    else if (est.includes("Planeación")) pct = 50;
+                    else if (est.includes("Ingeniería")) pct = 35;
 
-                renderizarTarjetasActivas();
-            } catch (e) { }
+                    return `
+                            <div class="om-prog-card">
+                                <div style="display:flex; justify-content:space-between; align-items:center;">
+                                    <strong style="color:#38bdf8; font-size:14px;">${o.Folio_OM}</strong>
+                                    <span style="font-size:11px; color:#94a3b8;">Entrega: ${String(o.Fecha_Entrega).split("T")[0]}</span>
+                                </div>
+                                <div style="font-weight:700; font-size:13px; margin-top:3px;">${o.Cliente} — ${o.Proyecto_Descripcion}</div>
+                                <div style="font-size:11.5px; color:#cbd5e1; margin-top:4px;">Estado: <strong>${est}</strong> (${o.Cantidad_Piezas} pzas)</div>
+                                <div class="barra-bg"><div class="barra-fill" style="width:${pct}%;"></div></div>
+                            </div>
+                        `;
+                }).join("");
+            }
+
+            // Gráfica semanal
+            const dias = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+            const minPlanPorDia = [0, 0, 0, 0, 0, 0];
+            const minRealPorDia = [0, 0, 0, 0, 0, 0];
+
+            ots.forEach(ot => {
+                const fStr = ot.Fecha_Fin_Real || ot.Fecha_Inicio_Real || "";
+                const d = fStr ? new Date(String(fStr).replace(" ", "T")) : new Date();
+                const idx = isNaN(d.getDay()) ? 0 : Math.max(0, Math.min(5, d.getDay() === 0 ? 5 : d.getDay() - 1));
+                minPlanPorDia[idx] += Number(ot.Tiempo_Est_Total_Min || 0);
+                minRealPorDia[idx] += Math.round(Number(ot.Tiempo_Real_Seg || 0) / 60);
+            });
+
+            const ctx = document.getElementById("graficaPulsoTaller").getContext("2d");
+            if (chartPulso) chartPulso.destroy();
+            chartPulso = new Chart(ctx, {
+                type: "bar",
+                data: {
+                    labels: dias,
+                    datasets: [
+                        { label: "Minutos Planificados", data: minPlanPorDia, backgroundColor: "#38bdf8", borderRadius: 6 },
+                        { label: "Minutos Reales", data: minRealPorDia, backgroundColor: "#22c55e", borderRadius: 6 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: "#cbd5e1" } } },
+                    scales: {
+                        x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+                        y: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" } }
+                    }
+                }
+            });
         }
 
-        refrescarDatosServidorSilencioso();
-        // Reloj de tarjetas vivas y latido de gráfica cada 1 segundo (100% local, 0 peso al servidor)
+        // Reloj vivo cada segundo
         setInterval(() => {
-            renderizarTarjetasActivas();
-            actualizarLatidoGrafica();
+            document.querySelectorAll("[data-pulso-reloj]").forEach(el => {
+                const ini = el.getAttribute("data-inicio");
+                if (!ini) return;
+                const base = Number(el.getAttribute("data-base") || 0);
+                const ms = new Date(ini.replace(" ", "T")).getTime();
+                if (isNaN(ms)) return;
+                const tot = base + Math.max(0, Math.floor((Date.now() - ms) / 1000));
+                el.textContent = formatearSegundosPulso(tot);
+            });
         }, 1000);
-        // Sincronización silenciosa con servidor cada 15 segundos
-        setInterval(refrescarDatosServidorSilencioso, 15000);
+
+        // Arranque inmediato (0 ms desde caché si existe) + sincronización silenciosa
+        (async function iniciarPulso() {
+            const localCache = obtenerCacheLocalInstantaneo();
+            if (localCache) {
+                renderizarPulsoEnVivo(localCache);
+            }
+            try {
+                const fresco = await cargarTodoTaller(true, !!localCache);
+                renderizarPulsoEnVivo(fresco);
+            } catch (e) { }
+
+            setInterval(async () => {
+                try {
+                    const fresco = await cargarTodoTaller(true, true);
+                    renderizarPulsoEnVivo(fresco);
+                } catch (e) { }
+            }, 15000);
+        })();
     </script>
 </body>
 </html>

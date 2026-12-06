@@ -85,7 +85,6 @@
             font-weight: bold;
             cursor: pointer;
             margin-top: 5px;
-            transition: background 0.15s;
         }
 
             button:hover {
@@ -103,20 +102,38 @@
         <h2>🔧 Control de Taller MES/PDM</h2>
         <p>Ingresa tus credenciales operativas</p>
 
-        <form id="formLogin">
+        <form id="formLogin" autocomplete="off">
+            <!-- Campos trampa invisibles para absorber el autocompletado del navegador -->
+            <input type="text" style="display:none" aria-hidden="true">
+            <input type="password" style="display:none" aria-hidden="true">
+
             <div class="campo">
                 <label for="txtUsuario">Usuario</label>
-                <input type="text" id="txtUsuario" placeholder="Ej. admin" required autocomplete="username">
+                <input type="text" id="txtUsuario" name="usr_login_taller" placeholder="Escribe tu usuario" required autocomplete="off" readonly onfocus="this.removeAttribute('readonly');">
             </div>
             <div class="campo">
                 <label for="txtPassword">Contraseña</label>
-                <input type="password" id="txtPassword" placeholder="••••••••" required autocomplete="current-password">
+                <input type="password" id="txtPassword" name="pwd_login_taller" placeholder="Escribe tu contraseña" required autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');">
             </div>
             <button type="submit" id="btnEntrar">Iniciar Sesión</button>
         </form>
     </div>
 
     <script>
+        function vaciarCamposLogin() {
+            const u = document.getElementById("txtUsuario");
+            const p = document.getElementById("txtPassword");
+            if (u) u.value = "";
+            if (p) p.value = "";
+        }
+
+        window.addEventListener("pageshow", vaciarCamposLogin);
+        document.addEventListener("DOMContentLoaded", () => {
+            vaciarCamposLogin();
+            setTimeout(vaciarCamposLogin, 80);
+            setTimeout(vaciarCamposLogin, 250);
+        });
+
         (async function limpiarCacheAutomatico() {
             sessionStorage.clear();
             if ("caches" in window) {
@@ -142,11 +159,7 @@
             else if (/Safari\//i.test(ua)) nav = "Safari";
             else if (/Firefox\//i.test(ua)) nav = "Firefox";
 
-            return {
-                dispositivo: so,
-                navegador: nav,
-                resolucion: `${window.screen.width}x${window.screen.height}`
-            };
+            return { dispositivo: so, navegador: nav, resolucion: `${window.screen.width}x${window.screen.height}` };
         }
 
         function registrarIntentoSilencioso(usuario, resultado) {

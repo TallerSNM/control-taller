@@ -10,6 +10,15 @@ let reqsOmCache = [];
 let archivosDisenoVinculadoCache = [];
 let abrirDesdeModalOM = false;
 
+function obtenerDescTicket(t) {
+    return t.Descripcion_Trabajo || t.Descripcion_Pieza || t.Descripcion || "";
+}
+
+function obtenerFechaTicket(t) {
+    const raw = t.Fecha_Entrega || t.Fecha_Compromiso || t.Fecha_Entrega_Solicitada || "";
+    return raw ? String(raw).split("T")[0] : "-";
+}
+
 async function verificarPuenteLocal() {
     const banner = document.getElementById("estadoCarpetaPuenteBanner");
     try {
@@ -27,69 +36,26 @@ async function verificarPuenteLocal() {
 
 async function cargarTodoCAD(forzar = false) {
     dataTallerCache = await cargarTodoTaller(forzar);
-    mostrarBannerEcoGlobal(dataTallerCache.ordenes, "CAD", usuarioActual, () => cargarTodoCAD(false));
-    renderizarTablaDisenosPDM();
+    mostrarBannerEcoGlobal(dataTallerCache.ordenes, "CAD", usuarioActual, () => cargarTodoCAD(true));
     renderizarTicketsOM();
     renderizarTicketsInternos();
 }
 
-function renderizarTablaDisenosPDM() {
-    const tbody = document.getElementById("tablaDisenosPDM");
-    if (!tbody) return;
-    const disenos = dataTallerCache.disenos_cad || [];
-    const q = (document.getElementById("buscadorDisenosPDM")?.value || "").toLowerCase().trim();
-
-    const filtrados = disenos.filter(d => {
-        if (!q) return true;
-        return String(d.Folio_Diseno).toLowerCase().includes(q) ||
-            String(d.Nombre_Diseno).toLowerCase().includes(q) ||
-            String(d.Cliente).toLowerCase().includes(q) ||
-            String(d.Proyecto).toLowerCase().includes(q);
-    });
-
-    if (filtrados.length === 0) {
-        tbody.innerHTML = "<tr><td colspan='6'>No hay diseños registrados.</td></tr>";
-        return;
-    }
-
-    tbody.innerHTML = "";
-    [...filtrados].reverse().forEach(d => {
-        const bloq = String(d.Estado_Bloqueo || "Disponible").trim() === "Bloqueado";
-        const usrBloq = String(d.Usuario_Bloqueo || "").trim();
-        const esMio = usrBloq === usuarioActual;
-
-        let estadoHtml = `<span class="badge bg-ok">🟢 Disponible</span>`;
-        let btns = `<button type="button" class="btn btn-teal" onclick="abrirDisenoEnPuente('${d.Folio_Diseno}')">📂 Abrir en CarpetaPuente</button>`;
-
-        if (bloq) {
-            estadoHtml = `<span class="badge bg-bloq">🔒 Bloqueado por ${usrBloq}</span>`;
-            if (esMio) {
-                btns = `
-                    <button type="button" class="btn btn-verde" onclick="sincronizarDisenoDesdePuente('${d.Folio_Diseno}')">🔓 Sincronizar y Desbloquear</button>
-                    <button type="button" class="btn btn-gris" onclick="abrirDisenoEnPuente('${d.Folio_Diseno}')">📂 Re-descargar</button>
-                `;
-            } else {
-                btns = `<button type="button" class="btn" disabled>🔒 En uso por ${usrBloq}</button>`;
-            }
-        }
-
-        tbody.innerHTML += `
-            <tr>
-                <td><strong>${d.Folio_Diseno}</strong></td>
-                <td><strong>${d.Nombre_Diseno}</strong><br><small>${d.Notas || ""}</small></td>
-                <td>${d.Cliente}<br><small>${d.Proyecto || ""}</small></td>
-                <td>${d.Usuario_Creador || "-"}</td>
-                <td>${estadoHtml}<br><small style="color:#64748b;">${d.Fecha_Bloqueo || ""}</small></td>
-                <td style="white-space:nowrap;">${btns}</td>
-            </tr>
-        `;
-    });
-}
-
 function abrirModalNuevoDiseno(desdeModalOM = false) {
     abrirDesdeModalOM = desdeModalOM;
-    document.getElementById("modalNuevoDiseno").style.display = "flex";
+    const modal = document.getElementById("modalNuevoDiseno");
+    modal.style.display = "flex";
     document.getElementById("formNuevoDiseno").reset();
+
+    let clienteSugerido = "";
+    if (desdeModalOM && ticketActivo) {
+        const omObj = (dataTallerCache.ordenes || []).find(o => String(o.Folio_OM).trim() === String(ticketActivo.Folio_OM).trim());
+        if (omObj) {
+            clienteSugerido = omObj.Cliente || "";
+            document.getElementById("pdmProyecto").value = omObj.Proyecto_Descripcion || "";
+        }
+    }
+    document.getElementById("pdmCliente").innerHTML = generarOpcionesClientes(dataTallerCache, clienteSugerido);
 }
 
 document.getElementById("formNuevoDiseno").addEventListener("submit", async function (e) {
@@ -112,19 +78,19 @@ document.getElementById("formNuevoDiseno").addEventListener("submit", async func
         });
         const data = await res.json();
         if (data.exito) {
-            alert(`✅ Diseño creado con éxito:\nFolio PDM: ${data.folioDiseno}`);
             document.getElementById("modalNuevoDiseno").style.display = "none";
-            await cargarTodoCAD(false);
+            await cargarTodoCAD(true);
             if (abrirDesdeModalOM && ticketActivo) {
                 llenarSelectDisenos("selDisenoParaTicketOM", data.folioDiseno);
                 await vincularDisenoATicketOM();
             }
+            alert(`✅ Diseño creado y vinculado con éxito:\nFolio PDM: ${data.folioDiseno}`);
         } else {
             alert("❌ Error: " + data.error);
         }
     } finally {
         btn.disabled = false;
-        btn.textContent = "📁 Crear Carpeta PDM y Folio";
+        btn.textContent = "📁 Crear Carpeta PDM y Vincular";
     }
 });
 
@@ -157,30 +123,23 @@ async function abrirDisenoEnPuente(folioDiseno) {
             });
             const dF = await rF.json();
             if (dF.exito) {
-                archivosDescargados.push({
-                    nombre: dF.nombre,
-                    subcarpeta: arc.subcarpeta,
-                    base64: dF.base64
-                });
+                archivosDescargados.push({ nombre: dF.nombre, subcarpeta: arc.subcarpeta, base64: dF.base64 });
             }
         }
 
         const resPuente = await fetch(`${URL_PUENTE_LOCAL}/pdm/checkout`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                folioDiseno: folioDiseno,
-                archivos: archivosDescargados
-            })
+            body: JSON.stringify({ folioDiseno: folioDiseno, archivos: archivosDescargados })
         });
         const dataPuente = await resPuente.json();
         if (!dataPuente.exito) throw new Error(dataPuente.error);
 
-        alert(`📂 Diseño ${folioDiseno} bloqueado y listo en:\n${dataPuente.ruta}\n\nModifica tus archivos en Inventor y guarda encima.`);
-        await cargarTodoCAD(false);
+        alert(`📂 Diseño ${folioDiseno} bloqueado y listo en:\n${dataPuente.ruta}`);
+        await cargarTodoCAD(true);
     } catch (e) {
         alert("⚠️ Error en Check-Out PDM: " + e.message);
-        await cargarTodoCAD(false);
+        await cargarTodoCAD(true);
     }
 }
 
@@ -198,15 +157,10 @@ async function sincronizarDisenoDesdePuente(folioDiseno) {
         if (!dataPuente.exito) throw new Error(dataPuente.error);
 
         const archivosLocales = dataPuente.archivos || [];
-        const subcarpetas = ["CAD_CAM", "POSTPROCESADOS", "PLANOS", "OTROS"];
-        for (const sub of subcarpetas) {
+        for (const sub of ["CAD_CAM", "POSTPROCESADOS", "PLANOS", "OTROS"]) {
             await fetch(API_URL, {
                 method: "POST",
-                body: JSON.stringify({
-                    accion: "preparar_sobrescritura_diseno",
-                    folioDiseno: folioDiseno,
-                    subcarpeta: sub
-                })
+                body: JSON.stringify({ accion: "preparar_sobrescritura_diseno", folioDiseno: folioDiseno, subcarpeta: sub })
             });
         }
 
@@ -217,26 +171,18 @@ async function sincronizarDisenoDesdePuente(folioDiseno) {
                     accion: "subir_archivo_diseno_pdm",
                     folioDiseno: folioDiseno,
                     subcarpeta: arc.subcarpeta,
-                    archivo: {
-                        nombre: arc.nombre,
-                        tipo: "application/octet-stream",
-                        base64: arc.base64
-                    }
+                    archivo: { nombre: arc.nombre, tipo: "application/octet-stream", base64: arc.base64 }
                 })
             });
         }
 
         await fetch(API_URL, {
             method: "POST",
-            body: JSON.stringify({
-                accion: "checkin_diseno_cad",
-                folioDiseno: folioDiseno,
-                usuario: usuarioActual
-            })
+            body: JSON.stringify({ accion: "checkin_diseno_cad", folioDiseno: folioDiseno, usuario: usuarioActual })
         });
 
         alert(`✅ ${folioDiseno} sincronizado (${archivosLocales.length} archivos) y desbloqueado.`);
-        await cargarTodoCAD(false);
+        await cargarTodoCAD(true);
     } catch (e) {
         alert("⚠️ Error en Check-In PDM: " + e.message);
     }
@@ -247,17 +193,27 @@ function renderizarTicketsOM() {
     const tickets = dataTallerCache.tickets_cad || [];
     const ordenes = dataTallerCache.ordenes || [];
 
-    if (tickets.length === 0) {
-        tbody.innerHTML = "<tr><td colspan='7'>No hay tickets pendientes.</td></tr>";
+    const visibles = tickets.filter(t => {
+        const est = String(t.Estado_CAD || t.Estado || "Pendiente CAD").trim();
+        const omObj = ordenes.find(o => String(o.Folio_OM).trim() === String(t.Folio_OM).trim());
+        const cancelada = omObj && String(omObj.Estado_General || "").includes("CANCELADA");
+        return !cancelada && (est === "Pendiente CAD" || est === "Rechazado por Ing" || est.includes("CAD"));
+    });
+
+    if (visibles.length === 0) {
+        tbody.innerHTML = "<tr><td colspan='9'>✅ No hay tickets pendientes en CAD/CAM.</td></tr>";
         return;
     }
 
     tbody.innerHTML = "";
-    [...tickets].reverse().forEach(t => {
-        const estado = t.Estado_CAD || t.Estado || "Pendiente CAD";
+    [...visibles].reverse().forEach(t => {
+        const estado = String(t.Estado_CAD || t.Estado || "Pendiente CAD").trim();
         const omObj = ordenes.find(o => String(o.Folio_OM).trim() === String(t.Folio_OM).trim());
-        const cancelada = omObj && String(omObj.Estado_General || "").includes("CANCELADA");
-        if (cancelada) return;
+
+        const clienteTxt = omObj ? omObj.Cliente : "-";
+        const cantPiezas = omObj ? `${omObj.Cantidad_Piezas} pzas` : "-";
+        const descTxt = omObj ? omObj.Proyecto_Descripcion : obtenerDescTicket(t);
+        const entregaTxt = omObj ? String(omObj.Fecha_Entrega).split("T")[0] : obtenerFechaTicket(t);
 
         const bloqPor = String(t.Ticket_Bloqueado_Por || "").trim();
         const atiende = String(t.Usuario_Atiende_CAD || "").trim();
@@ -268,7 +224,7 @@ function renderizarTicketsOM() {
             ? `<span class="badge bg-pdm">📁 ${t.Folio_Diseno}</span>`
             : `<span style="color:#94a3b8; font-size:11px;">Sin vincular</span>`;
 
-        const notasOm = omObj && omObj.Notas_Ventas ? `<div style="font-size:11px; color:#0369a1;">📝 ${omObj.Notas_Ventas}</div>` : "";
+        const notasOm = omObj && omObj.Notas_Ventas ? `<div style="font-size:11px; color:#0369a1; margin-top:3px;">📝 ${omObj.Notas_Ventas}</div>` : "";
         const infoBloq = bloqPor
             ? `<div style="font-size:11px; color:#b45309; font-weight:bold; margin-top:2px;">🔒 Atendiendo: ${bloqPor}</div>`
             : (atiende ? `<div style="font-size:11px; color:#475569; margin-top:2px;">👤 Atendió: ${atiende}</div>` : "");
@@ -281,11 +237,13 @@ function renderizarTicketsOM() {
             <tr>
                 <td><strong>${t.ID_Ticket}</strong></td>
                 <td><strong>${t.Folio_OM}</strong></td>
+                <td><strong>${clienteTxt}</strong></td>
+                <td style="white-space:pre-wrap;">${descTxt}${notasOm}</td>
+                <td><strong style="color:#1e40af;">${cantPiezas}</strong></td>
                 <td>${disBadge}</td>
-                <td>${t.Descripcion_Pieza}${notasOm}</td>
-                <td>${String(t.Fecha_Compromiso).split("T")[0]}</td>
+                <td>${entregaTxt}</td>
                 <td><span class="badge ${badgeClass}">${estado}</span>${infoBloq}</td>
-                <td>${btnAccion}</td>
+                <td style="white-space:nowrap;">${btnAccion}</td>
             </tr>
         `;
     });
@@ -295,7 +253,7 @@ function llenarSelectDisenos(idSelect, valorSeleccionado = "") {
     const sel = document.getElementById(idSelect);
     const disenos = dataTallerCache.disenos_cad || [];
     sel.innerHTML = `<option value="">-- Ninguno / Sin vincular --</option>` +
-        disenos.map(d => `<option value="${d.Folio_Diseno}" ${d.Folio_Diseno === valorSeleccionado ? "selected" : ""}>${d.Folio_Diseno} — ${d.Nombre_Diseno} (${d.Cliente})</option>`).join("");
+        [...disenos].reverse().map(d => `<option value="${d.Folio_Diseno}" ${d.Folio_Diseno === valorSeleccionado ? "selected" : ""}>${d.Folio_Diseno} — ${d.Nombre_Diseno} (${d.Cliente})</option>`).join("");
 }
 
 async function abrirModalGestion(idTicket) {
@@ -311,17 +269,17 @@ async function abrirModalGestion(idTicket) {
         const dataT = await resT.json();
         if (!dataT.exito) {
             alert("🚫 " + dataT.error);
-            await cargarTodoCAD(false);
+            await cargarTodoCAD(true);
             return;
         }
-        await cargarTodoCAD(false);
+        await cargarTodoCAD(true);
     }
 
     ticketActivo = (dataTallerCache.tickets_cad || []).find(x => String(x.ID_Ticket).trim() === String(idTicket).trim()) || tck;
     const omObj = (dataTallerCache.ordenes || []).find(o => String(o.Folio_OM).trim() === String(ticketActivo.Folio_OM).trim());
 
     document.getElementById("modalTrabajo").style.display = "flex";
-    document.getElementById("tituloModal").textContent = `Paquete Técnico: ${ticketActivo.ID_Ticket} — Orden ${ticketActivo.Folio_OM}`;
+    document.getElementById("tituloModal").textContent = `📦 Paquete Técnico: ${ticketActivo.ID_Ticket} — Orden ${ticketActivo.Folio_OM}`;
 
     const obsBox = document.getElementById("boxObsIng");
     if (ticketActivo.Observaciones_Ing && ticketActivo.Observaciones_Ing !== "Validado por Ingeniería") {
@@ -331,12 +289,27 @@ async function abrirModalGestion(idTicket) {
         obsBox.style.display = "none";
     }
 
-    const boxNotas = document.getElementById("boxNotasVentasCAD");
-    if (omObj && omObj.Notas_Ventas) {
-        boxNotas.style.display = "block";
-        boxNotas.innerHTML = `<strong>📝 Notas de Ventas:</strong> ${omObj.Notas_Ventas}`;
+    // Pintar Ficha Completa de la Orden de Maquinado
+    const ficha = document.getElementById("fichaOrdenCad");
+    if (omObj) {
+        const matClienteEsSi = String(omObj.Material_Cliente || "").trim() === "Sí";
+        ficha.innerHTML = `
+            <div style="font-size:12px; font-weight:800; color:#1e40af; margin-bottom:8px;">📋 DATOS DE LA ORDEN DE MAQUINADO (VENTAS)</div>
+            <div class="ficha-grid">
+                <div class="ficha-dato"><span>Cliente</span><strong>${omObj.Cliente || "-"}</strong></div>
+                <div class="ficha-dato" style="border-color:#93c5fd; background:#dbeafe;"><span>Cantidad a Fabricar</span><strong style="font-size:17px; color:#1d4ed8;">${omObj.Cantidad_Piezas || "-"} piezas</strong></div>
+                <div class="ficha-dato"><span>Material en Bruto</span><strong style="color:${matClienteEsSi ? '#15803d' : '#b45309'};">${matClienteEsSi ? '📦 Proporciona Cliente' : '🛒 Comprar / Sobrante'}</strong></div>
+                <div class="ficha-dato"><span>Fecha Entrega</span><strong>${String(omObj.Fecha_Entrega).split("T")[0]}</strong></div>
+                <div class="ficha-dato"><span>Vendedor</span><strong>${omObj.Usuario_Creador || "-"}</strong></div>
+            </div>
+            <div class="ficha-dato">
+                <span>Proyecto / Descripción de la Pieza</span>
+                <div style="margin-top:4px; font-size:14px; font-weight:600; color:#0f172a; white-space:pre-wrap;">${omObj.Proyecto_Descripcion || obtenerDescTicket(ticketActivo)}</div>
+                ${omObj.Notas_Ventas ? `<div style="margin-top:6px; padding:6px 10px; background:#e0f2fe; border-radius:6px; color:#075985; font-size:12.5px;"><strong>📝 Notas de Ventas:</strong> ${omObj.Notas_Ventas}</div>` : ""}
+            </div>
+        `;
     } else {
-        boxNotas.style.display = "none";
+        ficha.innerHTML = `<strong>Descripción del Trabajo:</strong> ${obtenerDescTicket(ticketActivo)}`;
     }
 
     llenarSelectDisenos("selDisenoParaTicketOM", ticketActivo.Folio_Diseno || "");
@@ -356,7 +329,7 @@ async function liberarTicketActualCAD() {
         body: JSON.stringify({ accion: "liberar_ticket_cad", idTicket: ticketActivo.ID_Ticket, usuario: usuarioActual })
     });
     document.getElementById("modalTrabajo").style.display = "none";
-    await cargarTodoCAD(false);
+    await cargarTodoCAD(true);
 }
 
 function cerrarModalTrabajo() {
@@ -377,7 +350,7 @@ async function vincularDisenoATicketOM() {
         })
     });
     ticketActivo.Folio_Diseno = folioDis;
-    await cargarTodoCAD(false);
+    await cargarTodoCAD(true);
     await cargarDetalleDisenoVinculadoOM(folioDis);
 }
 
@@ -398,6 +371,7 @@ async function cargarDetalleDisenoVinculadoOM(folioDis) {
     box.innerHTML = `<span style="font-size:12px; color:#0f766e;">⏳ Leyendo archivos de ${folioDis}...</span>`;
     const res = await fetch(API_URL, {
         method: "POST",
+        headers: { "X-Silencioso": "1" },
         body: JSON.stringify({ accion: "listar_archivos_diseno", folioDiseno: folioDis })
     });
     const data = await res.json();
@@ -424,7 +398,7 @@ async function cargarDetalleDisenoVinculadoOM(folioDis) {
 }
 
 function renderizarReqsOM() {
-    reqsOmCache = (dataTallerCache.requisiciones || []).filter(r => r.Folio_OM === ticketActivo.Folio_OM);
+    reqsOmCache = (dataTallerCache.requisiciones || []).filter(r => String(r.Folio_OM).trim() === String(ticketActivo.Folio_OM).trim());
     const tbody = document.getElementById("tablaReqsOM");
     tbody.innerHTML = reqsOmCache.length ? "" : "<tr><td colspan='7'>Sin material agregado aún.</td></tr>";
 
@@ -435,19 +409,20 @@ function renderizarReqsOM() {
     selCamMat.value = prevMatVal;
 
     reqsOmCache.forEach(r => {
-        const editable = (r.Estado_Material === "Pendiente Aprobación Ing" || r.Estado_Material === "Devuelto a Ing (Duda Compras)" || r.Estado_Material === "Modificación Autorizada por Compras");
+        const est = String(r.Estado_Material || "Pendiente Aprobación Ing").trim();
+        const editable = (est === "Pendiente Aprobación Ing" || est === "Devuelto a Ing (Duda Compras)" || est === "Modificación Autorizada por Compras");
         tbody.innerHTML += `
             <tr>
                 <td><strong>${r.ID_Req}</strong></td>
                 <td>${r.Material}</td>
                 <td>${r.Medidas_Bruto}</td>
                 <td>${r.Cantidad}</td>
-                <td>${r.Estado_Material}</td>
+                <td>${est}</td>
                 <td>${formatearChatBurbujas(r.Comentarios)}</td>
                 <td style="white-space:nowrap;">
                     ${editable ? `
-                        <button class="btn" onclick='editarReq(${JSON.stringify(r)})'>✏️</button>
-                        <button class="btn btn-rojo" onclick="eliminarReq('${r.ID_Req}')">🗑️</button>
+                        <button type="button" class="btn" onclick='editarReq(${JSON.stringify(r)})'>✏️</button>
+                        <button type="button" class="btn btn-rojo" onclick="eliminarReq('${r.ID_Req}')">🗑️</button>
                     ` : `<span style="font-size:11px; color:#64748b;">🔒 Bloqueado</span>`}
                 </td>
             </tr>
@@ -477,7 +452,7 @@ async function eliminarReq(idReq) {
     const res = await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "eliminar_requisicion", idReq: idReq, usuario: usuarioActual }) });
     const data = await res.json();
     if (!data.exito) alert("❌ " + data.error);
-    await cargarTodoCAD(false);
+    await cargarTodoCAD(true);
     renderizarReqsOM();
 }
 
@@ -505,7 +480,7 @@ document.getElementById("formReq").addEventListener("submit", async function (e)
     if (!data.exito) alert("❌ " + data.error);
     cancelarEdicionReq();
     btn.disabled = false;
-    await cargarTodoCAD(false);
+    await cargarTodoCAD(true);
     renderizarReqsOM();
 });
 
@@ -527,7 +502,7 @@ function actualizarCamposSegunTipoOp() {
 }
 
 function renderizarCamOM() {
-    pasosCamCache = (dataTallerCache.operaciones_cam || []).filter(p => p.Folio_OM === ticketActivo.Folio_OM);
+    pasosCamCache = (dataTallerCache.operaciones_cam || []).filter(p => String(p.Folio_OM).trim() === String(ticketActivo.Folio_OM).trim());
     const tbody = document.getElementById("tablaCamOM");
     tbody.innerHTML = pasosCamCache.length ? "" : "<tr><td colspan='9'>Sin operaciones registradas.</td></tr>";
 
@@ -554,8 +529,8 @@ function renderizarCamOM() {
                 <td>${p.Tiempo_Estimado_Min} min</td>
                 <td>${p.Comentarios || "-"}</td>
                 <td style="white-space:nowrap;">
-                    <button class="btn" onclick='editarCam(${JSON.stringify(p)})'>✏️</button>
-                    <button class="btn btn-rojo" onclick="eliminarCam('${p.ID_Paso}')">🗑️</button>
+                    <button type="button" class="btn" onclick='editarCam(${JSON.stringify(p)})'>✏️</button>
+                    <button type="button" class="btn btn-rojo" onclick="eliminarCam('${p.ID_Paso}')">🗑️</button>
                 </td>
             </tr>
         `;
@@ -595,7 +570,7 @@ async function eliminarCam(idPaso) {
             usuario: usuarioActual
         })
     });
-    await cargarTodoCAD(false);
+    await cargarTodoCAD(true);
     renderizarCamOM();
 }
 
@@ -646,14 +621,18 @@ document.getElementById("formCam").addEventListener("submit", async function (e)
 
     cancelarEdicionCam();
     btn.disabled = false;
-    await cargarTodoCAD(false);
+    await cargarTodoCAD(true);
     renderizarCamOM();
 });
 
 async function cargarArchivosDrive() {
     const div = document.getElementById("listaArchivosDrive");
     div.textContent = "⏳ Leyendo archivos adjuntos de la orden...";
-    const res = await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "listar_archivos_carpeta", folioOM: ticketActivo.Folio_OM }) });
+    const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "X-Silencioso": "1" },
+        body: JSON.stringify({ accion: "listar_archivos_carpeta", folioOM: ticketActivo.Folio_OM })
+    });
     const data = await res.json();
     const lista = data.archivos || [];
     if (lista.length === 0) {
@@ -705,7 +684,7 @@ async function limpiarPaqueteCompletoCAD() {
         })
     });
 
-    await cargarTodoCAD(false);
+    await cargarTodoCAD(true);
     await abrirModalGestion(ticketActivo.ID_Ticket);
 }
 
@@ -730,7 +709,7 @@ async function enviarPaqueteAIngenieria() {
     alert(`🚀 Paquete enviado a Ingeniería (Atendido por: ${usuarioActual}).`);
     document.getElementById("modalTrabajo").style.display = "none";
     btn.disabled = false;
-    await cargarTodoCAD(false);
+    await cargarTodoCAD(true);
 }
 
 // =========================================================================
@@ -849,6 +828,7 @@ async function cargarArchivosRescateDeDiseno() {
     sel.innerHTML = `<option value="">⏳ Leyendo carpeta POSTPROCESADOS de ${folioDis}...</option>`;
     const res = await fetch(API_URL, {
         method: "POST",
+        headers: { "X-Silencioso": "1" },
         body: JSON.stringify({ accion: "listar_archivos_diseno", folioDiseno: folioDis })
     });
     const data = await res.json();
@@ -896,7 +876,7 @@ async function liberarRetrabajoUrgente() {
                 ? "🔍 Rescate enviado a validación rápida de Ingeniería (porque hubo Scrap)."
                 : "⚡ ¡Programa de rescate liberado directo a Producción!");
             document.getElementById("modalTicketInterno").style.display = "none";
-            await cargarTodoCAD(false);
+            await cargarTodoCAD(true);
         }
     } finally {
         btn.disabled = false;
@@ -917,7 +897,7 @@ async function vincularDisenoATicketInterno() {
         })
     });
     ticketInternoActivo.Folio_Diseno = folioDis;
-    await cargarTodoCAD(false);
+    await cargarTodoCAD(true);
     actualizarBotonesPuenteParo();
     await cargarArchivosRescateDeDiseno();
 }
@@ -949,8 +929,8 @@ async function guardarRespuestaTicketInterno() {
 
     document.getElementById("modalTicketInterno").style.display = "none";
     btn.disabled = false;
-    await cargarTodoCAD(false);
+    await cargarTodoCAD(true);
 }
 
 verificarPuenteLocal();
-cargarTodoCAD(true);
+cargarTodoCAD(false);

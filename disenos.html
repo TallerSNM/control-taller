@@ -74,12 +74,13 @@
             margin-bottom: 4px;
         }
 
-        input, textarea {
+        input, select, textarea {
             width: 100%;
             padding: 9px;
             border: 1px solid #cbd5e1;
             border-radius: 7px;
             font-size: 13px;
+            background: white;
         }
 
             input[readonly] {
@@ -119,6 +120,10 @@
 
         .btn-gris {
             background: #64748b;
+        }
+
+        .btn-teal {
+            background: #0d9488;
         }
 
         table {
@@ -169,42 +174,9 @@
             border-radius: 8px;
             padding: 12px;
         }
-
-        .overlay-carga {
-            position: fixed;
-            inset: 0;
-            background: rgba(15,23,42,0.75);
-            display: none;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            z-index: 9999;
-        }
-
-        .spinner {
-            width: 52px;
-            height: 52px;
-            border: 5px solid rgba(255,255,255,0.25);
-            border-top-color: #38bdf8;
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-            margin-bottom: 14px;
-        }
-
-        @keyframes spin {
-            to {
-                transform: rotate(360deg);
-            }
-        }
     </style>
 </head>
 <body>
-
-    <div id="overlayCarga" class="overlay-carga">
-        <div class="spinner"></div>
-        <div id="txtOverlay" style="font-size:16px; font-weight:bold;">Procesando...</div>
-    </div>
 
     <div class="navbar">
         <h2>📁 Repositorio PDM de Diseños CAD / CAM</h2>
@@ -225,8 +197,11 @@
                         <input type="text" id="disNombre" required placeholder="Ej. Flecha Estriada Motor" oninput="previsualizarFolio()">
                     </div>
                     <div>
-                        <label>Cliente *</label>
-                        <input type="text" id="disCliente" required placeholder="Ej. Honda / Industrial Norte">
+                        <label>Cliente (Catálogo) *</label>
+                        <div style="display:flex; gap:6px;">
+                            <select id="disCliente" required style="flex:1;"></select>
+                            <button type="button" class="btn btn-teal" onclick="registrarNuevoClienteRapido('disCliente')" title="Agregar Cliente Nuevo">➕</button>
+                        </div>
                     </div>
                     <div>
                         <label>Creado por (Usuario Activo)</label>
@@ -255,10 +230,10 @@
             </div>
 
             <div style="background:#eff6ff; border:1px solid #bfdbfe; padding:12px; border-radius:8px; margin-top:14px; font-size:13px; color:#1e3a8a;">
-                <strong>💡 Flujo con <code>C:\CarpetaPuente</code> (Límite técnico: máx. 18 MB por archivo individual):</strong><br>
-                1. Presiona <strong>🔒 Bloquear y Descargar a C:\CarpetaPuente</strong> (selecciona tu carpeta <code>C:\CarpetaPuente</code> cuando el navegador te lo pida).<br>
+                <strong>💡 Flujo con <code>C:\CarpetaPuente</code> (Máx. 18 MB por archivo):</strong><br>
+                1. Presiona <strong>🔒 Bloquear y Descargar a C:\CarpetaPuente</strong>.<br>
                 2. Trabaja tus archivos localmente dentro de <code>C:\CarpetaPuente\[Folio]</code>.<br>
-                3. Al terminar, presiona <strong>🔓 Liberar y Sobrescribir Servidor</strong> para subir toda tu carpeta local, reemplazar la versión anterior y eliminar la copia temporal local.
+                3. Al terminar, presiona <strong>🔓 Liberar y Sobrescribir Servidor</strong>.
             </div>
 
             <div id="gridSubcarpetas" class="sub-grid"></div>
@@ -302,15 +277,7 @@
         let disenoSeleccionado = null;
 
         document.getElementById("disCreadoPor").value = usuarioActual;
-
-        if (esCad) {
-            document.getElementById("cardCrearDiseno").style.display = "block";
-        }
-
-        function mostrarOverlay(mostrar, texto = "Procesando...") {
-            document.getElementById("txtOverlay").textContent = texto;
-            document.getElementById("overlayCarga").style.display = mostrar ? "flex" : "none";
-        }
+        if (esCad) document.getElementById("cardCrearDiseno").style.display = "block";
 
         function previsualizarFolio() {
             const raw = document.getElementById("disNombre").value;
@@ -318,13 +285,12 @@
             document.getElementById("previewFolio").textContent = `DIS-XXX-${limpio || "NOMBRE_DEL_DISENO"}`;
         }
 
-        async function cargarDisenos() {
+        async function cargarDisenos(forzar = false) {
             const tbody = document.getElementById("tablaDisenos");
             try {
-                const res = await fetch(`${API_URL}?tabla=disenos_cad&nocache=1&t=${Date.now()}`, { cache: "no-store" });
-                const data = await res.json();
-                if (data.error) throw new Error(data.error);
-                listaDisenos = data;
+                const todo = await cargarTodoTaller(forzar);
+                listaDisenos = todo.disenos_cad || [];
+                document.getElementById("disCliente").innerHTML = generarOpcionesClientes(todo, document.getElementById("disCliente").value);
                 renderizarTablaDisenos(listaDisenos);
             } catch (e) {
                 tbody.innerHTML = "<tr><td colspan='6'>⚠️ Error cargando diseños: " + e.message + "</td></tr>";
@@ -365,27 +331,26 @@
                     : "";
 
                 tr.innerHTML = `
-                            <td><strong>${d.Folio_Diseno}</strong></td>
-                            <td>${d.Cliente}</td>
-                            <td>${d.Notas || "-"}</td>
-                            <td><strong>${d.Usuario_Creador}</strong><div style="font-size:11px; color:#64748b;">${String(d.Fecha_Creacion).split("T")[0]}</div></td>
-                            <td>
-                                <span class="badge ${bloqueado ? 'bg-bloq' : 'bg-disp'}">
-                                    ${bloqueado ? `🔒 En edición por ${d.Usuario_Bloqueo}` : '🟢 Disponible'}
-                                </span>
-                                ${infoSync}
-                            </td>
-                            <td style="white-space:nowrap;">
-                                <button type="button" class="btn" onclick="abrirDetalleDiseno('${d.Folio_Diseno}')">📂 Explorar / Gestionar</button>${btnForzar}
-                            </td>
-                        `;
+                        <td><strong>${d.Folio_Diseno}</strong></td>
+                        <td>${d.Cliente}</td>
+                        <td>${d.Notas || "-"}</td>
+                        <td><strong>${d.Usuario_Creador}</strong><div style="font-size:11px; color:#64748b;">${String(d.Fecha_Creacion).split("T")[0]}</div></td>
+                        <td>
+                            <span class="badge ${bloqueado ? 'bg-bloq' : 'bg-disp'}">
+                                ${bloqueado ? `🔒 En edición por ${d.Usuario_Bloqueo}` : '🟢 Disponible'}
+                            </span>
+                            ${infoSync}
+                        </td>
+                        <td style="white-space:nowrap;">
+                            <button type="button" class="btn" onclick="abrirDetalleDiseno('${d.Folio_Diseno}')">📂 Explorar / Gestionar</button>${btnForzar}
+                        </td>
+                    `;
                 tbody.appendChild(tr);
             });
         }
 
         document.getElementById("formNuevoDiseno").addEventListener("submit", async function (e) {
             e.preventDefault();
-            mostrarOverlay(true, "📁 Creando folio DIS y subcarpetas en servidor...");
             try {
                 const res = await fetch(API_URL, {
                     method: "POST",
@@ -403,16 +368,12 @@
                     document.getElementById("formNuevoDiseno").reset();
                     document.getElementById("disCreadoPor").value = usuarioActual;
                     previsualizarFolio();
-                    invalidarCacheMemoriaLocal();
-                    await cargarDisenos();
-                    mostrarOverlay(false);
-                    alert(`✅ Diseño creado con éxito:\n\n${data.folioDiseno}\n\nSubcarpetas creadas: CAD_CAM, POSTPROCESADOS, PLANOS, OTROS`);
+                    await cargarDisenos(true);
+                    alert(`✅ Diseño creado con éxito:\n\n${data.folioDiseno}`);
                 } else {
-                    mostrarOverlay(false);
                     alert("❌ Error: " + data.error);
                 }
             } catch (err) {
-                mostrarOverlay(false);
                 alert("⚠️ Error: " + err.message);
             }
         });
@@ -426,8 +387,8 @@
             panel.style.display = "block";
             document.getElementById("tituloDisenoActivo").textContent = d.Folio_Diseno;
             document.getElementById("metaDisenoActivo").innerHTML = `
-                        <strong>Cliente:</strong> ${d.Cliente} | <strong>Creado por:</strong> ${d.Usuario_Creador} (${String(d.Fecha_Creacion).split("T")[0]}) | <strong>Notas:</strong> ${d.Notas || "Sin notas"}
-                    `;
+                    <strong>Cliente:</strong> ${d.Cliente} | <strong>Creado por:</strong> ${d.Usuario_Creador} (${String(d.Fecha_Creacion).split("T")[0]}) | <strong>Notas:</strong> ${d.Notas || "Sin notas"}
+                `;
 
             const zonaBotones = document.getElementById("botonesControlBloqueo");
             const bloqueado = String(d.Estado_Bloqueo || "").trim() === "Bloqueado";
@@ -439,11 +400,11 @@
                 zonaBotones.innerHTML = `<button type="button" class="btn btn-verde" onclick="hacerCheckOutPuente('${d.Folio_Diseno}')">🔒 Bloquear y Descargar a C:\\CarpetaPuente</button>`;
             } else if (esMio) {
                 zonaBotones.innerHTML = `
-                            <button type="button" class="btn btn-naranja" onclick="hacerCheckInPuente('${d.Folio_Diseno}')">🔓 Liberar y Sobrescribir desde C:\\CarpetaPuente</button>
-                            <button type="button" class="btn btn-gris" onclick="forzarDesbloqueoAdmin('${d.Folio_Diseno}')">Cancelar Bloqueo sin Cambios</button>
-                        `;
+                        <button type="button" class="btn btn-naranja" onclick="hacerCheckInPuente('${d.Folio_Diseno}')">🔓 Liberar y Sobrescribir desde C:\\CarpetaPuente</button>
+                        <button type="button" class="btn btn-gris" onclick="forzarDesbloqueoAdmin('${d.Folio_Diseno}')">Cancelar Bloqueo sin Cambios</button>
+                    `;
             } else {
-                zonaBotones.innerHTML = `<span class="badge bg-bloq">🔒 Bloqueado por ${d.Usuario_Bloqueo} (Solo lectura mientras edita)</span>`;
+                zonaBotones.innerHTML = `<span class="badge bg-bloq">🔒 Bloqueado por ${d.Usuario_Bloqueo}</span>`;
             }
 
             await refrescarArchivosSubcarpetas(d.Folio_Diseno);
@@ -455,6 +416,7 @@
             grid.innerHTML = "<div>⏳ Cargando archivos de subcarpetas...</div>";
             const res = await fetch(API_URL, {
                 method: "POST",
+                headers: { "X-Silencioso": "1" },
                 body: JSON.stringify({ accion: "listar_archivos_diseno", folioDiseno: folio })
             });
             const data = await res.json();
@@ -467,60 +429,29 @@
                 const itemsHtml = listaSub.length === 0
                     ? "<div style='font-size:12px; color:#64748b;'>Carpeta vacía</div>"
                     : listaSub.map(a => `
-                                <div style="display:flex; justify-content:space-between; align-items:center; background:white; padding:6px 8px; border-radius:6px; border:1px solid #e2e8f0; margin-top:6px; font-size:12px;">
-                                    <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:165px;" title="${a.nombre}">📄 ${a.nombre}</span>
-                                    <button type="button" class="btn btn-gris" style="padding:3px 7px;" onclick="descargarArchivoPdm('${a.id}')">⬇️</button>
-                                </div>
-                            `).join("");
+                            <div style="display:flex; justify-content:space-between; align-items:center; background:white; padding:6px 8px; border-radius:6px; border:1px solid #e2e8f0; margin-top:6px; font-size:12px;">
+                                <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:155px;" title="${a.nombre}">📄 ${a.nombre}</span>
+                                <button type="button" class="btn" style="padding:3px 7px;" onclick="abrirVisorArchivo('${a.id}', '${a.nombre}')">👁️</button>
+                            </div>
+                        `).join("");
 
                 grid.innerHTML += `
-                            <div class="sub-card">
-                                <strong style="color:#0f172a; font-size:13px;">📂 ${sub} (${listaSub.length})</strong>
-                                ${itemsHtml}
-                            </div>
-                        `;
+                        <div class="sub-card">
+                            <strong style="color:#0f172a; font-size:13px;">📂 ${sub} (${listaSub.length})</strong>
+                            ${itemsHtml}
+                        </div>
+                    `;
             });
-        }
-
-        async function descargarArchivoPdm(fileId) {
-            mostrarOverlay(true, "⬇️ Descargando archivo...");
-            try {
-                const res = await fetch(API_URL, {
-                    method: "POST",
-                    body: JSON.stringify({ accion: "descargar_archivo_drive", fileId: fileId })
-                });
-                const data = await res.json();
-                const byteChars = atob(data.base64);
-                const byteNums = new Array(byteChars.length);
-                for (let i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
-                const blob = new Blob([new Uint8Array(byteNums)], { type: data.tipo });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = data.nombre;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                URL.revokeObjectURL(url);
-            } finally {
-                mostrarOverlay(false);
-            }
         }
 
         async function hacerCheckOutPuente(folio) {
             if (!window.showDirectoryPicker) {
                 return alert("⚠️ Tu navegador no soporta acceso directo a carpetas locales. Usa Google Chrome o Microsoft Edge.");
             }
-
-            alert(`📂 En la siguiente ventana, selecciona tu carpeta local:\n\nC:\\CarpetaPuente\n\nEl sistema descargará automáticamente "${folio}" con sus 4 subcarpetas adentro.`);
+            alert(`📂 Selecciona tu carpeta local:\n\nC:\\CarpetaPuente`);
             let dirPuente;
-            try {
-                dirPuente = await window.showDirectoryPicker({ mode: "readwrite" });
-            } catch (e) {
-                return;
-            }
+            try { dirPuente = await window.showDirectoryPicker({ mode: "readwrite" }); } catch (e) { return; }
 
-            mostrarOverlay(true, "🔒 Bloqueando diseño y descargando estructura a CarpetaPuente...");
             try {
                 const resLock = await fetch(API_URL, {
                     method: "POST",
@@ -544,7 +475,6 @@
 
                 for (let i = 0; i < archivos.length; i++) {
                     const arch = archivos[i];
-                    mostrarOverlay(true, `⬇️ Descargando ${i + 1}/${archivos.length}: ${arch.nombre}...`);
                     const resFile = await fetch(API_URL, {
                         method: "POST",
                         body: JSON.stringify({ accion: "descargar_archivo_drive", fileId: arch.id })
@@ -560,47 +490,34 @@
                     await writable.close();
                 }
 
-                invalidarCacheMemoriaLocal();
-                await cargarDisenos();
+                await cargarDisenos(true);
                 await abrirDetalleDiseno(folio);
-                mostrarOverlay(false);
-                alert(`✅ Diseño ${folio} bloqueado a tu nombre y descargado en CarpetaPuente.\n\nYa puedes editar tus archivos localmente.`);
+                alert(`✅ Diseño ${folio} bloqueado y descargado en CarpetaPuente.`);
             } catch (err) {
-                mostrarOverlay(false);
                 alert("⚠️ Error en Check-Out: " + err.message);
             }
         }
 
         async function hacerCheckInPuente(folio) {
-            alert(`📂 Selecciona tu carpeta local:\n\nC:\\CarpetaPuente\n\nEl sistema validará el tamaño de tus archivos, sobrescribirá las 4 subcarpetas en el servidor y eliminará la carpeta temporal local.`);
+            alert(`📂 Selecciona tu carpeta local:\n\nC:\\CarpetaPuente`);
             let dirPuente;
-            try {
-                dirPuente = await window.showDirectoryPicker({ mode: "readwrite" });
-            } catch (e) {
-                return;
-            }
+            try { dirPuente = await window.showDirectoryPicker({ mode: "readwrite" }); } catch (e) { return; }
 
-            mostrarOverlay(true, "🔍 Validando archivos locales antes de subir...");
             try {
                 const dirFolio = await dirPuente.getDirectoryHandle(folio, { create: false });
-
-                // CANDADO DE SEGURIDAD: Escaneo previo de tamaño antes de tocar el servidor
                 const archivosPorSub = {};
                 const archivosExcedidos = [];
 
                 for (const sub of ["CAD_CAM", "POSTPROCESADOS", "PLANOS", "OTROS"]) {
                     archivosPorSub[sub] = [];
                     let subHandle;
-                    try {
-                        subHandle = await dirFolio.getDirectoryHandle(sub, { create: false });
-                    } catch (eSub) { continue; }
+                    try { subHandle = await dirFolio.getDirectoryHandle(sub, { create: false }); } catch (eSub) { continue; }
 
                     for await (const entry of subHandle.values()) {
                         if (entry.kind === "file") {
                             const file = await entry.getFile();
                             if (file.size > MAX_BYTES_ARCHIVO) {
-                                const mb = (file.size / (1024 * 1024)).toFixed(1);
-                                archivosExcedidos.push(`• [${sub}] ${file.name} (${mb} MB)`);
+                                archivosExcedidos.push(`• [${sub}] ${file.name} (${(file.size / 1048576).toFixed(1)} MB)`);
                             } else {
                                 archivosPorSub[sub].push(file);
                             }
@@ -609,34 +526,22 @@
                 }
 
                 if (archivosExcedidos.length > 0) {
-                    mostrarOverlay(false);
-                    alert(
-                        `🚫 SUBIDA BLOQUEADA POR TAMAÑO EXCEDIDO (Máximo ${MAX_MB_ARCHIVO} MB por archivo)\n\n` +
-                        `Los siguientes archivos superan el límite permitido:\n${archivosExcedidos.join("\n")}\n\n` +
-                        `El diseño en el servidor NO fue modificado y sigue protegido a tu nombre. Aligera, purga o comprime (.zip) esos archivos en C:\\CarpetaPuente\\${folio} e intenta nuevamente.`
-                    );
-                    return;
+                    return alert(`🚫 ARCHIVOS EXCEDEN ${MAX_MB_ARCHIVO} MB:\n${archivosExcedidos.join("\n")}`);
                 }
 
-                // Si todos cumplen el límite, proceder con la sobrescritura segura
                 for (const sub of ["CAD_CAM", "POSTPROCESADOS", "PLANOS", "OTROS"]) {
-                    mostrarOverlay(true, `🧹 Limpiando subcarpeta remota ${sub} para sobrescritura...`);
                     await fetch(API_URL, {
                         method: "POST",
                         body: JSON.stringify({ accion: "preparar_sobrescritura_diseno", folioDiseno: folio, subcarpeta: sub })
                     });
 
-                    const listaFiles = archivosPorSub[sub] || [];
-                    for (let idx = 0; idx < listaFiles.length; idx++) {
-                        const file = listaFiles[idx];
-                        mostrarOverlay(true, `⬆️ Subiendo a ${sub} (${idx + 1}/${listaFiles.length}): ${file.name}...`);
+                    for (const file of (archivosPorSub[sub] || [])) {
                         const base64 = await new Promise((res, rej) => {
                             const r = new FileReader();
                             r.onload = () => res(r.result.split(",")[1]);
                             r.onerror = rej;
                             r.readAsDataURL(file);
                         });
-
                         await fetch(API_URL, {
                             method: "POST",
                             body: JSON.stringify({
@@ -649,48 +554,32 @@
                     }
                 }
 
-                let carpetaLocalBorrada = true;
-                try {
-                    await dirPuente.removeEntry(folio, { recursive: true });
-                } catch (eDel) {
-                    carpetaLocalBorrada = false;
-                }
+                try { await dirPuente.removeEntry(folio, { recursive: true }); } catch (eDel) { }
 
                 await fetch(API_URL, {
                     method: "POST",
                     body: JSON.stringify({ accion: "checkin_diseno_cad", folioDiseno: folio, usuario: usuarioActual })
                 });
 
-                invalidarCacheMemoriaLocal();
-                await cargarDisenos();
+                await cargarDisenos(true);
                 await abrirDetalleDiseno(folio);
-                mostrarOverlay(false);
-
-                alert(carpetaLocalBorrada
-                    ? `✅ Check-In completado. La carpeta ${folio} fue sobrescrita en el servidor, eliminada de C:\\CarpetaPuente y desbloqueada para el equipo.`
-                    : `✅ Check-In completado y sobrescrito en el servidor.\n\n⚠️ Nota: No se pudo borrar la carpeta local ${folio} porque algún archivo sigue abierto en Inventor/Mastercam. Ciérralo y bórrala manualmente.`);
+                alert(`✅ Check-In completado. ${folio} sincronizado y desbloqueado.`);
             } catch (err) {
-                mostrarOverlay(false);
-                alert("⚠️ Error en Check-In (asegúrate de seleccionar C:\\CarpetaPuente donde está la carpeta " + folio + "): " + err.message);
+                alert("⚠️ Error en Check-In: " + err.message);
             }
         }
 
         async function forzarDesbloqueoAdmin(folio) {
             if (!confirm(`¿Liberar el bloqueo de ${folio} sin subir cambios?`)) return;
-            mostrarOverlay(true, "🔓 Liberando diseño...");
             await fetch(API_URL, {
                 method: "POST",
                 body: JSON.stringify({ accion: "checkin_diseno_cad", folioDiseno: folio, usuario: usuarioActual })
             });
-            invalidarCacheMemoriaLocal();
-            await cargarDisenos();
-            if (disenoSeleccionado && disenoSeleccionado.Folio_Diseno === folio) {
-                await abrirDetalleDiseno(folio);
-            }
-            mostrarOverlay(false);
+            await cargarDisenos(true);
+            if (disenoSeleccionado && disenoSeleccionado.Folio_Diseno === folio) await abrirDetalleDiseno(folio);
         }
 
-        cargarDisenos();
+        cargarDisenos(false);
     </script>
 </body>
 </html>
