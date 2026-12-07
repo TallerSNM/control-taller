@@ -1,6 +1,6 @@
 ﻿const usuarioActual = JSON.parse(sessionStorage.getItem("sesionTaller")).nombre;
-const URL_PUENTE_LOCAL = "https://localhost:7252";
-let puenteDisponible = false;
+const MAX_MB_ARCHIVO = 18;
+const MAX_BYTES_ARCHIVO = MAX_MB_ARCHIVO * 1024 * 1024;
 
 let dataTallerCache = null;
 let ticketActivo = null;
@@ -19,19 +19,14 @@ function obtenerFechaTicket(t) {
     return raw ? String(raw).split("T")[0] : "-";
 }
 
-async function verificarPuenteLocal() {
+function inicializarBannerPuente() {
     const banner = document.getElementById("estadoCarpetaPuenteBanner");
-    try {
-        const res = await fetch(`${URL_PUENTE_LOCAL}/ping`, { headers: { "X-Silencioso": "1" } });
-        const data = await res.json();
-        if (data.status === "ok") {
-            puenteDisponible = true;
-            banner.innerHTML = `<div class="alerta-puente">🟢 <strong>CarpetaPuente Activa:</strong> Conectado a <code>${data.carpeta}</code> en esta PC.</div>`;
-            return;
-        }
-    } catch (e) { }
-    puenteDisponible = false;
-    banner.innerHTML = `<div class="alerta-puente-off">🟡 <strong>CarpetaPuente Local no detectada:</strong> Puedes gestionar paquetes y subir archivos vía navegador.</div>`;
+    if (!banner) return;
+    if (window.showDirectoryPicker) {
+        banner.innerHTML = `<div class="alerta-puente">🟢 <strong>CarpetaPuente Lista (Modo Directo Navegador):</strong> Al abrir o sincronizar un diseño PDM solo selecciona tu carpeta local <code>C:\\CarpetaPuente</code>. No requiere programas extra.</div>`;
+    } else {
+        banner.innerHTML = `<div class="alerta-puente-off">⚠️ <strong>Navegador no compatible con CarpetaPuente:</strong> Usa Google Chrome o Microsoft Edge para editar archivos locales.</div>`;
+    }
 }
 
 async function cargarTodoCAD(forzar = false) {
@@ -94,11 +89,20 @@ document.getElementById("formNuevoDiseno").addEventListener("submit", async func
     }
 });
 
+// =========================================================================
+// CHECK-OUT Y CHECK-IN DIRECTO EN CARPETA PUENTE (SIN SERVIDOR C#)
+// =========================================================================
 async function abrirDisenoEnPuente(folioDiseno) {
-    if (!puenteDisponible) {
-        return alert("⚠️ CarpetaPuente no está activa en esta PC.");
+    if (!window.showDirectoryPicker) {
+        return alert("⚠️ Usa Google Chrome o Microsoft Edge para conectar con C:\\CarpetaPuente.");
     }
-    if (!confirm(`¿Deseas bloquear y descargar el diseño ${folioDiseno} a C:\\CarpetaPuente para editarlo en Inventor/CAM?`)) return;
+    alert(`📂 En la siguiente ventana selecciona tu carpeta local:\n\nC:\\CarpetaPuente\n\nSe bloqueará "${folioDiseno}" a tu nombre y se descargarán sus 4 subcarpetas.`);
+    let dirPuente;
+    try {
+        dirPuente = await window.showDirectoryPicker({ mode: "readwrite" });
+    } catch (e) {
+        return;
+    }
 
     try {
         const resBloq = await fetch(API_URL, {
@@ -108,6 +112,12 @@ async function abrirDisenoEnPuente(folioDiseno) {
         const dataBloq = await resBloq.json();
         if (!dataBloq.exito) return alert("❌ " + dataBloq.error);
 
+        const dirFolio = await dirPuente.getDirectoryHandle(folioDiseno, { create: true });
+        const subsHandles = {};
+        for (const s of ["CAD_CAM", "POSTPROCESADOS", "PLANOS", "OTROS"]) {
+            subsHandles[s] = await dirFolio.getDirectoryHandle(s, { create: true });
+        }
+
         const resList = await fetch(API_URL, {
             method: "POST",
             body: JSON.stringify({ accion: "listar_archivos_diseno", folioDiseno: folioDiseno })
@@ -115,27 +125,25 @@ async function abrirDisenoEnPuente(folioDiseno) {
         const dataList = await resList.json();
         const archivos = dataList.archivos || [];
 
-        const archivosDescargados = [];
-        for (const arc of archivos) {
+        for (const arch of archivos) {
             const rF = await fetch(API_URL, {
                 method: "POST",
-                body: JSON.stringify({ accion: "descargar_archivo_drive", fileId: arc.id })
+                body: JSON.stringify({ accion: "descargar_archivo_drive", fileId: arch.id })
             });
             const dF = await rF.json();
             if (dF.exito) {
-                archivosDescargados.push({ nombre: dF.nombre, subcarpeta: arc.subcarpeta, base64: dF.base64 });
+                const byteChars = atob(dF.base64);
+                const byteArray = new Uint8Array(byteChars.length);
+                for (let b = 0; b < byteChars.length; b++) byteArray[b] = byteChars.charCodeAt(b);
+
+                const fileHandle = await subsHandles[arch.subcarpeta].getFileHandle(dF.nombre, { create: true });
+                const writable = await fileHandle.createWritable();
+                await writable.write(byteArray);
+                await writable.close();
             }
         }
 
-        const resPuente = await fetch(`${URL_PUENTE_LOCAL}/pdm/checkout`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ folioDiseno: folioDiseno, archivos: archivosDescargados })
-        });
-        const dataPuente = await resPuente.json();
-        if (!dataPuente.exito) throw new Error(dataPuente.error);
-
-        alert(`📂 Diseño ${folioDiseno} bloqueado y listo en:\n${dataPuente.ruta}`);
+        alert(`📂 Diseño ${folioDiseno} bloqueado y listo en C:\\CarpetaPuente\\${folioDiseno}.\n\nModifica tus archivos en Inventor/CAM y guarda encima.`);
         await cargarTodoCAD(true);
     } catch (e) {
         alert("⚠️ Error en Check-Out PDM: " + e.message);
@@ -144,36 +152,78 @@ async function abrirDisenoEnPuente(folioDiseno) {
 }
 
 async function sincronizarDisenoDesdePuente(folioDiseno) {
-    if (!puenteDisponible) return alert("⚠️ CarpetaPuente no detectada.");
-    if (!confirm(`¿Ya guardaste tus cambios en Inventor y deseas sincronizar y desbloquear ${folioDiseno}?`)) return;
+    if (!window.showDirectoryPicker) {
+        return alert("⚠️ Usa Google Chrome o Microsoft Edge.");
+    }
+    alert(`📂 Selecciona tu carpeta local:\n\nC:\\CarpetaPuente\n\nSe subirán los archivos actualizados de "${folioDiseno}" a Drive y se desbloqueará el diseño.`);
+    let dirPuente;
+    try {
+        dirPuente = await window.showDirectoryPicker({ mode: "readwrite" });
+    } catch (e) {
+        return;
+    }
 
     try {
-        const resPuente = await fetch(`${URL_PUENTE_LOCAL}/pdm/checkin`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ folioDiseno: folioDiseno })
-        });
-        const dataPuente = await resPuente.json();
-        if (!dataPuente.exito) throw new Error(dataPuente.error);
+        const dirFolio = await dirPuente.getDirectoryHandle(folioDiseno, { create: false });
+        const archivosPorSub = {};
+        const archivosExcedidos = [];
 
-        const archivosLocales = dataPuente.archivos || [];
+        for (const sub of ["CAD_CAM", "POSTPROCESADOS", "PLANOS", "OTROS"]) {
+            archivosPorSub[sub] = [];
+            let subHandle;
+            try {
+                subHandle = await dirFolio.getDirectoryHandle(sub, { create: false });
+            } catch (eSub) { continue; }
+
+            for await (const entry of subHandle.values()) {
+                if (entry.kind === "file") {
+                    const file = await entry.getFile();
+                    if (file.name.startsWith("~$") || file.name.endsWith(".lck")) continue;
+                    if (file.size > MAX_BYTES_ARCHIVO) {
+                        archivosExcedidos.push(`• [${sub}] ${file.name} (${(file.size / 1048576).toFixed(1)} MB)`);
+                    } else {
+                        archivosPorSub[sub].push(file);
+                    }
+                }
+            }
+        }
+
+        if (archivosExcedidos.length > 0) {
+            return alert(`🚫 ARCHIVOS EXCEDEN ${MAX_MB_ARCHIVO} MB:\n${archivosExcedidos.join("\n")}\n\nAligera los archivos e intenta nuevamente.`);
+        }
+
+        let totalSubidos = 0;
         for (const sub of ["CAD_CAM", "POSTPROCESADOS", "PLANOS", "OTROS"]) {
             await fetch(API_URL, {
                 method: "POST",
                 body: JSON.stringify({ accion: "preparar_sobrescritura_diseno", folioDiseno: folioDiseno, subcarpeta: sub })
             });
+
+            for (const file of (archivosPorSub[sub] || [])) {
+                const base64 = await new Promise((res, rej) => {
+                    const r = new FileReader();
+                    r.onload = () => res(r.result.split(",")[1]);
+                    r.onerror = rej;
+                    r.readAsDataURL(file);
+                });
+                await fetch(API_URL, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        accion: "subir_archivo_diseno_pdm",
+                        folioDiseno: folioDiseno,
+                        subcarpeta: sub,
+                        archivo: { nombre: file.name, tipo: file.type || "application/octet-stream", base64: base64 }
+                    })
+                });
+                totalSubidos++;
+            }
         }
 
-        for (const arc of archivosLocales) {
-            await fetch(API_URL, {
-                method: "POST",
-                body: JSON.stringify({
-                    accion: "subir_archivo_diseno_pdm",
-                    folioDiseno: folioDiseno,
-                    subcarpeta: arc.subcarpeta,
-                    archivo: { nombre: arc.nombre, tipo: "application/octet-stream", base64: arc.base64 }
-                })
-            });
+        let carpetaBorrada = true;
+        try {
+            await dirPuente.removeEntry(folioDiseno, { recursive: true });
+        } catch (eDel) {
+            carpetaBorrada = false;
         }
 
         await fetch(API_URL, {
@@ -181,10 +231,12 @@ async function sincronizarDisenoDesdePuente(folioDiseno) {
             body: JSON.stringify({ accion: "checkin_diseno_cad", folioDiseno: folioDiseno, usuario: usuarioActual })
         });
 
-        alert(`✅ ${folioDiseno} sincronizado (${archivosLocales.length} archivos) y desbloqueado.`);
+        alert(carpetaBorrada
+            ? `✅ ${folioDiseno} sincronizado (${totalSubidos} archivos), limpiado de C:\\CarpetaPuente y desbloqueado.`
+            : `✅ ${folioDiseno} sincronizado (${totalSubidos} archivos) y desbloqueado.\n\n⚠️ Nota: Cierra Inventor/Mastercam y borra manualmente C:\\CarpetaPuente\\${folioDiseno}.`);
         await cargarTodoCAD(true);
     } catch (e) {
-        alert("⚠️ Error en Check-In PDM: " + e.message);
+        alert("⚠️ Error en Check-In PDM (asegúrate de seleccionar C:\\CarpetaPuente): " + e.message);
     }
 }
 
@@ -289,7 +341,6 @@ async function abrirModalGestion(idTicket) {
         obsBox.style.display = "none";
     }
 
-    // Pintar Ficha Completa de la Orden de Maquinado
     const ficha = document.getElementById("fichaOrdenCad");
     if (omObj) {
         const matClienteEsSi = String(omObj.Material_Cliente || "").trim() === "Sí";
@@ -932,5 +983,5 @@ async function guardarRespuestaTicketInterno() {
     await cargarTodoCAD(true);
 }
 
-verificarPuenteLocal();
+inicializarBannerPuente();
 cargarTodoCAD(false);

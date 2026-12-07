@@ -1,25 +1,24 @@
 ﻿const usuarioActual = JSON.parse(sessionStorage.getItem("sesionTaller")).nombre;
-const URL_PUENTE_LOCAL = "https://localhost:7252";
-let puenteDisponible = false;
+const MAX_MB_ARCHIVO = 18;
+const MAX_BYTES_ARCHIVO = MAX_MB_ARCHIVO * 1024 * 1024;
 
 let dataTallerCache = null;
 let ticketAuditoria = null;
 let reqEditandoDuda = null;
 
-async function verificarPuenteLocal() {
-    try {
-        const res = await fetch(`${URL_PUENTE_LOCAL}/ping`, { headers: { "X-Silencioso": "1" } });
-        const data = await res.json();
-        if (data.status === "ok") puenteDisponible = true;
-    } catch (e) {
-        puenteDisponible = false;
-    }
+function obtenerDescTicket(t) {
+    return t.Descripcion_Trabajo || t.Descripcion_Pieza || t.Descripcion || "";
+}
+
+function obtenerFechaTicket(t) {
+    const raw = t.Fecha_Entrega || t.Fecha_Compromiso || "";
+    return raw ? String(raw).split("T")[0] : "-";
 }
 
 async function cargarBandejaIngenieria(forzar = false) {
     try {
         dataTallerCache = await cargarTodoTaller(forzar);
-        mostrarBannerEcoGlobal(dataTallerCache.ordenes, "Ingenieria", usuarioActual, () => cargarBandejaIngenieria(false));
+        mostrarBannerEcoGlobal(dataTallerCache.ordenes, "Ingenieria", usuarioActual, () => cargarBandejaIngenieria(true));
 
         renderizarRescatesScrapIng();
         renderizarDudasCompras();
@@ -78,7 +77,7 @@ async function validarRescateScrap(idTicket, folioOM) {
         })
     });
     alert("✅ Rescate validado y liberado a Producción.");
-    await cargarBandejaIngenieria(false);
+    await cargarBandejaIngenieria(true);
 }
 
 function renderizarDudasCompras() {
@@ -97,7 +96,7 @@ function renderizarDudasCompras() {
                 <td><strong>${r.Material}</strong></td>
                 <td>${r.Medidas_Bruto}</td>
                 <td>${r.Cantidad}</td>
-                <td style="font-size:12px; color:#991b1b;">${r.Comentarios || ""}</td>
+                <td>${formatearChatBurbujas(r.Comentarios)}</td>
                 <td><button class="btn btn-verde" onclick='abrirModalResolverDuda(${JSON.stringify(r)})'>✏️ Editar y Responder</button></td>
             </tr>
         `;
@@ -108,7 +107,7 @@ function abrirModalResolverDuda(req) {
     reqEditandoDuda = req;
     document.getElementById("modalResolverDuda").style.display = "flex";
     document.getElementById("tituloModalDuda").textContent = `✏️ Corregir Requisición ${req.ID_Req} (${req.Folio_OM})`;
-    document.getElementById("historialDudaBox").textContent = req.Comentarios || "Sin historial";
+    document.getElementById("historialDudaBox").innerHTML = formatearChatBurbujas(req.Comentarios);
     document.getElementById("dudaMat").value = req.Material;
     document.getElementById("dudaMed").value = req.Medidas_Bruto;
     document.getElementById("dudaCant").value = req.Cantidad;
@@ -138,7 +137,7 @@ document.getElementById("formResolverDuda").addEventListener("submit", async fun
     alert(`✅ Requisición ${reqEditandoDuda.ID_Req} actualizada y reenviada a Compras.`);
     document.getElementById("modalResolverDuda").style.display = "none";
     btn.disabled = false;
-    await cargarBandejaIngenieria(false);
+    await cargarBandejaIngenieria(true);
 });
 
 function renderizarTicketsRevision() {
@@ -168,8 +167,8 @@ function renderizarTicketsRevision() {
                 <td><strong>${t.Folio_OM}</strong></td>
                 <td><strong>👤 ${atiendeCad}</strong></td>
                 <td>${disBadge}</td>
-                <td>${t.Descripcion_Pieza}</td>
-                <td>${String(t.Fecha_Compromiso).split("T")[0]}</td>
+                <td>${obtenerDescTicket(t)}</td>
+                <td>${obtenerFechaTicket(t)}</td>
                 <td><span class="badge ${enEdicion ? 'bg-edit' : 'bg-rev'}">${est}</span></td>
                 <td><button class="btn" onclick="abrirAuditoria('${t.ID_Ticket}')">🔍 Auditar Paquete</button></td>
             </tr>
@@ -179,7 +178,7 @@ function renderizarTicketsRevision() {
 
 function renderizarReqsActivasIng() {
     const tbody = document.getElementById("tablaReqsActivasIng");
-    const estadosBloqueables = ["Autorizado Compras", "En Cotización / Compra", "Ordenado a Proveedor", "Modificación Autorizada por Compras", "Rechazado por Compras (Mantener Original)"];
+    const estadosBloqueables = ["Autorizado Compras", "En Cotización / Compra", "Ordenado a Proveedor", "Modificación Autorizada por Compras", "Rechazado por Compras (Mantener Original)", "DETENIDA - Solicitud Cambio Ing"];
     const lista = dataTallerCache.requisiciones.filter(r => estadosBloqueables.includes(r.Estado_Material));
 
     if (lista.length === 0) {
@@ -190,18 +189,21 @@ function renderizarReqsActivasIng() {
     tbody.innerHTML = "";
     lista.reverse().forEach(r => {
         const yaAutorizada = r.Estado_Material === "Modificación Autorizada por Compras";
+        const yaDetenida = r.Estado_Material === "DETENIDA - Solicitud Cambio Ing";
         tbody.innerHTML += `
             <tr>
                 <td><strong>${r.ID_Req}</strong></td>
                 <td>${r.Folio_OM}</td>
-                <td>${r.Material}</td>
-                <td>${r.Medidas_Bruto}</td>
+                <td><strong>${r.Material}</strong><br><small>${r.Medidas_Bruto}</small></td>
                 <td>${r.Cantidad}</td>
-                <td><span class="badge bg-rev">${r.Estado_Material}</span></td>
+                <td><span class="badge ${yaDetenida ? 'bg-duda' : 'bg-rev'}">${r.Estado_Material}</span></td>
+                <td>${formatearChatBurbujas(r.Comentarios)}</td>
                 <td>
                     ${yaAutorizada
                 ? `<button class="btn btn-verde" onclick='abrirModalResolverDuda(${JSON.stringify(r)})'>✏️ Editar Requisición</button>`
-                : `<button class="btn btn-rojo" onclick="solicitarDetencionCompras('${r.ID_Req}')">🛑 Solicitar Detención / Cambio</button>`}
+                : (yaDetenida
+                    ? `<span style="font-size:11.5px; color:#b45309; font-weight:bold;">⏳ Esperando respuesta de Compras</span>`
+                    : `<button class="btn btn-rojo" onclick="solicitarDetencionCompras('${r.ID_Req}')">🛑 Solicitar Detención / Cambio</button>`)}
                 </td>
             </tr>
         `;
@@ -222,7 +224,7 @@ async function solicitarDetencionCompras(idReq) {
         })
     });
     alert(`🛑 Solicitud de detención enviada a Compras para ${idReq}.`);
-    await cargarBandejaIngenieria(false);
+    await cargarBandejaIngenieria(true);
 }
 
 async function abrirAuditoria(idTicket) {
@@ -230,14 +232,13 @@ async function abrirAuditoria(idTicket) {
     if (!ticketAuditoria) return;
 
     document.getElementById("modalAuditoria").style.display = "flex";
-    const folioDis = String(ticketAuditoria.Folio_Diseno || "").trim();
     const atiendeCad = ticketAuditoria.Usuario_Atiende_CAD || "No registrado";
     document.getElementById("tituloAuditoria").textContent = `Auditoría: ${ticketAuditoria.ID_Ticket} (${ticketAuditoria.Folio_OM}) — Atendió CAD: ${atiendeCad}`;
     document.getElementById("obsRechazo").value = "";
 
     const reqs = dataTallerCache.requisiciones.filter(r => r.Folio_OM === ticketAuditoria.Folio_OM);
     document.getElementById("tbodyAudReq").innerHTML = reqs.length
-        ? reqs.map(r => `<tr><td>${r.ID_Req}</td><td>${r.Material}</td><td>${r.Medidas_Bruto}</td><td>${r.Cantidad}</td><td>${r.Comentarios || "-"}</td></tr>`).join("")
+        ? reqs.map(r => `<tr><td>${r.ID_Req}</td><td>${r.Material}</td><td>${r.Medidas_Bruto}</td><td>${r.Cantidad}</td><td>${formatearChatBurbujas(r.Comentarios)}</td></tr>`).join("")
         : "<tr><td colspan='5'>Sin requisiciones</td></tr>";
 
     const pasos = dataTallerCache.operaciones_cam.filter(p => p.Folio_OM === ticketAuditoria.Folio_OM);
@@ -271,15 +272,14 @@ async function actualizarPanelCarpetaPuente() {
     const est = String(ticketAuditoria.Estado_CAD || ticketAuditoria.Estado || "").trim();
     const folioDis = String(ticketAuditoria.Folio_Diseno || "").trim();
 
-    if (!puenteDisponible) {
-        panel.innerHTML = `<strong>⚠️ CarpetaPuente no activa en esta PC.</strong>`;
-        return;
-    }
-
     if (est === "En Revisión Ingeniería") {
         let archivosHtml = "";
         if (folioDis) {
-            const res = await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "listar_archivos_diseno", folioDiseno: folioDis }) });
+            const res = await fetch(API_URL, {
+                method: "POST",
+                headers: { "X-Silencioso": "1" },
+                body: JSON.stringify({ accion: "listar_archivos_diseno", folioDiseno: folioDis })
+            });
             const d = await res.json();
             const lista = d.archivos || [];
             if (lista.length > 0) {
@@ -293,7 +293,7 @@ async function actualizarPanelCarpetaPuente() {
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                 <div>
                     <strong>📂 Revisión / Edición Local en Inventor ${folioDis ? `(Diseño PDM: ${folioDis})` : ""}</strong><br>
-                    <span style="font-size:12px;">Bloquea y descarga los archivos a <code>C:\\CarpetaPuente</code> para revisarlos o modificarlos.</span>
+                    <span style="font-size:12px;">Bloquea y descarga los archivos directo a tu carpeta local <code>C:\\CarpetaPuente</code> desde el navegador.</span>
                 </div>
                 <button type="button" class="btn btn-naranja" onclick="hacerCheckoutIngenieria()">🔒 Check-Out (Abrir en CarpetaPuente)</button>
             </div>
@@ -313,7 +313,16 @@ async function actualizarPanelCarpetaPuente() {
 }
 
 async function hacerCheckoutIngenieria() {
+    if (!window.showDirectoryPicker) {
+        return alert("⚠️ Usa Google Chrome o Microsoft Edge para conectar con C:\\CarpetaPuente.");
+    }
     const folioDis = String(ticketAuditoria.Folio_Diseno || "").trim();
+    const carpetaDestinoNombre = folioDis || ticketAuditoria.Folio_OM;
+
+    alert(`📂 Selecciona tu carpeta local:\n\nC:\\CarpetaPuente\n\nSe descargará "${carpetaDestinoNombre}" para revisión/edición.`);
+    let dirPuente;
+    try { dirPuente = await window.showDirectoryPicker({ mode: "readwrite" }); } catch (e) { return; }
+
     const res = await fetch(API_URL, {
         method: "POST",
         body: JSON.stringify({
@@ -328,84 +337,111 @@ async function hacerCheckoutIngenieria() {
     if (!data.exito) return alert("❌ " + data.error);
 
     if (data.vinculadoPdm) {
+        const dirFolio = await dirPuente.getDirectoryHandle(folioDis, { create: true });
+        const subsHandles = {};
+        for (const s of ["CAD_CAM", "POSTPROCESADOS", "PLANOS", "OTROS"]) {
+            subsHandles[s] = await dirFolio.getDirectoryHandle(s, { create: true });
+        }
+
         const resList = await fetch(API_URL, {
             method: "POST",
             body: JSON.stringify({ accion: "listar_archivos_diseno", folioDiseno: folioDis })
         });
         const dataList = await resList.json();
-        const archivosDesc = [];
         for (const arc of (dataList.archivos || [])) {
             const rF = await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "descargar_archivo_drive", fileId: arc.id }) });
             const dF = await rF.json();
-            if (dF.exito) archivosDesc.push({ nombre: dF.nombre, subcarpeta: arc.subcarpeta, base64: dF.base64 });
+            if (dF.exito) {
+                const byteChars = atob(dF.base64);
+                const byteArray = new Uint8Array(byteChars.length);
+                for (let b = 0; b < byteChars.length; b++) byteArray[b] = byteChars.charCodeAt(b);
+                const fh = await subsHandles[arc.subcarpeta].getFileHandle(dF.nombre, { create: true });
+                const w = await fh.createWritable();
+                await w.write(byteArray);
+                await w.close();
+            }
         }
-        await fetch(`${URL_PUENTE_LOCAL}/pdm/checkout`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ folioDiseno: folioDis, archivos: archivosDesc })
-        });
     } else {
-        await fetch(`${URL_PUENTE_LOCAL}/checkout`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ folioOM: ticketAuditoria.Folio_OM, archivos: data.archivos })
-        });
+        const dirOm = await dirPuente.getDirectoryHandle(ticketAuditoria.Folio_OM, { create: true });
+        for (const arc of (data.archivos || [])) {
+            const byteChars = atob(arc.base64);
+            const byteArray = new Uint8Array(byteChars.length);
+            for (let b = 0; b < byteChars.length; b++) byteArray[b] = byteChars.charCodeAt(b);
+            const fh = await dirOm.getFileHandle(arc.nombre, { create: true });
+            const w = await fh.createWritable();
+            await w.write(byteArray);
+            await w.close();
+        }
     }
 
-    alert(`📂 Diseño bloqueado y abierto en CarpetaPuente.`);
-    await cargarBandejaIngenieria(false);
+    alert(`📂 Archivos bloqueados y descargados en C:\\CarpetaPuente\\${carpetaDestinoNombre}.`);
+    await cargarBandejaIngenieria(true);
     await abrirAuditoria(ticketAuditoria.ID_Ticket);
 }
 
 async function hacerCheckinIngenieria() {
+    if (!window.showDirectoryPicker) return alert("⚠️ Usa Chrome o Edge.");
     const folioDis = String(ticketAuditoria.Folio_Diseno || "").trim();
-    if (folioDis) {
-        const resPuente = await fetch(`${URL_PUENTE_LOCAL}/pdm/checkin`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ folioDiseno: folioDis })
-        });
-        const dataPuente = await resPuente.json();
-        if (!dataPuente.exito) return alert("⚠️ Error en CarpetaPuente: " + dataPuente.error);
+    const carpetaDestinoNombre = folioDis || ticketAuditoria.Folio_OM;
 
-        const archivosLocales = dataPuente.archivos || [];
+    alert(`📂 Selecciona tu carpeta local:\n\nC:\\CarpetaPuente\n\nSe sincronizarán los cambios de "${carpetaDestinoNombre}".`);
+    let dirPuente;
+    try { dirPuente = await window.showDirectoryPicker({ mode: "readwrite" }); } catch (e) { return; }
+
+    if (folioDis) {
+        const dirFolio = await dirPuente.getDirectoryHandle(folioDis, { create: false });
         for (const sub of ["CAD_CAM", "POSTPROCESADOS", "PLANOS", "OTROS"]) {
             await fetch(API_URL, {
                 method: "POST",
                 body: JSON.stringify({ accion: "preparar_sobrescritura_diseno", folioDiseno: folioDis, subcarpeta: sub })
             });
+            let subHandle;
+            try { subHandle = await dirFolio.getDirectoryHandle(sub, { create: false }); } catch (e) { continue; }
+            for await (const entry of subHandle.values()) {
+                if (entry.kind === "file") {
+                    const file = await entry.getFile();
+                    if (file.name.startsWith("~$") || file.name.endsWith(".lck")) continue;
+                    const base64 = await new Promise((res, rej) => {
+                        const r = new FileReader();
+                        r.onload = () => res(r.result.split(",")[1]);
+                        r.onerror = rej;
+                        r.readAsDataURL(file);
+                    });
+                    await fetch(API_URL, {
+                        method: "POST",
+                        body: JSON.stringify({
+                            accion: "subir_archivo_diseno_pdm",
+                            folioDiseno: folioDis,
+                            subcarpeta: sub,
+                            archivo: { nombre: file.name, tipo: file.type || "application/octet-stream", base64 }
+                        })
+                    });
+                }
+            }
         }
-        for (const arc of archivosLocales) {
-            await fetch(API_URL, {
-                method: "POST",
-                body: JSON.stringify({
-                    accion: "subir_archivo_diseno_pdm",
-                    folioDiseno: folioDis,
-                    subcarpeta: arc.subcarpeta,
-                    archivo: { nombre: arc.nombre, tipo: "application/octet-stream", base64: arc.base64 }
-                })
-            });
-        }
+        try { await dirPuente.removeEntry(folioDis, { recursive: true }); } catch (e) { }
     } else {
-        const resPuente = await fetch(`${URL_PUENTE_LOCAL}/checkin`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ folioOM: ticketAuditoria.Folio_OM })
-        });
-        const dataPuente = await resPuente.json();
-        if (!dataPuente.exito) return alert("⚠️ Error en CarpetaPuente: " + dataPuente.error);
-
-        const archivosLocales = dataPuente.archivos || [];
-        for (const arc of archivosLocales) {
-            await fetch(API_URL, {
-                method: "POST",
-                body: JSON.stringify({
-                    accion: "subir_archivo_diseno_individual",
-                    folioOM: ticketAuditoria.Folio_OM,
-                    archivo: { nombre: arc.nombre, tipo: "application/octet-stream", base64: arc.base64 }
-                })
-            });
+        const dirOm = await dirPuente.getDirectoryHandle(ticketAuditoria.Folio_OM, { create: false });
+        for await (const entry of dirOm.values()) {
+            if (entry.kind === "file") {
+                const file = await entry.getFile();
+                const base64 = await new Promise((res, rej) => {
+                    const r = new FileReader();
+                    r.onload = () => res(r.result.split(",")[1]);
+                    r.onerror = rej;
+                    r.readAsDataURL(file);
+                });
+                await fetch(API_URL, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        accion: "subir_archivo_diseno_individual",
+                        folioOM: ticketAuditoria.Folio_OM,
+                        archivo: { nombre: file.name, tipo: file.type || "application/octet-stream", base64 }
+                    })
+                });
+            }
         }
+        try { await dirPuente.removeEntry(ticketAuditoria.Folio_OM, { recursive: true }); } catch (e) { }
     }
 
     await fetch(API_URL, {
@@ -420,7 +456,7 @@ async function hacerCheckinIngenieria() {
     });
 
     alert(`✅ Check-In completado. Archivos sincronizados y diseño desbloqueado.`);
-    await cargarBandejaIngenieria(false);
+    await cargarBandejaIngenieria(true);
     await abrirAuditoria(ticketAuditoria.ID_Ticket);
 }
 
@@ -440,7 +476,7 @@ async function aprobarPaquete() {
     });
     alert("✅ Paquete aprobado y liberado a Planeación.");
     document.getElementById("modalAuditoria").style.display = "none";
-    await cargarBandejaIngenieria(false);
+    await cargarBandejaIngenieria(true);
 }
 
 async function rechazarPaquete() {
@@ -461,8 +497,7 @@ async function rechazarPaquete() {
     });
     alert("❌ Paquete devuelto a CAD/CAM.");
     document.getElementById("modalAuditoria").style.display = "none";
-    await cargarBandejaIngenieria(false);
+    await cargarBandejaIngenieria(true);
 }
 
-verificarPuenteLocal();
-cargarBandejaIngenieria(true);
+cargarBandejaIngenieria(false);
