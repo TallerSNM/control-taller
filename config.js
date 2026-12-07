@@ -320,6 +320,271 @@ function asegurarOverlayProcesando() {
 })();
 
 // =========================================================================
+// SONIDOS, ZUMBIDO TIPO MESSENGER Y NOTIFICACIONES NATIVAS DE WINDOWS
+// =========================================================================
+function reproducirSonidoChat(esZumbido = false) {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const ahora = ctx.currentTime;
+
+        if (esZumbido) {
+            // Tono vibrante tipo MSN Messenger Nudge
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(160, ahora);
+            osc.frequency.linearRampToValueAtTime(320, ahora + 0.12);
+            osc.frequency.linearRampToValueAtTime(140, ahora + 0.24);
+            osc.frequency.linearRampToValueAtTime(360, ahora + 0.38);
+            gain.gain.setValueAtTime(0.18, ahora);
+            gain.gain.exponentialRampToValueAtTime(0.001, ahora + 0.45);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ahora);
+            osc.stop(ahora + 0.46);
+        } else {
+            // Doble campana limpia para mensaje normal
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(784, ahora);
+            osc.frequency.setValueAtTime(1046.5, ahora + 0.11);
+            gain.gain.setValueAtTime(0.14, ahora);
+            gain.gain.exponentialRampToValueAtTime(0.001, ahora + 0.32);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ahora);
+            osc.stop(ahora + 0.33);
+        }
+    } catch (e) { }
+}
+
+function ejecutarZumbidoPantalla(remitenteTexto = "") {
+    reproducirSonidoChat(true);
+    try { if (navigator.vibrate) navigator.vibrate([120, 60, 120, 60, 180]); } catch (e) { }
+
+    if (!document.getElementById("estiloZumbidoTaller")) {
+        const st = document.createElement("style");
+        st.id = "estiloZumbidoTaller";
+        st.textContent = `
+            @keyframes zumbidoMsnTaller {
+                0%, 100% { transform: translate(0, 0) rotate(0deg); }
+                10% { transform: translate(-10px, -6px) rotate(-0.8deg); }
+                20% { transform: translate(10px, 6px) rotate(0.8deg); }
+                30% { transform: translate(-10px, 4px) rotate(-0.6deg); }
+                40% { transform: translate(10px, -4px) rotate(0.6deg); }
+                50% { transform: translate(-8px, -6px) rotate(-0.5deg); }
+                60% { transform: translate(8px, 6px) rotate(0.5deg); }
+                70% { transform: translate(-6px, 3px) rotate(-0.3deg); }
+                80% { transform: translate(6px, -3px) rotate(0.3deg); }
+                90% { transform: translate(-4px, -2px) rotate(0deg); }
+            }
+            .sacudir-pantalla-zumbido {
+                animation: zumbidoMsnTaller 0.55s ease-in-out;
+            }
+        `;
+        document.head.appendChild(st);
+    }
+
+    if (document.body) {
+        document.body.classList.remove("sacudir-pantalla-zumbido");
+        void document.body.offsetWidth;
+        document.body.classList.add("sacudir-pantalla-zumbido");
+        setTimeout(() => document.body.classList.remove("sacudir-pantalla-zumbido"), 650);
+    }
+
+    if (remitenteTexto && document.body) {
+        const aviso = document.createElement("div");
+        aviso.style.cssText = "position:fixed; top:18px; left:50%; transform:translateX(-50%); background:#dc2626; color:white; padding:12px 22px; border-radius:12px; font-weight:800; font-size:14px; box-shadow:0 12px 30px rgba(220,38,38,0.45); z-index:9999999; font-family:'Segoe UI',sans-serif;";
+        aviso.textContent = `📳 ${remitenteTexto}`;
+        document.body.appendChild(aviso);
+        setTimeout(() => { if (aviso.parentNode) aviso.remove(); }, 4500);
+    }
+}
+
+function dispararNotificacionWindows(titulo, cuerpo, canalId) {
+    try {
+        if (!("Notification" in window)) return;
+        if (Notification.permission === "granted") {
+            const notif = new Notification(titulo, {
+                body: cuerpo,
+                tag: "chat-taller-" + (canalId || "general"),
+                renotify: true
+            });
+            notif.onclick = function () {
+                window.focus();
+                window.location.href = `chat.html?canal=${encodeURIComponent(canalId || "GENERAL")}&v=${Date.now()}`;
+                notif.close();
+            };
+        }
+    } catch (e) { }
+}
+
+// Pedir permiso de notificaciones de Windows en el primer clic del usuario en cualquier pantalla
+(function prepararPermisoNotifWindows() {
+    if (!("Notification" in window)) return;
+    if (Notification.permission === "default") {
+        const pedirPermiso = () => {
+            Notification.requestPermission().catch(() => { });
+            document.removeEventListener("click", pedirPermiso);
+        };
+        document.addEventListener("click", pedirPermiso, { once: true });
+    }
+})();
+
+function mensajeEsParaUsuarioActual(msg, miNombre) {
+    if (!msg || !miNombre) return false;
+    const yo = String(miNombre).trim().toLowerCase();
+    if (String(msg.remitente || "").trim().toLowerCase() === yo) return false;
+    if (msg.tipoCanal === "general") return true;
+    const dests = Array.isArray(msg.destinatarios) ? msg.destinatarios : [];
+    return dests.some(d => String(d || "").trim().toLowerCase() === yo);
+}
+
+(function iniciarNotificacionesChatGlobal() {
+    const sesionRaw = sessionStorage.getItem("sesionTaller");
+    if (!sesionRaw) return;
+    const path = window.location.pathname.toLowerCase();
+    if (path.includes("index.html")) return;
+
+    let usrObj = null;
+    try { usrObj = JSON.parse(sesionRaw); } catch (e) { return; }
+    const miNombre = String(usrObj.nombre || "").trim();
+    if (!miNombre) return;
+
+    const tituloOriginalPagina = document.title;
+    let intervaloParpadeoTitulo = null;
+
+    function actualizarTituloPestana(cantidadNoLeidos) {
+        if (intervaloParpadeoTitulo) {
+            clearInterval(intervaloParpadeoTitulo);
+            intervaloParpadeoTitulo = null;
+        }
+        if (cantidadNoLeidos > 0 && !path.includes("chat.html")) {
+            let toggle = false;
+            intervaloParpadeoTitulo = setInterval(() => {
+                toggle = !toggle;
+                document.title = toggle ? `(${cantidadNoLeidos}) 💬 ¡Nuevo mensaje! - Taller` : tituloOriginalPagina;
+            }, 1200);
+        } else {
+            document.title = tituloOriginalPagina;
+        }
+    }
+
+    const KEY_VISTOS = `chatVistos_${miNombre}`;
+    function obtenerVistos() {
+        try { return JSON.parse(localStorage.getItem(KEY_VISTOS) || "[]"); } catch (e) { return []; }
+    }
+
+    function mostrarToastTeams(msg, totalNoLeidos) {
+        if (!document.body || path.includes("chat.html")) return;
+        let cont = document.getElementById("contenedorToastChatTeams");
+        if (!cont) {
+            cont = document.createElement("div");
+            cont.id = "contenedorToastChatTeams";
+            cont.style.cssText = "position:fixed; bottom:16px; left:16px; z-index:9999995; display:flex; flex-direction:column; gap:10px; max-width:350px; width:90%; font-family:'Segoe UI',sans-serif;";
+            document.body.appendChild(cont);
+        }
+
+        const esZumbido = String(msg.texto || "").startsWith("📳 [ZUMBIDO]");
+        const card = document.createElement("div");
+        card.style.cssText = `background:${esZumbido ? '#991b1b' : '#1e1b4b'}; color:white; border-left:5px solid ${esZumbido ? '#fbbf24' : '#38bdf8'}; border-radius:10px; padding:12px 14px; box-shadow:0 12px 28px rgba(0,0,0,0.38); cursor:pointer;`;
+        const preview = msg.texto ? msg.texto.slice(0, 85) : (msg.archivoNombre ? `📎 ${msg.archivoNombre}` : "Nuevo mensaje");
+        card.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <span style="font-size:11px; font-weight:800; color:#38bdf8; text-transform:uppercase;">💬 ${msg.canalNombre || "Chat Taller"}</span>
+                <span style="font-size:10.5px; color:#cbd5e1;">${msg.hora || ""} ✖</span>
+            </div>
+            <div style="font-size:13px; font-weight:700; margin-bottom:2px;">${msg.remitente}</div>
+            <div style="font-size:12px; color:#e2e8f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${preview}</div>
+            <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-size:11px; background:#dc2626; padding:2px 7px; border-radius:10px; font-weight:bold;">${totalNoLeidos} sin leer</span>
+                <span style="font-size:11.5px; font-weight:bold; color:#7dd3fc;">Abrir Chat ➔</span>
+            </div>
+        `;
+        card.onclick = () => {
+            window.location.href = `chat.html?canal=${encodeURIComponent(msg.canalId)}&v=${Date.now()}`;
+        };
+        cont.innerHTML = "";
+        cont.appendChild(card);
+
+        setTimeout(() => {
+            if (card && card.parentNode) card.remove();
+        }, 10000);
+    }
+
+    async function revisarMensajesSilencioso() {
+        try {
+            const res = await fetch(`${API_URL}?tabla=chat_hoy&silencioso=1&t=${Date.now()}`, { cache: "no-store" });
+            const data = await res.json();
+            if (!data || !data.exito || !Array.isArray(data.mensajes)) return;
+
+            const vistos = obtenerVistos();
+            const paraMi = data.mensajes.filter(m => mensajeEsParaUsuarioActual(m, miNombre));
+            const noLeidos = paraMi.filter(m => !vistos.includes(m.idMsg));
+
+            // Confirmar al servidor qué mensajes ya recibió este usuario (palomitas negras ✓✓)
+            const sinConfirmarEntrega = paraMi
+                .filter(m => !Array.isArray(m.entregados) || !m.entregados.some(u => String(u).toLowerCase() === miNombre.toLowerCase()))
+                .map(m => m.idMsg);
+
+            if (sinConfirmarEntrega.length > 0) {
+                fetch(`${API_URL}?silencioso=1`, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        accion: "marcar_estado_mensajes_chat",
+                        usuario: miNombre,
+                        idsEntregados: sinConfirmarEntrega,
+                        idsLeidos: []
+                    })
+                }).catch(() => { });
+            }
+
+            const badgeBtn = document.getElementById("badgeNotifChatMenu");
+            if (badgeBtn) {
+                if (noLeidos.length > 0) {
+                    badgeBtn.textContent = noLeidos.length;
+                    badgeBtn.style.display = "inline-block";
+                } else {
+                    badgeBtn.style.display = "none";
+                }
+            }
+
+            actualizarTituloPestana(noLeidos.length);
+
+            if (noLeidos.length > 0) {
+                const ultimo = noLeidos[noLeidos.length - 1];
+                const yaNotificadoKey = `toastMostrado_${ultimo.idMsg}`;
+                if (!sessionStorage.getItem(yaNotificadoKey)) {
+                    sessionStorage.setItem(yaNotificadoKey, "1");
+                    const esZumbido = String(ultimo.texto || "").startsWith("📳 [ZUMBIDO]");
+
+                    if (esZumbido) {
+                        ejecutarZumbidoPantalla(`${ultimo.remitente} te envió un zumbido en ${ultimo.canalNombre}`);
+                    } else if (!path.includes("chat.html")) {
+                        reproducirSonidoChat(false);
+                    }
+
+                    if (!path.includes("chat.html") || document.hidden) {
+                        mostrarToastTeams(ultimo, noLeidos.length);
+                        dispararNotificacionWindows(
+                            `${esZumbido ? '📳 ZUMBIDO de' : '💬 Mensaje de'} ${ultimo.remitente} (${ultimo.canalNombre})`,
+                            ultimo.texto || (ultimo.archivoNombre ? `📎 ${ultimo.archivoNombre}` : "Nuevo mensaje"),
+                            ultimo.canalId
+                        );
+                    }
+                }
+            }
+        } catch (e) { }
+    }
+
+    setTimeout(revisarMensajesSilencioso, 2000);
+    setInterval(revisarMensajesSilencioso, 6000);
+})();
+
+// =========================================================================
 // SEGURIDAD DE DOBLE CAPA + RELOJ DISCRETO
 // =========================================================================
 (function iniciarControlInactividad() {

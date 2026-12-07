@@ -1,0 +1,356 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <title>Chat Interno Diario - Taller</title>
+    <script>
+        const sesion = sessionStorage.getItem("sesionTaller");
+        if (!sesion) window.location.replace("index.html");
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: #0f172a;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .navbar {
+            background: #312e81;
+            color: white;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .btn-volver {
+            background: #1e293b;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .layout-chat {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 290px 1fr;
+            overflow: hidden;
+            background: #f8fafc;
+        }
+
+        .sidebar {
+            background: #1e293b;
+            color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            border-right: 1px solid #334155;
+        }
+
+        .sec-side {
+            padding: 12px 14px 6px 14px;
+            font-size: 11px;
+            font-weight: 800;
+            color: #94a3b8;
+            text-transform: uppercase;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .item-canal {
+            padding: 10px 14px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13.5px;
+            border-left: 4px solid transparent;
+            transition: background 0.15s;
+        }
+
+            .item-canal:hover {
+                background: #334155;
+            }
+
+            .item-canal.activo {
+                background: #312e81;
+                border-left-color: #38bdf8;
+                font-weight: 700;
+            }
+
+        .badge-unread {
+            background: #dc2626;
+            color: white;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 12px;
+        }
+
+        .area-mensajes {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .header-sala {
+            background: white;
+            padding: 12px 20px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .lista-msgs {
+            flex: 1;
+            overflow-y: auto;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: #f1f5f9;
+        }
+
+        .burbuja {
+            max-width: 76%;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 13.5px;
+            line-height: 1.45;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+
+            .burbuja.mia {
+                align-self: flex-end;
+                background: #4f46e5;
+                color: white;
+                border-bottom-right-radius: 3px;
+            }
+
+            .burbuja.otra {
+                align-self: flex-start;
+                background: white;
+                color: #0f172a;
+                border-bottom-left-radius: 3px;
+                border: 1px solid #e2e8f0;
+            }
+
+            .burbuja.zumbido {
+                background: #fef2f2 !important;
+                color: #991b1b !important;
+                border: 2px solid #dc2626 !important;
+                font-weight: 700;
+            }
+
+        .meta-msg {
+            font-size: 11px;
+            opacity: 0.85;
+            margin-bottom: 3px;
+            font-weight: 700;
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .pie-estado-msg {
+            font-size: 11px;
+            margin-top: 4px;
+            text-align: right;
+            font-weight: 800;
+            letter-spacing: -1px;
+        }
+
+        .tick-enviado {
+            color: #cbd5e1;
+        }
+
+        .tick-entregado {
+            color: #0f172a;
+            background: rgba(255,255,255,0.85);
+            padding: 0 5px;
+            border-radius: 6px;
+        }
+
+        .tick-leido {
+            color: #0284c7;
+            background: #e0f2fe;
+            padding: 0 5px;
+            border-radius: 6px;
+        }
+
+        .barra-envio {
+            background: white;
+            padding: 12px 16px;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+            .barra-envio input[type="text"] {
+                flex: 1;
+                min-width: 200px;
+                padding: 11px 14px;
+                border: 1px solid #cbd5e1;
+                border-radius: 8px;
+                font-size: 14px;
+            }
+
+        .btn {
+            padding: 10px 14px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            color: white;
+            background: #4f46e5;
+            font-size: 13px;
+        }
+
+        .btn-verde {
+            background: #16a34a;
+        }
+
+        .btn-gris {
+            background: #64748b;
+        }
+
+        .btn-zumbido {
+            background: #dc2626;
+        }
+
+            .btn-zumbido:hover {
+                background: #b91c1c;
+            }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15,23,42,0.75);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9500;
+            padding: 16px;
+        }
+
+        .modal-box {
+            background: white;
+            width: 100%;
+            max-width: 460px;
+            border-radius: 12px;
+            padding: 22px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.35);
+        }
+
+        @media (max-width: 760px) {
+            .layout-chat {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                max-height: 32vh;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <div>
+            <strong style="font-size:16px;">💬 Comunicación Interna del Taller</strong>
+            <span style="font-size:11.5px; background:#4338ca; padding:3px 8px; border-radius:6px; margin-left:8px;">🧹 Se borra automáticamente cada día</span>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+            <button type="button" id="btnActivarNotifWin" onclick="solicitarPermisoWindowsManual()" style="background:#0284c7; color:white; border:none; padding:7px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">🔔 Activar Alertas Windows</button>
+            <button type="button" class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
+        </div>
+    </div>
+
+    <div class="layout-chat">
+        <div class="sidebar">
+            <div class="sec-side"><span>📢 Canal Abierto</span></div>
+            <div id="listaCanalGeneral"></div>
+
+            <div class="sec-side">
+                <span>👥 Grupos de Trabajo</span>
+                <button type="button" onclick="abrirModalNuevoGrupo()" style="background:#0d9488; color:white; border:none; border-radius:4px; padding:2px 7px; font-size:11px; cursor:pointer; font-weight:bold;">+ Grupo</button>
+            </div>
+            <div id="listaGruposChat"></div>
+
+            <div class="sec-side"><span>👤 Mensajes Directos (1 a 1)</span></div>
+            <div id="listaUsuariosChat"></div>
+        </div>
+
+        <div class="area-mensajes">
+            <div class="header-sala">
+                <div>
+                    <strong id="tituloSalaChat" style="font-size:16px; color:#0f172a;"># General Taller</strong>
+                    <div id="subtituloSalaChat" style="font-size:12px; color:#64748b;">Visible para todo el equipo • Hoy</div>
+                </div>
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                    <span style="font-size:11px; color:#475569; background:#f1f5f9; padding:4px 9px; border-radius:6px; border:1px solid #e2e8f0;">
+                        <strong>✓</strong> Enviado &nbsp;|&nbsp; <strong style="color:#0f172a;">✓✓</strong> Recibido &nbsp;|&nbsp; <strong style="color:#0284c7;">✓✓</strong> Visto
+                    </span>
+                    <span id="badgeFechaChat" style="font-size:12px; background:#e0e7ff; color:#3730a3; padding:4px 10px; border-radius:8px; font-weight:700;">Hoy</span>
+                </div>
+            </div>
+
+            <div id="contenedorMensajesChat" class="lista-msgs">
+                <div style="text-align:center; color:#64748b; margin-top:40px;">⏳ Cargando conversación de hoy...</div>
+            </div>
+
+            <div id="previewArchivoChat" style="display:none; background:#eff6ff; padding:6px 16px; font-size:12px; color:#1e40af; border-top:1px solid #bfdbfe; justify-content:space-between; align-items:center;">
+                <span id="nombreArchivoChatSel"></span>
+                <button type="button" onclick="limpiarArchivoChat()" style="border:none; background:none; color:#dc2626; font-weight:bold; cursor:pointer;">✖ Quitar</button>
+            </div>
+
+            <div class="barra-envio">
+                <input type="file" id="inputArchivoChat" style="display:none;" onchange="seleccionarArchivoChat(this)">
+                <button type="button" class="btn btn-gris" onclick="document.getElementById('inputArchivoChat').click()" title="Adjuntar archivo o imagen (máx 15 MB)">📎 Archivo</button>
+                <button type="button" id="btnZumbidoChat" class="btn btn-zumbido" onclick="enviarZumbidoChat()" title="Enviar zumbido vibrante a ambos">📳 Zumbido</button>
+                <input type="text" id="txtMensajeChat" placeholder="Escribe un mensaje..." onkeydown="if(event.key==='Enter'){event.preventDefault(); enviarMensajeChat();}">
+                <button type="button" id="btnEnviarChat" class="btn btn-verde" onclick="enviarMensajeChat()">📨 Enviar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalNuevoGrupo" class="modal-overlay">
+        <div class="modal-box">
+            <h3 style="margin-top:0; color:#1e1b4b;">👥 Crear Grupo de Chat</h3>
+            <label style="display:block; font-size:12px; font-weight:bold; margin-bottom:4px;">Nombre del Grupo *</label>
+            <input type="text" id="txtNombreNuevoGrupo" placeholder="Ej. Turno 1 CNC, Compras y Planeación..." style="width:100%; padding:9px; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:12px;">
+            <label style="display:block; font-size:12px; font-weight:bold; margin-bottom:6px;">Selecciona los integrantes:</label>
+            <div id="checklistMiembrosGrupo" style="max-height:200px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:8px; padding:10px; margin-bottom:14px;"></div>
+            <div style="display:flex; gap:8px; justify-content:flex-end;">
+                <button type="button" class="btn btn-gris" onclick="document.getElementById('modalNuevoGrupo').style.display='none'">Cancelar</button>
+                <button type="button" id="btnGuardarGrupo" class="btn btn-verde" onclick="guardarNuevoGrupoChat()">✅ Crear Grupo</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script src="chat.js"></script>
+</body>
+</html>

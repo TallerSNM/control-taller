@@ -4,13 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <meta http-equiv="Pragma" content="no-cache">
-    <meta http-equiv="Expires" content="0">
-    <title>Panel Principal - Control de Taller</title>
+    <title>Menú Principal - Gestión de Taller</title>
+    <script>
+        const sesion = sessionStorage.getItem("sesionTaller");
+        if (!sesion) window.location.replace("index.html");
+        const usr = JSON.parse(sesion);
+    </script>
     <style>
         * {
             box-sizing: border-box;
-            font-family: 'Segoe UI', system-ui, sans-serif;
+            font-family: 'Segoe UI', sans-serif;
         }
 
         body {
@@ -21,340 +24,277 @@
         }
 
         .navbar {
-            background-color: #0f172a;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
             color: white;
-            padding: 15px 25px;
+            padding: 16px 28px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
             gap: 12px;
-            border-bottom: 3px solid #2563eb;
-        }
-
-            .navbar h2 {
-                margin: 0;
-                font-size: 20px;
-            }
-
-        .user-info {
-            display: flex;
-            align-items: center;
-            gap: 14px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
         }
 
         .btn-salir {
             background-color: #dc2626;
             color: white;
             border: none;
-            padding: 8px 14px;
-            border-radius: 6px;
+            padding: 9px 16px;
+            border-radius: 8px;
             cursor: pointer;
             font-weight: bold;
             font-size: 13px;
         }
 
-            .btn-salir:hover {
-                background-color: #b91c1c;
-            }
-
         .contenedor {
             max-width: 1220px;
-            margin: 28px auto;
-            padding: 0 20px 40px 20px;
+            margin: 32px auto;
+            padding: 0 20px;
         }
 
-        .acceso-pulso {
-            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-            color: white;
-            border-radius: 14px;
-            padding: 18px 24px;
-            margin-bottom: 28px;
+        .bienvenida {
+            background: white;
+            padding: 20px 24px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.04);
+            margin-bottom: 26px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 15px;
-            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.15);
-            border-left: 6px solid #38bdf8;
-            cursor: pointer;
-            transition: transform 0.18s, box-shadow 0.18s;
+            gap: 12px;
+            border-left: 5px solid #2563eb;
         }
 
-            .acceso-pulso:hover {
-                transform: translateY(-2px);
-                box-shadow: 0 12px 24px rgba(15, 23, 42, 0.22);
-            }
-
-        .btn-abrir-pulso {
-            background: #2563eb;
+        .btn-chat-top {
+            position: relative;
+            background: #4f46e5;
             color: white;
             border: none;
-            padding: 11px 18px;
-            border-radius: 8px;
+            padding: 11px 20px;
+            border-radius: 9px;
             font-weight: bold;
-            font-size: 13px;
             cursor: pointer;
-            white-space: nowrap;
+            font-size: 13.5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 10px rgba(79, 70, 229, 0.3);
+            transition: transform 0.15s ease, background 0.15s ease;
         }
 
-        .bloque-etapa {
-            margin-bottom: 26px;
-        }
+            .btn-chat-top:hover {
+                background: #4338ca;
+                transform: translateY(-1px);
+            }
 
-        .etapa-titulo {
-            font-size: 12.5px;
+        .badge-chat-btn {
+            display: none;
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: #dc2626;
+            color: white;
+            font-size: 12px;
             font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.7px;
-            color: #475569;
-            margin: 0 0 11px 4px;
+            padding: 2px 8px;
+            border-radius: 14px;
+            border: 2px solid white;
+            box-shadow: 0 2px 6px rgba(220,38,38,0.45);
         }
 
         .grid-modulos {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
-            gap: 18px;
+            grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+            gap: 20px;
         }
 
-        .card-modulo {
+        .modulo-card {
             background: white;
-            padding: 22px;
-            border-radius: 12px;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+            border-radius: 14px;
+            padding: 24px 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
             cursor: pointer;
-            transition: transform 0.18s, box-shadow 0.18s;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+            border-top: 4px solid #2563eb;
             position: relative;
-            border: 1px solid #e2e8f0;
-            border-left-width: 6px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
         }
 
-            .card-modulo:hover {
-                transform: translateY(-3px);
-                box-shadow: 0 12px 20px rgba(0,0,0,0.1);
+            .modulo-card:hover {
+                transform: translateY(-4px);
+                box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
             }
 
-            .card-modulo .icono {
-                font-size: 30px;
-                margin-bottom: 10px;
-            }
-
-            .card-modulo h3 {
-                margin: 0 0 6px 0;
-                color: #0f172a;
+            .modulo-card h3 {
+                margin: 12px 0 6px 0;
                 font-size: 17px;
+                color: #0f172a;
             }
 
-            .card-modulo p {
+            .modulo-card p {
                 margin: 0;
+                font-size: 12.5px;
                 color: #64748b;
-                font-size: 13px;
-                line-height: 1.4;
+                line-height: 1.45;
             }
 
-        .badge-pendientes {
-            position: absolute;
-            top: 14px;
-            right: 14px;
-            padding: 4px 9px;
-            border-radius: 20px;
-            font-size: 11px;
-            font-weight: 800;
+        .icono-mod {
+            font-size: 34px;
         }
     </style>
 </head>
 <body>
 
     <div class="navbar">
-        <h2>🔧 Control de Taller MES / PDM</h2>
-        <div class="user-info">
-            <span id="saludoUsuario" style="font-size:14px;">Cargando usuario...</span>
-            <button type="button" class="btn-salir" onclick="cerrarSesion()">Cerrar Sesión</button>
+        <div>
+            <h2 style="margin:0; font-size:20px;">🏭 Sistema Integral de Manufactura y Maquinado</h2>
+            <div style="font-size:12px; color:#94a3b8; margin-top:2px;">Control de Órdenes, Ingeniería PDM, Planeación y Piso MES</div>
         </div>
+        <button type="button" class="btn-salir" onclick="cerrarSesionTaller()">🚪 Cerrar Sesión</button>
     </div>
 
     <div class="contenedor">
-        <!-- ACCESO COMPACTO AL MONITOR EN VIVO -->
-        <div class="acceso-pulso" onclick="window.location.href='pulso_taller.html?v=' + Date.now()">
+        <div class="bienvenida">
             <div>
-                <div style="font-size:17px; font-weight:800; color:#f8fafc; display:flex; align-items:center; gap:8px;">
-                    📈 Pulso Operativo y Avance de Órdenes en Vivo
-                </div>
-                <div id="resumenRapidoPulso" style="font-size:13px; color:#cbd5e1; margin-top:4px;">
-                    Ver gráfica en tiempo real del día, comparativa semanal y barra de progreso por cada orden abierta.
-                </div>
+                <h3 id="saludoUsuario" style="margin:0 0 4px 0; font-size:18px;">Bienvenido</h3>
+                <span id="infoDispositivoMenu" style="font-size:12.5px; color:#64748b;">Selecciona el departamento al que deseas ingresar</span>
             </div>
-            <button type="button" class="btn-abrir-pulso">📊 Abrir Monitor en Vivo &rarr;</button>
+            <button type="button" class="btn-chat-top" onclick="window.location.href='chat.html?v=' + Date.now()">
+                💬 Abrir Chat del Taller
+                <span id="badgeNotifChatMenu" class="badge-chat-btn">0</span>
+            </button>
         </div>
 
-        <!-- DEPARTAMENTOS SEPARADOS POR ETAPA -->
-        <div id="zonaDepartamentos"></div>
+        <div id="gridModulos" class="grid-modulos"></div>
     </div>
 
     <script src="config.js"></script>
     <script>
-        let usuarioActivo = null;
+        document.getElementById("saludoUsuario").textContent = `👋 Hola, ${usr.nombre}`;
+        if (esDispositivoMovilOTablet()) {
+            document.getElementById("infoDispositivoMenu").textContent = `📱 Modo Móvil Activo (${obtenerNivelMovilUsuario(usr)})`;
+        }
 
-        (function verificarSesionMenu() {
-            const sesionGuardada = sessionStorage.getItem("sesionTaller");
-            if (!sesionGuardada) {
-                window.location.replace("index.html");
-                return;
-            }
-            try {
-                usuarioActivo = JSON.parse(sesionGuardada);
-            } catch (e) {
-                sessionStorage.removeItem("sesionTaller");
-                window.location.replace("index.html");
-                return;
-            }
-            document.getElementById("saludoUsuario").textContent = `Bienvenido, ${usuarioActivo.nombre || "Usuario"}`;
-        })();
+        function irAModulo(archivo) {
+            window.location.href = `${archivo}?v=${Date.now()}`;
+        }
 
-        function cerrarSesion() {
+        function cerrarSesionTaller() {
+            registrarEventoSesionSilencioso(usr.nombre, "CIERRE_SESION_MANUAL");
             sessionStorage.clear();
             window.location.replace("index.html");
         }
 
-        function calcularContadoresDepartamentos(todo) {
-            const ordenes = todo.ordenes || [];
-            const tckOm = todo.tickets_cad || [];
-            const tckInt = todo.tickets_internos_cad || [];
-            const reqs = todo.requisiciones || [];
-            const ots = todo.ordenes_trabajo || [];
-            const insp = todo.inspecciones_calidad || [];
+        function usuarioTienePermiso(clavesAceptadas) {
+            if (!usr) return false;
+            const esAdmin = String(usr.nombre || "").trim().toLowerCase() === "admin";
+            if (esAdmin) return true;
+            if (!usr.permisos) return false;
 
-            const ecoCount = ordenes.filter(o => String(o.Estado_General || "").includes("ECO")).length;
-            const parosCount = tckInt.filter(t => t.Prioridad === "PARO DE MÁQUINA" && t.Estado !== "Retrabajo Temporal Liberado" && t.Estado !== "Entregado / Cerrado").length;
-
-            const pendCadOm = tckOm.filter(t => ["Pendiente CAD", "Rechazado por Ing"].includes(String(t.Estado_CAD || t.Estado || "").trim())).length;
-            const pendCadInt = tckInt.filter(t => t.Estado !== "Entregado / Cerrado" && t.Estado !== "Retrabajo Temporal Liberado").length;
-
-            const pendIng = tckOm.filter(t => ["En Revisión Ingeniería", "En Edición Ingeniería"].includes(String(t.Estado_CAD || t.Estado || "").trim())).length;
-            const pendCompras = reqs.filter(r => ["Autorizado Compras", "En Cotización / Compra", "DETENIDA - Solicitud Cambio Ing"].includes(String(r.Estado_Material || "").trim())).length;
-
-            const pendSobrantes = reqs.filter(r => r.Estado_Material === "Por Revisar Sobrante (Planeación)").length;
-            const pendLiberarPlan = ordenes.filter(o => String(o.Estado_General || "").includes("Planeación")).length;
-
-            const otsActivas = ots.filter(o => o.Estado_OT !== "Terminada").length;
-            const pendCalidad = insp.filter(i => i.Estado_Insp === "Pendiente Inspección").length;
-
-            return {
-                Ventas: ecoCount > 0 ? { txt: `🚨 ${ecoCount} ECO`, bg: "#fee2e2", color: "#991b1b" } : null,
-                "Tickets CAD": pendCadInt > 0 ? { txt: `${pendCadInt} activos`, bg: "#e0f2fe", color: "#0369a1" } : null,
-                CAD: parosCount > 0
-                    ? { txt: `🚨 ${parosCount} Paro | ${pendCadOm + pendCadInt} pend.`, bg: "#fee2e2", color: "#991b1b" }
-                    : ((pendCadOm + pendCadInt) > 0 ? { txt: `${pendCadOm + pendCadInt} pendientes`, bg: "#fef3c7", color: "#92400e" } : null),
-                Ingenieria: pendIng > 0 ? { txt: `${pendIng} por revisar`, bg: "#f3e8ff", color: "#6b21a8" } : null,
-                Compras: pendCompras > 0 ? { txt: `${pendCompras} por gestionar`, bg: "#ffedd5", color: "#9a3412" } : null,
-                Planeacion: (pendSobrantes + pendLiberarPlan) > 0 ? { txt: `${pendSobrantes} mat. | ${pendLiberarPlan} prog.`, bg: "#dbeafe", color: "#1e40af" } : null,
-                Produccion: otsActivas > 0 ? { txt: `⚙️ ${otsActivas} OTs en piso`, bg: "#fef3c7", color: "#92400e" } : null,
-                Calidad: pendCalidad > 0 ? { txt: `🔍 ${pendCalidad} lotes`, bg: "#dcfce7", color: "#166534" } : null
-            };
+            const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+            const aceptadasNorm = clavesAceptadas.map(norm);
+            return Object.entries(usr.permisos).some(([k, val]) => val === true && aceptadasNorm.some(a => norm(k).includes(a)));
         }
 
-        function renderizarDepartamentos(todo = null) {
-            const zona = document.getElementById("zonaDepartamentos");
-            const esAdmin = String(usuarioActivo.nombre || "").toLowerCase() === "admin" || !!(usuarioActivo.permisos && usuarioActivo.permisos["Admin"]);
-            const contadores = todo ? calcularContadoresDepartamentos(todo) : {};
-
-            const grupos = [
-                {
-                    titulo: "1. Comercial y Solicitudes",
-                    modulos: [
-                        { permiso: "Ventas", key: "Ventas", titulo: "Ventas / Órdenes", desc: "Alta de órdenes de maquinado, fechas compromiso y cambios ECO.", icono: "📋", ruta: "ventas.html", color: "#2563eb" },
-                        { permiso: "Tickets CAD", key: "Tickets CAD", titulo: "Tickets Directos a CAD", desc: "Solicitudes internas de planos, dispositivos o programas.", icono: "🎫", ruta: "tickets_cad.html", color: "#0284c7" }
-                    ]
-                },
-                {
-                    titulo: "2. Diseño e Ingeniería",
-                    modulos: [
-                        { permiso: "CAD", key: "CAD", titulo: "Diseño CAD / CAM", desc: "Paquetes técnicos, rutas CAM, diseños PDM y rescate en paro.", icono: "🖥️", ruta: "cad.html", color: "#4f46e5" },
-                        { permiso: "Ingenieria", key: "Ingenieria", titulo: "Ingeniería", desc: "Auditoría técnica, Check-Out/In y liberación a Planeación.", icono: "📐", ruta: "ingenieria.html", color: "#7c3aed" }
-                    ]
-                },
-                {
-                    titulo: "3. Abastecimiento y Planeación",
-                    modulos: [
-                        { permiso: "Compras", key: "Compras", titulo: "Compras", desc: "Cotizaciones, compras divididas y seguimiento de proveedores.", icono: "🛒", ruta: "compras.html", color: "#d97706" },
-                        { permiso: "Planeacion", key: "Planeacion", titulo: "Planeación y Rack", desc: "Filtro de sobrantes, etiquetas en rack, liberación de lotes y soporte.", icono: "📅", ruta: "planeacion.html", color: "#0369a1" }
-                    ]
-                },
-                {
-                    titulo: "4. Piso de Maquinado, Calidad y Dirección",
-                    modulos: [
-                        { permiso: "Produccion", key: "Produccion", titulo: "Producción (MES y Horarios)", desc: "Cola de OTs en máquina, pistola USB, cronómetro, carga y actas.", icono: "🏭", ruta: "produccion.html", color: "#ea580c" },
-                        { permiso: "Calidad", key: "Calidad", titulo: "Control de Calidad", desc: "Inspección 100% o muestreo AQL, liberación y rechazos.", icono: "🔍", ruta: "calidad.html", color: "#16a34a" },
-                        { permiso: "__ADMIN__", key: "ReporteSemanal", titulo: "Reporte Ejecutivo (Viernes)", desc: "Corte semanal de eficiencia, ranking de operarios (bonos/actas) y PDF.", icono: "📑", ruta: "reporte_semanal.html", color: "#0d9488" },
-                        { permiso: "__ADMIN__", key: "Auditoria", titulo: "Auditoría y Caja Negra", desc: "Trazabilidad completa por OM y registro de accesos / Home Office.", icono: "🛡️", ruta: "auditoria.html", color: "#dc2626" }
-                    ]
-                }
-            ];
-
-            zona.innerHTML = "";
-            let totalVisibles = 0;
-
-            grupos.forEach(grupo => {
-                const permitidos = grupo.modulos.filter(m => {
-                    if (m.permiso === "__ADMIN__") return esAdmin;
-                    return usuarioActivo.permisos && usuarioActivo.permisos[m.permiso] === true;
-                });
-
-                if (permitidos.length === 0) return;
-                totalVisibles += permitidos.length;
-
-                const bloque = document.createElement("div");
-                bloque.className = "bloque-etapa";
-                bloque.innerHTML = `<div class="etapa-titulo">${grupo.titulo}</div>`;
-
-                const grid = document.createElement("div");
-                grid.className = "grid-modulos";
-
-                permitidos.forEach(mod => {
-                    const badgeInfo = contadores[mod.key];
-                    const badgeHtml = badgeInfo
-                        ? `<span class="badge-pendientes" style="background:${badgeInfo.bg}; color:${badgeInfo.color};">${badgeInfo.txt}</span>`
-                        : "";
-
-                    const card = document.createElement("div");
-                    card.className = "card-modulo";
-                    card.style.borderLeftColor = mod.color;
-                    card.innerHTML = `
-                                ${badgeHtml}
-                                <div class="icono">${mod.icono}</div>
-                                <h3>${mod.titulo}</h3>
-                                <p>${mod.desc}</p>
-                            `;
-                    card.onclick = () => {
-                        window.location.href = `${mod.ruta}?v=${Date.now()}`;
-                    };
-                    grid.appendChild(card);
-                });
-
-                bloque.appendChild(grid);
-                zona.appendChild(bloque);
-            });
-
-            if (totalVisibles === 0) {
-                zona.innerHTML = `
-                            <div style="background:#fff; padding:20px; border-radius:10px; border-left:4px solid #f59e0b;">
-                                <strong>⚠️ Sesión desactualizada o sin permisos asignados.</strong><br>
-                                <button onclick="cerrarSesion()" style="margin-top:10px; background:#2563eb; color:white; border:none; padding:10px 16px; border-radius:6px; cursor:pointer; font-weight:bold;">
-                                    🔄 Volver a Iniciar Sesión
-                                </button>
-                            </div>
-                        `;
+        const modulosDisponibles = [
+            {
+                claves: ["Ventas"],
+                titulo: "Ventas y Órdenes (OM)",
+                desc: "Alta de órdenes de maquinado, cotización de horas, chat técnico y solicitudes ECO.",
+                icono: "📋",
+                color: "#2563eb",
+                archivo: "ventas.html"
+            },
+            {
+                claves: ["CAD"],
+                titulo: "Diseño CAD / CAM y PDM",
+                desc: "Repositorio maestro de diseños, CarpetaPuente, rutas CAM, programas NC y paros de máquina.",
+                icono: "🖥️",
+                color: "#4f46e5",
+                archivo: "cad.html"
+            },
+            {
+                claves: ["Ingenieria"],
+                titulo: "Ingeniería",
+                desc: "Revisión técnica de paquetes, control de cambios en órdenes activas, CarpetaPuente y dudas de compras.",
+                icono: "📐",
+                color: "#7c3aed",
+                archivo: "ingenieria.html"
+            },
+            {
+                claves: ["Compras"],
+                titulo: "Compras y Proveedores",
+                desc: "Gestión de requisiciones, órdenes de compra, entregas parciales y Stop Orders.",
+                icono: "🛒",
+                color: "#d97706",
+                archivo: "compras.html"
+            },
+            {
+                claves: ["Planeacion"],
+                titulo: "Planeación y Rack Material",
+                desc: "Revisión de sobrantes, ingreso a rack con etiquetas, programación de OTs y carga de máquinas.",
+                icono: "📅",
+                color: "#0891b2",
+                archivo: "planeacion.html"
+            },
+            {
+                claves: ["Produccion"],
+                titulo: "Producción Piso (MES)",
+                desc: "Cola de órdenes de trabajo, escáner USB, relojes en vivo, paros de máquina y KPIs.",
+                icono: "⚙️",
+                color: "#ea580c",
+                archivo: "produccion.html"
+            },
+            {
+                claves: ["Calidad"],
+                titulo: "Control de Calidad",
+                desc: "Inspección dimensional, liberación de lotes, entregas parciales y reportes de rechazo.",
+                icono: "✅",
+                color: "#16a34a",
+                archivo: "calidad.html"
+            },
+            {
+                claves: ["Monitor", "Produccion", "Planeacion", "Auditoria", "Direccion"],
+                titulo: "Monitor Dinámico en Vivo",
+                desc: "Pantalla general de estado en tiempo real de todas las órdenes, máquinas y avances del taller.",
+                icono: "📺",
+                color: "#0284c7",
+                archivo: "monitor.html"
+            },
+            {
+                claves: ["Auditoria", "Direccion", "Gerencia", "Logs", "Admin"],
+                titulo: "Auditoría",
+                desc: "Trazabilidad completa por orden, bitácora de accesos, logs del sistema y catálogos.",
+                icono: "🛡️",
+                color: "#0f172a",
+                archivo: "auditoria.html"
             }
-        }
+        ];
 
-        renderizarDepartamentos();
-        cargarTodoTaller(false).then(todo => {
-            renderizarDepartamentos(todo);
-            const abiertas = (todo.ordenes || []).filter(o => !String(o.Estado_General || "").includes("Terminado"));
-            const corriendo = (todo.ordenes_trabajo || []).filter(x => x.Estado_OT === "En Curso").length;
-            document.getElementById("resumenRapidoPulso").innerHTML =
-                `📦 <strong>${abiertas.length} órdenes abiertas</strong> &nbsp;|&nbsp; ⚙️ <strong>${corriendo} OTs corriendo ahora mismo</strong> — Clic para abrir gráfica en tiempo real y barras de avance.`;
-        }).catch(() => { });
+        const grid = document.getElementById("gridModulos");
+        const esMovil = esDispositivoMovilOTablet();
+        const nivelMovil = obtenerNivelMovilUsuario(usr);
+
+        modulosDisponibles.forEach(m => {
+            if (!usuarioTienePermiso(m.claves)) return;
+
+            if (esMovil && nivelMovil === "NIVEL_1_ESCANER" && !m.claves.includes("Produccion")) {
+                return;
+            }
+
+            grid.innerHTML += `
+                    <div class="modulo-card" style="border-top-color: ${m.color};" onclick="irAModulo('${m.archivo}')">
+                        <div>
+                            <div class="icono-mod">${m.icono}</div>
+                            <h3>${m.titulo}</h3>
+                            <p>${m.desc}</p>
+                        </div>
+                    </div>
+                `;
+        });
     </script>
 </body>
 </html>
