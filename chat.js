@@ -1,9 +1,10 @@
 ﻿const usuarioActual = JSON.parse(sessionStorage.getItem("sesionTaller")).nombre;
 const KEY_VISTOS = `chatVistos_${usuarioActual}`;
 
-let estadoChat = { fechaDia: "", usuarios: [], grupos: [], mensajes: [] };
+let estadoChat = { fechaDia: "", usuarios: [], grupos: [], mensajes: [], presencia: {} };
 let canalActivo = { id: "GENERAL", nombre: "# General Taller", tipo: "general", destinatarios: [] };
 let archivoAdjuntoBase64 = null;
+let ultimoPulsoTypingMs = 0;
 
 function actualizarBotonPermisoWindows() {
     const btn = document.getElementById("btnActivarNotifWin");
@@ -49,9 +50,26 @@ function construirIdCanalDirecto(u1, u2) {
     return "DM_" + [String(u1).trim(), String(u2).trim()].sort((a, b) => a.localeCompare(b)).join("__");
 }
 
+function notificarEscribiendoChat() {
+    const ahora = Date.now();
+    if (ahora - ultimoPulsoTypingMs < 2200) return;
+    ultimoPulsoTypingMs = ahora;
+
+    fetch(`${API_URL}?silencioso=1`, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "pulso_chat_rapido",
+            usuario: usuarioActual,
+            estado: window._estadoPresenciaTaller || "online",
+            escribiendoEn: canalActivo.id
+        })
+    }).catch(() => { });
+}
+
 async function sincronizarChat(primerCarga = false) {
     try {
-        const url = `${API_URL}?tabla=chat_hoy${primerCarga ? '' : '&silencioso=1'}&t=${Date.now()}`;
+        const estActual = window._estadoPresenciaTaller || "online";
+        const url = `${API_URL}?tabla=chat_hoy&usr=${encodeURIComponent(usuarioActual)}&est=${encodeURIComponent(estActual)}${primerCarga ? '' : '&silencioso=1'}&t=${Date.now()}`;
         const res = await fetch(url, { cache: "no-store" });
         const data = await res.json();
         if (!data || !data.exito) return;
@@ -96,6 +114,18 @@ function contarNoLeidosCanal(canalId) {
     ).length;
 }
 
+function obtenerInfoPresenciaUsuario(nombreUsr) {
+    const mapa = estadoChat.presencia || {};
+    const entry = mapa[nombreUsr] || Object.entries(mapa).find(([k]) => k.toLowerCase() === String(nombreUsr).toLowerCase())?.[1];
+    if (!entry) {
+        return { clase: "dot-offline", texto: "Fuera de línea" };
+    }
+    if (entry.estado === "ausente") {
+        return { clase: "dot-ausente", texto: "Ausente (pantalla bloqueada)" };
+    }
+    return { clase: "dot-online", texto: "Activo en el sistema" };
+}
+
 function renderizarSidebarCanales() {
     const nlGen = contarNoLeidosCanal("GENERAL");
     document.getElementById("listaCanalGeneral").innerHTML = `
@@ -125,9 +155,12 @@ function renderizarSidebarCanales() {
     document.getElementById("listaUsuariosChat").innerHTML = otrosUsuarios.map(u => {
         const dmId = construirIdCanalDirecto(usuarioActual, u);
         const nl = contarNoLeidosCanal(dmId);
+        const pres = obtenerInfoPresenciaUsuario(u);
         return `
-            <div class="item-canal ${canalActivo.id === dmId ? 'activo' : ''}" onclick='cambiarCanal("${dmId}", "👤 ${u}", "directo", ${JSON.stringify([usuarioActual, u])})'>
-                <span>🟢 ${u}</span>
+            <div class="item-canal ${canalActivo.id === dmId ? 'activo' : ''}" onclick='cambiarCanal("${dmId}", "👤 ${u}", "directo", ${JSON.stringify([usuarioActual, u])})' title="${pres.texto}">
+                <span style="display:flex; align-items:center;">
+                    <i class="dot-estado ${pres.clase}"></i>${u}
+                </span>
                 ${nl > 0 ? `<span class="badge-unread">${nl}</span>` : ''}
             </div>
         `;
@@ -138,6 +171,26 @@ function cambiarCanal(id, nombre, tipo, destinatarios) {
     canalActivo = { id, nombre, tipo, destinatarios };
     renderizarSidebarCanales();
     renderizarMensajesSalaActiva(true);
+}
+
+function actualizarBannerEscribiendoEnSala() {
+    const lbl = document.getElementById("indicadorEscribiendo");
+    if (!lbl) return;
+    const mapa = estadoChat.presencia || {};
+    const escribiendo = Object.entries(mapa)
+        .filter(([usr, info]) =>
+            usr.toLowerCase() !== usuarioActual.toLowerCase() &&
+            info && info.typingCanal === canalActivo.id
+        )
+        .map(([usr]) => usr);
+
+    if (escribiendo.length === 1) {
+        lbl.textContent = `✍️ ${escribiendo[0]} está escribiendo...`;
+    } else if (escribiendo.length > 1) {
+        lbl.textContent = `✍️ ${escribiendo.join(", ")} están escribiendo...`;
+    } else {
+        lbl.textContent = "";
+    }
 }
 
 function calcularPalomitasMensaje(m) {
@@ -155,7 +208,6 @@ function calcularPalomitasMensaje(m) {
         return `<span class="tick-enviado" title="Enviado (pendiente que le llegue)">✓</span>`;
     }
 
-    // En Grupo o General: azul si al menos 1 integrante ya lo vio, negro doble si ya les llegó
     if (leidosOtros.length > 0) {
         return `<span class="tick-leido" title="Visto por: ${leidosOtros.join(', ')}">✓✓</span>`;
     }
@@ -172,13 +224,16 @@ function renderizarMensajesSalaActiva(forzarScrollAbajo = false) {
     } else if (canalActivo.tipo === "grupo") {
         document.getElementById("subtituloSalaChat").textContent = `Integrantes: ${(canalActivo.destinatarios || []).join(", ")}`;
     } else {
-        document.getElementById("subtituloSalaChat").textContent = "Conversación directa privada • Se borra al finalizar el día";
+        const otro = (canalActivo.destinatarios || []).find(u => u.toLowerCase() !== usuarioActual.toLowerCase()) || "";
+        const pres = obtenerInfoPresenciaUsuario(otro);
+        document.getElementById("subtituloSalaChat").textContent = `Estado: ${pres.texto} • Conversación directa`;
     }
+
+    actualizarBannerEscribiendoEnSala();
 
     const cont = document.getElementById("contenedorMensajesChat");
     const msgsSala = (estadoChat.mensajes || []).filter(m => m.canalId === canalActivo.id);
 
-    // Identificar mensajes ajenos en esta sala que aún no están marcados como leídos por mí en el servidor
     const ajenosSala = msgsSala.filter(m => String(m.remitente || "").toLowerCase() !== usuarioActual.toLowerCase());
     marcarIdsComoVistos(ajenosSala.map(m => m.idMsg));
 
@@ -317,7 +372,6 @@ async function enviarZumbidoChat() {
     const btnZ = document.getElementById("btnZumbidoChat");
     btnZ.disabled = true;
 
-    // Vibrar al remitente inmediatamente para confirmar envío
     ejecutarZumbidoPantalla(`Enviaste un zumbido a ${canalActivo.nombre}`);
 
     try {
@@ -375,4 +429,4 @@ async function guardarNuevoGrupoChat() {
 
 actualizarBotonPermisoWindows();
 sincronizarChat(true);
-setInterval(() => sincronizarChat(false), 5000);
+setInterval(() => sincronizarChat(false), 2500);

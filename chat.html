@@ -48,7 +48,7 @@
         .layout-chat {
             flex: 1;
             display: grid;
-            grid-template-columns: 290px 1fr;
+            grid-template-columns: 300px 1fr;
             overflow: hidden;
             background: #f8fafc;
         }
@@ -60,6 +60,17 @@
             flex-direction: column;
             overflow-y: auto;
             border-right: 1px solid #334155;
+        }
+
+        .leyenda-estados {
+            padding: 8px 14px;
+            background: #0f172a;
+            font-size: 11px;
+            color: #cbd5e1;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            border-bottom: 1px solid #334155;
         }
 
         .sec-side {
@@ -94,6 +105,29 @@
                 font-weight: 700;
             }
 
+        .dot-estado {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 7px;
+            flex-shrink: 0;
+        }
+
+        .dot-online {
+            background: #22c55e;
+            box-shadow: 0 0 6px #22c55e;
+        }
+
+        .dot-ausente {
+            background: #f59e0b;
+            box-shadow: 0 0 6px #f59e0b;
+        }
+
+        .dot-offline {
+            background: #64748b;
+        }
+
         .badge-unread {
             background: #dc2626;
             color: white;
@@ -119,6 +153,14 @@
             align-items: center;
             flex-wrap: wrap;
             gap: 8px;
+        }
+
+        .indicador-escribiendo {
+            font-size: 12.5px;
+            color: #4f46e5;
+            font-weight: 700;
+            min-height: 18px;
+            margin-top: 2px;
         }
 
         .lista-msgs {
@@ -270,7 +312,7 @@
             }
 
             .sidebar {
-                max-height: 32vh;
+                max-height: 34vh;
             }
         }
     </style>
@@ -290,6 +332,12 @@
 
     <div class="layout-chat">
         <div class="sidebar">
+            <div class="leyenda-estados">
+                <span><i class="dot-estado dot-online"></i>Activo</span>
+                <span><i class="dot-estado dot-ausente"></i>Ausente</span>
+                <span><i class="dot-estado dot-offline"></i>Fuera de línea</span>
+            </div>
+
             <div class="sec-side"><span>📢 Canal Abierto</span></div>
             <div id="listaCanalGeneral"></div>
 
@@ -308,6 +356,7 @@
                 <div>
                     <strong id="tituloSalaChat" style="font-size:16px; color:#0f172a;"># General Taller</strong>
                     <div id="subtituloSalaChat" style="font-size:12px; color:#64748b;">Visible para todo el equipo • Hoy</div>
+                    <div id="indicadorEscribiendo" class="indicador-escribiendo"></div>
                 </div>
                 <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
                     <span style="font-size:11px; color:#475569; background:#f1f5f9; padding:4px 9px; border-radius:6px; border:1px solid #e2e8f0;">
@@ -330,7 +379,7 @@
                 <input type="file" id="inputArchivoChat" style="display:none;" onchange="seleccionarArchivoChat(this)">
                 <button type="button" class="btn btn-gris" onclick="document.getElementById('inputArchivoChat').click()" title="Adjuntar archivo o imagen (máx 15 MB)">📎 Archivo</button>
                 <button type="button" id="btnZumbidoChat" class="btn btn-zumbido" onclick="enviarZumbidoChat()" title="Enviar zumbido vibrante a ambos">📳 Zumbido</button>
-                <input type="text" id="txtMensajeChat" placeholder="Escribe un mensaje..." onkeydown="if(event.key==='Enter'){event.preventDefault(); enviarMensajeChat();}">
+                <input type="text" id="txtMensajeChat" placeholder="Escribe un mensaje..." oninput="notificarEscribiendoChat()" onkeydown="if(event.key==='Enter'){event.preventDefault(); enviarMensajeChat();}">
                 <button type="button" id="btnEnviarChat" class="btn btn-verde" onclick="enviarMensajeChat()">📨 Enviar</button>
             </div>
         </div>

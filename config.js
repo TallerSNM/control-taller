@@ -3,6 +3,9 @@
 const MINUTOS_NUBLADO = 10;
 const MINUTOS_LOGOUT = 30;
 
+// Variable global compartida con el chat para reportar presencia exacta (🟢 Activo / 🟠 Ausente)
+window._estadoPresenciaTaller = "online";
+
 // =========================================================================
 // BLOQUEO GLOBAL DE AUTOCOMPLETADO FANTASMA EN TODOS LOS INPUTS/FORMS
 // =========================================================================
@@ -200,7 +203,7 @@ function obtenerNivelMovilUsuario(usrObj) {
 })();
 
 // =========================================================================
-// CACHÉ INTELIGENTE ULTRA RÁPIDA (CARGA INSTANTÁNEA + SINCRONIZACIÓN)
+// CACHÉ INTELIGENTE ULTRA RÁPIDA
 // =========================================================================
 let _peticionesActivas = 0;
 let _inicioProcesoTimestamp = null;
@@ -330,7 +333,6 @@ function reproducirSonidoChat(esZumbido = false) {
         const ahora = ctx.currentTime;
 
         if (esZumbido) {
-            // Tono vibrante tipo MSN Messenger Nudge
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             osc.type = "sawtooth";
@@ -345,7 +347,6 @@ function reproducirSonidoChat(esZumbido = false) {
             osc.start(ahora);
             osc.stop(ahora + 0.46);
         } else {
-            // Doble campana limpia para mensaje normal
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             osc.type = "sine";
@@ -422,7 +423,6 @@ function dispararNotificacionWindows(titulo, cuerpo, canalId) {
     } catch (e) { }
 }
 
-// Pedir permiso de notificaciones de Windows en el primer clic del usuario en cualquier pantalla
 (function prepararPermisoNotifWindows() {
     if (!("Notification" in window)) return;
     if (Notification.permission === "default") {
@@ -433,6 +433,21 @@ function dispararNotificacionWindows(titulo, cuerpo, canalId) {
         document.addEventListener("click", pedirPermiso, { once: true });
     }
 })();
+
+function reportarDesconexionChat(usuarioNombre) {
+    if (!usuarioNombre) return;
+    try {
+        fetch(`${API_URL}?silencioso=1`, {
+            method: "POST",
+            keepalive: true,
+            body: JSON.stringify({
+                accion: "pulso_chat_rapido",
+                usuario: usuarioNombre,
+                estado: "offline"
+            })
+        }).catch(() => { });
+    } catch (e) { }
+}
 
 function mensajeEsParaUsuarioActual(msg, miNombre) {
     if (!msg || !miNombre) return false;
@@ -453,6 +468,8 @@ function mensajeEsParaUsuarioActual(msg, miNombre) {
     try { usrObj = JSON.parse(sesionRaw); } catch (e) { return; }
     const miNombre = String(usrObj.nombre || "").trim();
     if (!miNombre) return;
+
+    window.addEventListener("beforeunload", () => reportarDesconexionChat(miNombre));
 
     const tituloOriginalPagina = document.title;
     let intervaloParpadeoTitulo = null;
@@ -517,7 +534,8 @@ function mensajeEsParaUsuarioActual(msg, miNombre) {
 
     async function revisarMensajesSilencioso() {
         try {
-            const res = await fetch(`${API_URL}?tabla=chat_hoy&silencioso=1&t=${Date.now()}`, { cache: "no-store" });
+            const estActual = window._estadoPresenciaTaller || "online";
+            const res = await fetch(`${API_URL}?tabla=chat_hoy&usr=${encodeURIComponent(miNombre)}&est=${encodeURIComponent(estActual)}&silencioso=1&t=${Date.now()}`, { cache: "no-store" });
             const data = await res.json();
             if (!data || !data.exito || !Array.isArray(data.mensajes)) return;
 
@@ -525,7 +543,6 @@ function mensajeEsParaUsuarioActual(msg, miNombre) {
             const paraMi = data.mensajes.filter(m => mensajeEsParaUsuarioActual(m, miNombre));
             const noLeidos = paraMi.filter(m => !vistos.includes(m.idMsg));
 
-            // Confirmar al servidor qué mensajes ya recibió este usuario (palomitas negras ✓✓)
             const sinConfirmarEntrega = paraMi
                 .filter(m => !Array.isArray(m.entregados) || !m.entregados.some(u => String(u).toLowerCase() === miNombre.toLowerCase()))
                 .map(m => m.idMsg);
@@ -580,12 +597,12 @@ function mensajeEsParaUsuarioActual(msg, miNombre) {
         } catch (e) { }
     }
 
-    setTimeout(revisarMensajesSilencioso, 2000);
+    setTimeout(revisarMensajesSilencioso, 1500);
     setInterval(revisarMensajesSilencioso, 6000);
 })();
 
 // =========================================================================
-// SEGURIDAD DE DOBLE CAPA + RELOJ DISCRETO
+// SEGURIDAD DE DOBLE CAPA + RELOJ DISCRETO (SINCRONIZADO CON ESTADO AUSENTE)
 // =========================================================================
 (function iniciarControlInactividad() {
     const sesionRaw = sessionStorage.getItem("sesionTaller");
@@ -627,6 +644,7 @@ function mensajeEsParaUsuarioActual(msg, miNombre) {
         if (!document.getElementById("modalInactividadTaller")) {
             document.body.appendChild(modal);
             document.getElementById("btnSalirAhora").onclick = () => {
+                reportarDesconexionChat(usrObj.nombre);
                 sessionStorage.clear();
                 window.location.replace("index.html");
             };
@@ -646,6 +664,7 @@ function mensajeEsParaUsuarioActual(msg, miNombre) {
                     const data = await res.json();
                     if (data.exito) {
                         pantallaBloqueada = false;
+                        window._estadoPresenciaTaller = "online";
                         ultimoMovimiento = Date.now();
                         input.value = "";
                         modal.style.display = "none";
@@ -668,7 +687,12 @@ function mensajeEsParaUsuarioActual(msg, miNombre) {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", adjuntarElementos);
     else adjuntarElementos();
 
-    const registrarActividad = () => { if (!pantallaBloqueada) ultimoMovimiento = Date.now(); };
+    const registrarActividad = () => {
+        if (!pantallaBloqueada) {
+            ultimoMovimiento = Date.now();
+            window._estadoPresenciaTaller = "online";
+        }
+    };
     ["mousemove", "mousedown", "keydown", "scroll", "touchstart"].forEach(evt => window.addEventListener(evt, registrarActividad, { passive: true }));
 
     function formatearSegundos(totalSeg) {
@@ -680,7 +704,10 @@ function mensajeEsParaUsuarioActual(msg, miNombre) {
     setInterval(() => {
         adjuntarElementos();
         if (_peticionesActivas > 0) {
-            if (!pantallaBloqueada) ultimoMovimiento = Date.now();
+            if (!pantallaBloqueada) {
+                ultimoMovimiento = Date.now();
+                window._estadoPresenciaTaller = "online";
+            }
             const segProc = Math.floor((Date.now() - (_inicioProcesoTimestamp || Date.now())) / 1000);
             const fmt = formatearSegundos(segProc);
             badgeReloj.textContent = `⚙️ ${fmt}`;
@@ -691,6 +718,7 @@ function mensajeEsParaUsuarioActual(msg, miNombre) {
         const transcurrido = Date.now() - ultimoMovimiento;
         badgeReloj.textContent = `⏱️ ${formatearSegundos(Math.floor(transcurrido / 1000))}`;
         if (transcurrido >= TIEMPO_LOGOUT_MS) {
+            reportarDesconexionChat(usrObj.nombre);
             sessionStorage.clear();
             window.location.replace("index.html");
             return;
@@ -698,6 +726,7 @@ function mensajeEsParaUsuarioActual(msg, miNombre) {
         if (transcurrido >= TIEMPO_NUBLADO_MS) {
             if (!pantallaBloqueada) {
                 pantallaBloqueada = true;
+                window._estadoPresenciaTaller = "ausente";
                 modal.style.display = "flex";
             }
             const restanteSeg = Math.max(0, Math.ceil((TIEMPO_LOGOUT_MS - transcurrido) / 1000));
