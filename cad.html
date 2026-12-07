@@ -282,6 +282,14 @@
             margin-bottom: 16px;
         }
 
+        .caja-chat-om {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            padding: 14px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
         .lista-archivos-pdm {
             display: flex;
             flex-wrap: wrap;
@@ -384,6 +392,17 @@
                 <!-- FICHA COMPLETA DE LA ORDEN DE MAQUINADO -->
                 <div id="fichaOrdenCad" class="ficha-orden"></div>
 
+                <!-- CANAL DE CHAT TÉCNICO DIRECTO CON VENTAS E INGENIERÍA -->
+                <div class="caja-chat-om">
+                    <strong style="color:#1e40af; font-size:13.5px;">💬 Canal de Dudas Técnicas de esta Orden (Ventas ↔ CAD/CAM ↔ Ingeniería)</strong>
+                    <div id="cuerpoChatOmCad" style="margin-top:8px; margin-bottom:8px;"></div>
+                    <div style="display:flex; gap:8px;">
+                        <input type="text" id="txtNuevoMsgChatCad" placeholder="Escribe duda para Ventas o Ingeniería (alcance, plano, tolerancias, archivos)..." onkeydown="if(event.key==='Enter'){event.preventDefault(); enviarMsgChatOmCad();}">
+                        <button type="button" id="btnEnviarChatCad" class="btn" onclick="enviarMsgChatOmCad()">📨 Enviar Mensaje</button>
+                    </div>
+                </div>
+
+                <!-- VINCULAR DISEÑO PDM -->
                 <div class="caja-pdm-vinc">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                         <div>
@@ -478,7 +497,7 @@
         </div>
     </div>
 
-    <!-- MODAL CREAR NUEVO DISEÑO PDM (Z-INDEX SUPERIOR 10500 PARA ABRIR ENCIMA DEL PAQUETE) -->
+    <!-- MODAL CREAR NUEVO DISEÑO PDM -->
     <div id="modalNuevoDiseno" class="modal-overlay" style="z-index: 10500;">
         <div class="modal-ventana" style="max-width:650px;">
             <div class="modal-header" style="background:#0f766e;">

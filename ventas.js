@@ -1,6 +1,7 @@
 ﻿const usuarioActual = JSON.parse(sessionStorage.getItem("sesionTaller")).nombre;
 let dataTallerVentas = null;
 let omEcoActiva = null;
+let omChatActivaFolio = null;
 
 async function cargarVentas(forzar = false) {
     try {
@@ -116,10 +117,11 @@ function renderizarTablaOrdenes() {
         let badge = "bg-cad";
         if (est.includes("Producción")) badge = "bg-prod";
         else if (est.includes("Terminado") || est.includes("Aprobado")) badge = "bg-ok";
-        else if (est.includes("ECO") || est.includes("CANCELADA")) badge = "bg-eco";
+        else if (est.includes("ECO") || est.includes("CANCELADA") || est.includes("DETENIDA") || est.includes("EVALUANDO") || est.includes("CAMBIO")) badge = "bg-eco";
 
         const cancelada = est.includes("CANCELADA");
         const notasHtml = o.Notas_Ventas ? `<div style="font-size:11px; color:#0369a1; margin-top:3px;">📝 ${o.Notas_Ventas}</div>` : "";
+        const numMsgs = o.Chat_Tecnico_OM ? String(o.Chat_Tecnico_OM).split(/\r?\n/).filter(Boolean).length : 0;
 
         tbody.innerHTML += `
             <tr style="${cancelada ? 'opacity:0.65; background:#fef2f2;' : ''}">
@@ -132,30 +134,76 @@ function renderizarTablaOrdenes() {
                 <td><span class="badge ${badge}">${est}</span></td>
                 <td style="font-size:12px;">${o.Avance_Produccion || "-"}</td>
                 <td style="white-space:nowrap;">
+                    <button type="button" class="btn btn-morado" onclick="abrirChatOmVentas('${o.Folio_OM}')">💬 Chat ${numMsgs > 0 ? `(${numMsgs})` : ''}</button>
                     ${!cancelada ? `
-                        <button type="button" class="btn btn-naranja" onclick='abrirModalEco(${JSON.stringify(o)})'>🚨 ECO</button>
+                        <button type="button" class="btn btn-naranja" onclick='abrirModalEco(${JSON.stringify(o)})'>🛑 ECO / Cambio</button>
                         <button type="button" class="btn btn-rojo" onclick="cancelarOrden('${o.Folio_OM}')">✖ Cancelar</button>
-                    ` : `<span style="color:#991b1b; font-weight:bold; font-size:11px;">Cancelada</span>`}
+                    ` : ''}
                 </td>
             </tr>
         `;
     });
 }
 
+function abrirChatOmVentas(folioOM) {
+    omChatActivaFolio = folioOM;
+    const om = (dataTallerVentas.ordenes || []).find(o => String(o.Folio_OM).trim() === String(folioOM).trim());
+    document.getElementById("modalChatOmVentas").style.display = "flex";
+    document.getElementById("tituloChatOmVentas").textContent = `💬 Chat Técnico: ${folioOM} (${om ? om.Cliente : ''})`;
+    document.getElementById("cuerpoChatOmVentas").innerHTML = formatearChatBurbujas(om ? om.Chat_Tecnico_OM : "");
+    document.getElementById("txtNuevoMsgChatVentas").value = "";
+}
+
+async function enviarMsgChatOmVentas() {
+    const inp = document.getElementById("txtNuevoMsgChatVentas");
+    const msg = inp.value.trim();
+    if (!msg || !omChatActivaFolio) return;
+    const btn = document.getElementById("btnEnviarChatVentas");
+    btn.disabled = true;
+
+    try {
+        await fetch(API_URL, {
+            method: "POST",
+            body: JSON.stringify({
+                accion: "enviar_mensaje_chat_om",
+                folioOM: omChatActivaFolio,
+                area: "Ventas",
+                usuario: usuarioActual,
+                mensaje: msg
+            })
+        });
+        inp.value = "";
+        await cargarVentas(true);
+        abrirChatOmVentas(omChatActivaFolio);
+    } finally {
+        btn.disabled = false;
+    }
+}
+
 function abrirModalEco(om) {
     omEcoActiva = om;
     document.getElementById("modalEcoVentas").style.display = "flex";
-    document.getElementById("tituloModalEco").textContent = `🚨 ECO — ${om.Folio_OM} (${om.Cliente})`;
+    document.getElementById("tituloModalEco").textContent = `🛑 Evaluación de Cambio (ECO) — ${om.Folio_OM} (${om.Cliente})`;
     document.getElementById("formLanzarEco").reset();
 
     const eco = parsearEco(om.Cambios_ECO);
+    const boxFirmas = document.getElementById("estadoFirmasEcoVentas");
     const boxHist = document.getElementById("historialEcoVentas");
     const boxDuda = document.getElementById("boxResponderDudaVentas");
 
     if (eco) {
+        const firmas = (eco.requeridos || []).map(dep => {
+            const r = eco.respuestas ? eco.respuestas[dep] : null;
+            if (!r) return `<div style="padding:6px 10px; background:#fef3c7; border-radius:6px; font-size:12px;">⏳ <strong>${dep}:</strong> Pendiente evaluar impacto físico</div>`;
+            const icon = r.tipo === "APROBADO" ? "✅" : "❌";
+            const bg = r.tipo === "APROBADO" ? "#dcfce7" : "#fee2e2";
+            return `<div style="padding:6px 10px; background:${bg}; border-radius:6px; font-size:12px;">${icon} <strong>${dep} (${r.usuario}):</strong> ${r.estadoFisico || r.tipo} ${r.mensaje ? `— "${r.mensaje}"` : ""}</div>`;
+        }).join("");
+        boxFirmas.innerHTML = `<div style="display:flex; flex-direction:column; gap:6px;">${firmas}</div>`;
         boxHist.innerHTML = formatearChatBurbujas((eco.chat || []).join("\n"));
-        boxDuda.style.display = eco.estado === "DUDA_VENTAS" ? "block" : "none";
+        boxDuda.style.display = (eco.estado === "DUDA_SOLICITANTE" || eco.estado === "DUDA_VENTAS") ? "block" : "none";
     } else {
+        boxFirmas.innerHTML = "";
         boxHist.innerHTML = "";
         boxDuda.style.display = "none";
     }
@@ -181,7 +229,7 @@ async function responderDudaEcoComoVentas() {
 document.getElementById("formLanzarEco").addEventListener("submit", async function (e) {
     e.preventDefault();
     if (!omEcoActiva) return;
-    await fetch(API_URL, {
+    const res = await fetch(API_URL, {
         method: "POST",
         body: JSON.stringify({
             accion: "lanzar_eco_ventas",
@@ -193,7 +241,8 @@ document.getElementById("formLanzarEco").addEventListener("submit", async functi
             usuario: usuarioActual
         })
     });
-    alert("🚨 Alerta de Cambio de Cliente (ECO) enviada a los departamentos.");
+    const data = await res.json();
+    alert(`🛑 Orden detenida y enviada a evaluación de impacto a: ${(data.areas || []).join(", ")}.`);
     document.getElementById("modalEcoVentas").style.display = "none";
     await cargarVentas(true);
 });
@@ -211,4 +260,4 @@ async function cancelarOrden(folioOM) {
     await cargarVentas(true);
 }
 
-cargarVentas(false);
+cargarVentas(true);

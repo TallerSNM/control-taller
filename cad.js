@@ -23,13 +23,13 @@ function inicializarBannerPuente() {
     const banner = document.getElementById("estadoCarpetaPuenteBanner");
     if (!banner) return;
     if (window.showDirectoryPicker) {
-        banner.innerHTML = `<div class="alerta-puente">🟢 <strong>CarpetaPuente Lista (Modo Directo Navegador):</strong> Al abrir o sincronizar un diseño PDM solo selecciona tu carpeta local <code>C:\\CarpetaPuente</code>. No requiere programas extra.</div>`;
+        banner.innerHTML = `<div class="alerta-puente">🟢 <strong>CarpetaPuente Lista:</strong> Vincula un diseño (DIS-XXX) dentro de cualquier ticket para ver su estado (Disponible / Bloqueado) y descargarlo o sincronizarlo con <code>C:\\CarpetaPuente</code>.</div>`;
     } else {
         banner.innerHTML = `<div class="alerta-puente-off">⚠️ <strong>Navegador no compatible con CarpetaPuente:</strong> Usa Google Chrome o Microsoft Edge para editar archivos locales.</div>`;
     }
 }
 
-async function cargarTodoCAD(forzar = false) {
+async function cargarTodoCAD(forzar = true) {
     dataTallerCache = await cargarTodoTaller(forzar);
     mostrarBannerEcoGlobal(dataTallerCache.ordenes, "CAD", usuarioActual, () => cargarTodoCAD(true));
     renderizarTicketsOM();
@@ -89,9 +89,6 @@ document.getElementById("formNuevoDiseno").addEventListener("submit", async func
     }
 });
 
-// =========================================================================
-// CHECK-OUT Y CHECK-IN DIRECTO EN CARPETA PUENTE (SIN SERVIDOR C#)
-// =========================================================================
 async function abrirDisenoEnPuente(folioDiseno) {
     if (!window.showDirectoryPicker) {
         return alert("⚠️ Usa Google Chrome o Microsoft Edge para conectar con C:\\CarpetaPuente.");
@@ -143,8 +140,11 @@ async function abrirDisenoEnPuente(folioDiseno) {
             }
         }
 
-        alert(`📂 Diseño ${folioDiseno} bloqueado y listo en C:\\CarpetaPuente\\${folioDiseno}.\n\nModifica tus archivos en Inventor/CAM y guarda encima.`);
         await cargarTodoCAD(true);
+        if (ticketActivo && String(ticketActivo.Folio_Diseno || "").trim() === String(folioDiseno).trim()) {
+            cargarDetalleDisenoVinculadoOM(folioDiseno);
+        }
+        alert(`📂 Diseño ${folioDiseno} bloqueado y creado en C:\\CarpetaPuente\\${folioDiseno}.\n\nYa puedes editar tus archivos en Inventor/CAM y luego presionar "🔓 Sincronizar y Sobrescribir".`);
     } catch (e) {
         alert("⚠️ Error en Check-Out PDM: " + e.message);
         await cargarTodoCAD(true);
@@ -164,7 +164,13 @@ async function sincronizarDisenoDesdePuente(folioDiseno) {
     }
 
     try {
-        const dirFolio = await dirPuente.getDirectoryHandle(folioDiseno, { create: false });
+        let dirFolio;
+        try {
+            dirFolio = await dirPuente.getDirectoryHandle(folioDiseno, { create: false });
+        } catch (eNoDir) {
+            return alert(`⚠️ No se encontró la subcarpeta "${folioDiseno}" dentro de la carpeta que seleccionaste.\n\nAsegúrate de seleccionar la carpeta raíz C:\\CarpetaPuente.`);
+        }
+
         const archivosPorSub = {};
         const archivosExcedidos = [];
 
@@ -231,12 +237,28 @@ async function sincronizarDisenoDesdePuente(folioDiseno) {
             body: JSON.stringify({ accion: "checkin_diseno_cad", folioDiseno: folioDiseno, usuario: usuarioActual })
         });
 
-        alert(carpetaBorrada
-            ? `✅ ${folioDiseno} sincronizado (${totalSubidos} archivos), limpiado de C:\\CarpetaPuente y desbloqueado.`
-            : `✅ ${folioDiseno} sincronizado (${totalSubidos} archivos) y desbloqueado.\n\n⚠️ Nota: Cierra Inventor/Mastercam y borra manualmente C:\\CarpetaPuente\\${folioDiseno}.`);
         await cargarTodoCAD(true);
+        if (ticketActivo && String(ticketActivo.Folio_Diseno || "").trim() === String(folioDiseno).trim()) {
+            cargarDetalleDisenoVinculadoOM(folioDiseno);
+        }
+
+        alert(carpetaBorrada
+            ? `✅ ${folioDiseno} sobrescrito en Drive (${totalSubidos} archivos), limpiado de C:\\CarpetaPuente y desbloqueado.`
+            : `✅ ${folioDiseno} sobrescrito en Drive (${totalSubidos} archivos) y desbloqueado.\n\n⚠️ Nota: Cierra Inventor/Mastercam y borra manualmente C:\\CarpetaPuente\\${folioDiseno}.`);
     } catch (e) {
-        alert("⚠️ Error en Check-In PDM (asegúrate de seleccionar C:\\CarpetaPuente): " + e.message);
+        alert("⚠️ Error en Check-In PDM: " + e.message);
+    }
+}
+
+async function cancelarBloqueoDiseno(folioDiseno) {
+    if (!confirm(`¿Liberar el bloqueo de ${folioDiseno} sin subir cambios?`)) return;
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({ accion: "checkin_diseno_cad", folioDiseno: folioDiseno, usuario: usuarioActual })
+    });
+    await cargarTodoCAD(true);
+    if (ticketActivo && String(ticketActivo.Folio_Diseno || "").trim() === String(folioDiseno).trim()) {
+        cargarDetalleDisenoVinculadoOM(folioDiseno);
     }
 }
 
@@ -277,6 +299,8 @@ function renderizarTicketsOM() {
             : `<span style="color:#94a3b8; font-size:11px;">Sin vincular</span>`;
 
         const notasOm = omObj && omObj.Notas_Ventas ? `<div style="font-size:11px; color:#0369a1; margin-top:3px;">📝 ${omObj.Notas_Ventas}</div>` : "";
+        const numMsgs = omObj && omObj.Chat_Tecnico_OM ? String(omObj.Chat_Tecnico_OM).split(/\r?\n/).filter(Boolean).length : 0;
+        const chatTag = numMsgs > 0 ? `<div style="font-size:11px; color:#4f46e5; font-weight:bold; margin-top:2px;">💬 ${numMsgs} msg(s) en Chat Técnico</div>` : "";
         const infoBloq = bloqPor
             ? `<div style="font-size:11px; color:#b45309; font-weight:bold; margin-top:2px;">🔒 Atendiendo: ${bloqPor}</div>`
             : (atiende ? `<div style="font-size:11px; color:#475569; margin-top:2px;">👤 Atendió: ${atiende}</div>` : "");
@@ -290,7 +314,7 @@ function renderizarTicketsOM() {
                 <td><strong>${t.ID_Ticket}</strong></td>
                 <td><strong>${t.Folio_OM}</strong></td>
                 <td><strong>${clienteTxt}</strong></td>
-                <td style="white-space:pre-wrap;">${descTxt}${notasOm}</td>
+                <td style="white-space:pre-wrap;">${descTxt}${notasOm}${chatTag}</td>
                 <td><strong style="color:#1e40af;">${cantPiezas}</strong></td>
                 <td>${disBadge}</td>
                 <td>${entregaTxt}</td>
@@ -309,6 +333,8 @@ function llenarSelectDisenos(idSelect, valorSeleccionado = "") {
 }
 
 async function abrirModalGestion(idTicket) {
+    await cargarTodoCAD(true);
+
     const tck = (dataTallerCache.tickets_cad || []).find(x => String(x.ID_Ticket).trim() === String(idTicket).trim());
     if (!tck) return;
 
@@ -363,14 +389,47 @@ async function abrirModalGestion(idTicket) {
         ficha.innerHTML = `<strong>Descripción del Trabajo:</strong> ${obtenerDescTicket(ticketActivo)}`;
     }
 
-    llenarSelectDisenos("selDisenoParaTicketOM", ticketActivo.Folio_Diseno || "");
-    await cargarDetalleDisenoVinculadoOM(ticketActivo.Folio_Diseno || "");
+    // Chat Técnico de la Orden
+    document.getElementById("cuerpoChatOmCad").innerHTML = formatearChatBurbujas(omObj ? omObj.Chat_Tecnico_OM : "");
+    document.getElementById("txtNuevoMsgChatCad").value = "";
 
     cancelarEdicionReq();
     cancelarEdicionCam();
     renderizarReqsOM();
     renderizarCamOM();
-    await cargarArchivosDrive();
+
+    llenarSelectDisenos("selDisenoParaTicketOM", ticketActivo.Folio_Diseno || "");
+    cargarDetalleDisenoVinculadoOM(ticketActivo.Folio_Diseno || "");
+    cargarArchivosDrive();
+}
+
+async function enviarMsgChatOmCad() {
+    if (!ticketActivo) return;
+    const inp = document.getElementById("txtNuevoMsgChatCad");
+    const msg = inp.value.trim();
+    if (!msg) return;
+
+    const btn = document.getElementById("btnEnviarChatCad");
+    btn.disabled = true;
+
+    try {
+        await fetch(API_URL, {
+            method: "POST",
+            body: JSON.stringify({
+                accion: "enviar_mensaje_chat_om",
+                folioOM: ticketActivo.Folio_OM,
+                area: "CAD/CAM",
+                usuario: usuarioActual,
+                mensaje: msg
+            })
+        });
+        inp.value = "";
+        await cargarTodoCAD(true);
+        const omObj = (dataTallerCache.ordenes || []).find(o => String(o.Folio_OM).trim() === String(ticketActivo.Folio_OM).trim());
+        document.getElementById("cuerpoChatOmCad").innerHTML = formatearChatBurbujas(omObj ? omObj.Chat_Tecnico_OM : "");
+    } finally {
+        btn.disabled = false;
+    }
 }
 
 async function liberarTicketActualCAD() {
@@ -402,7 +461,7 @@ async function vincularDisenoATicketOM() {
     });
     ticketActivo.Folio_Diseno = folioDis;
     await cargarTodoCAD(true);
-    await cargarDetalleDisenoVinculadoOM(folioDis);
+    cargarDetalleDisenoVinculadoOM(folioDis);
 }
 
 async function cargarDetalleDisenoVinculadoOM(folioDis) {
@@ -419,39 +478,85 @@ async function cargarDetalleDisenoVinculadoOM(folioDis) {
         return;
     }
 
-    box.innerHTML = `<span style="font-size:12px; color:#0f766e;">⏳ Leyendo archivos de ${folioDis}...</span>`;
-    const res = await fetch(API_URL, {
-        method: "POST",
-        headers: { "X-Silencioso": "1" },
-        body: JSON.stringify({ accion: "listar_archivos_diseno", folioDiseno: folioDis })
-    });
-    const data = await res.json();
-    archivosDisenoVinculadoCache = data.archivos || [];
+    const disObj = (dataTallerCache.disenos_cad || []).find(d => String(d.Folio_Diseno).trim() === String(folioDis).trim());
+    const bloq = disObj && String(disObj.Estado_Bloqueo || "").trim() === "Bloqueado";
+    const usrBloq = disObj ? String(disObj.Usuario_Bloqueo || "").trim() : "";
+    const esMio = bloq && usrBloq.toLowerCase() === usuarioActual.toLowerCase();
 
-    const postFiles = archivosDisenoVinculadoCache.filter(a => a.subcarpeta === "POSTPROCESADOS" || a.subcarpeta === "PLANOS");
-    if (postFiles.length > 0) {
-        selHoja.style.display = "block";
-        selNc.style.display = "block";
-        selHoja.innerHTML = `<option value="">-- Elegir Hoja/Plano de ${folioDis} (o subir abajo) --</option>` +
-            postFiles.map(f => `<option value="${f.url}">📁 [${f.subcarpeta}] ${f.nombre}</option>`).join("");
-        selNc.innerHTML = `<option value="">-- Elegir Código NC de ${folioDis} (o subir abajo) --</option>` +
-            postFiles.map(f => `<option value="${f.url}">⚙️ [${f.subcarpeta}] ${f.nombre}</option>`).join("");
+    let barraEstadoPuente = "";
+    if (!bloq) {
+        barraEstadoPuente = `
+            <div style="background:#ffffff; border:1px solid #99f6e4; border-radius:8px; padding:10px 12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <div>
+                    <span class="badge bg-ok">🟢 Disponible en Servidor</span>
+                    <span style="font-size:11.5px; color:#475569; margin-left:6px;">${disObj && disObj.Fecha_Bloqueo ? disObj.Fecha_Bloqueo : "Listo para descargar a C:\\CarpetaPuente"}</span>
+                </div>
+                <button type="button" class="btn btn-teal" onclick="abrirDisenoEnPuente('${folioDis}')">🔒 Abrir en C:\\CarpetaPuente</button>
+            </div>
+        `;
+    } else if (esMio) {
+        barraEstadoPuente = `
+            <div style="background:#fffbeb; border:2px solid #f59e0b; border-radius:8px; padding:10px 12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <div>
+                    <span class="badge bg-bloq">🟡 En Edición Local en C:\\CarpetaPuente\\${folioDis}</span>
+                    <div style="font-size:11.5px; color:#92400e; margin-top:3px;">Cuando termines de guardar en Inventor/CAM, presiona <strong>Sincronizar y Sobrescribir</strong>.</div>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-verde" onclick="sincronizarDisenoDesdePuente('${folioDis}')">🔓 Sincronizar y Sobrescribir</button>
+                    <button type="button" class="btn btn-gris" onclick="cancelarBloqueoDiseno('${folioDis}')">Cancelar Bloqueo</button>
+                </div>
+            </div>
+        `;
+    } else {
+        barraEstadoPuente = `
+            <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:10px 12px; margin-bottom:10px;">
+                <span class="badge bg-rech">🔒 Bloqueado por ${usrBloq}</span>
+                <span style="font-size:12px; color:#991b1b; margin-left:6px;">Otro diseñador está editando este archivo actualmente.</span>
+            </div>
+        `;
     }
 
-    if (archivosDisenoVinculadoCache.length === 0) {
-        box.innerHTML = `<span style="font-size:12px; color:#b45309;">⚠️ La carpeta ${folioDis} aún está vacía.</span>`;
-    } else {
-        box.innerHTML = `<div style="font-size:12px; font-weight:bold; color:#0f766e;">Archivos dentro de ${folioDis} (Clic en 👁️ para vista previa):</div>
-            <div class="lista-archivos-pdm">` +
+    box.innerHTML = barraEstadoPuente + `<span style="font-size:12px; color:#0f766e;">⏳ Leyendo archivos de ${folioDis}...</span>`;
+    try {
+        const res = await fetch(`${API_URL}?silencioso=1`, {
+            method: "POST",
+            body: JSON.stringify({ accion: "listar_archivos_diseno", folioDiseno: folioDis })
+        });
+        const data = await res.json();
+        archivosDisenoVinculadoCache = data.archivos || [];
+
+        const postFiles = archivosDisenoVinculadoCache.filter(a => a.subcarpeta === "POSTPROCESADOS" || a.subcarpeta === "PLANOS");
+        if (postFiles.length > 0) {
+            selHoja.style.display = "block";
+            selNc.style.display = "block";
+            selHoja.innerHTML = `<option value="">-- Elegir Hoja/Plano de ${folioDis} (o subir abajo) --</option>` +
+                postFiles.map(f => `<option value="${f.url}">📁 [${f.subcarpeta}] ${f.nombre}</option>`).join("");
+            selNc.innerHTML = `<option value="">-- Elegir Código NC de ${folioDis} (o subir abajo) --</option>` +
+                postFiles.map(f => `<option value="${f.url}">⚙️ [${f.subcarpeta}] ${f.nombre}</option>`).join("");
+        }
+
+        const listaHtml = archivosDisenoVinculadoCache.length === 0
+            ? `<span style="font-size:12px; color:#b45309;">⚠️ La carpeta ${folioDis} aún no tiene archivos subidos.</span>`
+            : `<div style="font-size:12px; font-weight:bold; color:#0f766e;">Archivos guardados en ${folioDis} (${archivosDisenoVinculadoCache.length}):</div>
+                <div class="lista-archivos-pdm">` +
             archivosDisenoVinculadoCache.map(a => `<span class="chip-archivo">📄 [${a.subcarpeta}] ${a.nombre} <button type="button" style="border:none; background:#2563eb; color:white; border-radius:4px; cursor:pointer; font-size:10px; padding:2px 6px;" onclick="abrirVisorArchivo('${a.id}', '${a.nombre}')">👁️ Ver</button></span>`).join("") +
             `</div>`;
+
+        box.innerHTML = barraEstadoPuente + listaHtml;
+    } catch (e) {
+        box.innerHTML = barraEstadoPuente + `<span style="font-size:12px; color:#b45309;">⚠️ No se pudieron listar archivos de ${folioDis} (${e.message}).</span>`;
     }
 }
 
 function renderizarReqsOM() {
-    reqsOmCache = (dataTallerCache.requisiciones || []).filter(r => String(r.Folio_OM).trim() === String(ticketActivo.Folio_OM).trim());
+    const folioBuscado = String(ticketActivo.Folio_OM || "").trim();
+    reqsOmCache = (dataTallerCache.requisiciones || []).filter(r => {
+        const omFila = String(r.Folio_OM || r.Orden_OM || r.OM || "").trim();
+        return omFila === folioBuscado;
+    });
+
     const tbody = document.getElementById("tablaReqsOM");
-    tbody.innerHTML = reqsOmCache.length ? "" : "<tr><td colspan='7'>Sin material agregado aún.</td></tr>";
+    tbody.innerHTML = reqsOmCache.length ? "" : "<tr><td colspan='7'>Sin material agregado aún para esta orden.</td></tr>";
 
     const selCamMat = document.getElementById("camReqMatSelect");
     const prevMatVal = selCamMat.value;
@@ -514,25 +619,33 @@ document.getElementById("formReq").addEventListener("submit", async function (e)
     const btn = document.getElementById("btnGuardarReq");
     btn.disabled = true;
 
-    const res = await fetch(API_URL, {
-        method: "POST",
-        body: JSON.stringify({
-            accion: accion,
-            idReq: editId,
-            folioOM: ticketActivo.Folio_OM,
-            material: document.getElementById("reqMat").value.trim(),
-            medidas: document.getElementById("reqMed").value.trim(),
-            cantidad: document.getElementById("reqCant").value,
-            comentarios: document.getElementById("reqCom").value.trim(),
-            usuario: usuarioActual
-        })
-    });
-    const data = await res.json();
-    if (!data.exito) alert("❌ " + data.error);
-    cancelarEdicionReq();
-    btn.disabled = false;
-    await cargarTodoCAD(true);
-    renderizarReqsOM();
+    try {
+        const res = await fetch(API_URL, {
+            method: "POST",
+            body: JSON.stringify({
+                accion: accion,
+                idReq: editId,
+                folioOM: ticketActivo.Folio_OM,
+                material: document.getElementById("reqMat").value.trim(),
+                medidas: document.getElementById("reqMed").value.trim(),
+                cantidad: document.getElementById("reqCant").value,
+                comentarios: document.getElementById("reqCom").value.trim(),
+                usuario: usuarioActual
+            })
+        });
+        const data = await res.json();
+        if (!data.exito) {
+            alert("❌ Error al guardar requisición: " + data.error);
+        } else {
+            cancelarEdicionReq();
+            await cargarTodoCAD(true);
+            renderizarReqsOM();
+        }
+    } catch (err) {
+        alert("⚠️ Error de conexión al guardar requisición: " + err.message);
+    } finally {
+        btn.disabled = false;
+    }
 });
 
 function actualizarCamposSegunTipoOp() {
@@ -553,7 +666,8 @@ function actualizarCamposSegunTipoOp() {
 }
 
 function renderizarCamOM() {
-    pasosCamCache = (dataTallerCache.operaciones_cam || []).filter(p => String(p.Folio_OM).trim() === String(ticketActivo.Folio_OM).trim());
+    const folioBuscado = String(ticketActivo.Folio_OM || "").trim();
+    pasosCamCache = (dataTallerCache.operaciones_cam || []).filter(p => String(p.Folio_OM || "").trim() === folioBuscado);
     const tbody = document.getElementById("tablaCamOM");
     tbody.innerHTML = pasosCamCache.length ? "" : "<tr><td colspan='9'>Sin operaciones registradas.</td></tr>";
 
@@ -639,59 +753,69 @@ document.getElementById("formCam").addEventListener("submit", async function (e)
     const btn = document.getElementById("btnGuardarCam");
     btn.disabled = true;
 
-    const editId = document.getElementById("editCamId").value;
-    const tipoOp = document.getElementById("camTipoOp").value;
-    const idReqMat = document.getElementById("camReqMatSelect").value;
+    try {
+        const editId = document.getElementById("editCamId").value;
+        const tipoOp = document.getElementById("camTipoOp").value;
+        const idReqMat = document.getElementById("camReqMatSelect").value;
 
-    const urlHojaExist = document.getElementById("selHojaDesdeDiseno").value;
-    const urlNcExist = tipoOp === "CNC" ? document.getElementById("selNcDesdeDiseno").value : "";
+        const urlHojaExist = document.getElementById("selHojaDesdeDiseno").value;
+        const urlNcExist = tipoOp === "CNC" ? document.getElementById("selNcDesdeDiseno").value : "";
 
-    const fileHtml = urlHojaExist ? null : await leerArchivoBase64(document.getElementById("camFileHtml").files[0]);
-    const fileNc = (tipoOp === "CNC" && !urlNcExist) ? await leerArchivoBase64(document.getElementById("camFileNc").files[0]) : null;
+        const fileHtml = urlHojaExist ? null : await leerArchivoBase64(document.getElementById("camFileHtml").files[0]);
+        const fileNc = (tipoOp === "CNC" && !urlNcExist) ? await leerArchivoBase64(document.getElementById("camFileNc").files[0]) : null;
 
-    await fetch(API_URL, {
-        method: "POST",
-        body: JSON.stringify({
-            accion: editId ? "editar_paso_cam" : "agregar_paso_cam_archivo",
-            idPaso: editId,
-            folioOM: ticketActivo.Folio_OM,
-            tipoOperacion: tipoOp,
-            idReqMaterial: idReqMat,
-            pieza: document.getElementById("camPieza").value.trim(),
-            numPaso: document.getElementById("camPaso").value,
-            tiempoEst: document.getElementById("camTiempo").value,
-            comentarios: document.getElementById("camCom").value.trim(),
-            urlHtmlExistente: urlHojaExist,
-            urlNcExistente: urlNcExist,
-            archivoHtml: fileHtml,
-            archivoNc: fileNc,
-            limpiarNc: (tipoOp !== "CNC"),
-            usuario: usuarioActual
-        })
-    });
-
-    cancelarEdicionCam();
-    btn.disabled = false;
-    await cargarTodoCAD(true);
-    renderizarCamOM();
+        const res = await fetch(API_URL, {
+            method: "POST",
+            body: JSON.stringify({
+                accion: editId ? "editar_paso_cam" : "agregar_paso_cam_archivo",
+                idPaso: editId,
+                folioOM: ticketActivo.Folio_OM,
+                tipoOperacion: tipoOp,
+                idReqMaterial: idReqMat,
+                pieza: document.getElementById("camPieza").value.trim(),
+                numPaso: document.getElementById("camPaso").value,
+                tiempoEst: document.getElementById("camTiempo").value,
+                comentarios: document.getElementById("camCom").value.trim(),
+                urlHtmlExistente: urlHojaExist,
+                urlNcExistente: urlNcExist,
+                archivoHtml: fileHtml,
+                archivoNc: fileNc,
+                limpiarNc: (tipoOp !== "CNC"),
+                usuario: usuarioActual
+            })
+        });
+        const data = await res.json();
+        if (!data.exito) {
+            alert("❌ Error al guardar paso: " + data.error);
+        } else {
+            cancelarEdicionCam();
+            await cargarTodoCAD(true);
+            renderizarCamOM();
+        }
+    } finally {
+        btn.disabled = false;
+    }
 });
 
 async function cargarArchivosDrive() {
     const div = document.getElementById("listaArchivosDrive");
     div.textContent = "⏳ Leyendo archivos adjuntos de la orden...";
-    const res = await fetch(API_URL, {
-        method: "POST",
-        headers: { "X-Silencioso": "1" },
-        body: JSON.stringify({ accion: "listar_archivos_carpeta", folioOM: ticketActivo.Folio_OM })
-    });
-    const data = await res.json();
-    const lista = data.archivos || [];
-    if (lista.length === 0) {
-        div.innerHTML = "📂 Sin archivos adicionales subidos directo a la orden.";
-    } else {
-        div.innerHTML = "<strong>Archivos adjuntos en la orden:</strong><br>" + lista.map(a =>
-            `<button type="button" class="btn" style="margin:4px 6px 0 0; padding:4px 10px; font-size:11px;" onclick="abrirVisorArchivo('${a.id}', '${a.nombre}')">👁️ ${a.nombre} (${a.carpeta})</button>`
-        ).join("");
+    try {
+        const res = await fetch(`${API_URL}?silencioso=1`, {
+            method: "POST",
+            body: JSON.stringify({ accion: "listar_archivos_carpeta", folioOM: ticketActivo.Folio_OM })
+        });
+        const data = await res.json();
+        const lista = data.archivos || [];
+        if (lista.length === 0) {
+            div.innerHTML = "📂 Sin archivos adicionales subidos directo a la orden.";
+        } else {
+            div.innerHTML = "<strong>Archivos adjuntos en la orden:</strong><br>" + lista.map(a =>
+                `<button type="button" class="btn" style="margin:4px 6px 0 0; padding:4px 10px; font-size:11px;" onclick="abrirVisorArchivo('${a.id}', '${a.nombre}')">👁️ ${a.nombre} (${a.carpeta})</button>`
+            ).join("");
+        }
+    } catch (e) {
+        div.innerHTML = "📂 Sin archivos adjuntos.";
     }
 }
 
@@ -718,7 +842,7 @@ async function subirArchivosSeleccionados() {
 
     input.value = "";
     btn.disabled = false;
-    await cargarArchivosDrive();
+    cargarArchivosDrive();
 }
 
 async function limpiarPaqueteCompletoCAD() {
@@ -804,6 +928,7 @@ function renderizarTicketsInternos() {
 }
 
 async function abrirModalTicketInterno(idTckInt) {
+    await cargarTodoCAD(true);
     const t = (dataTallerCache.tickets_internos_cad || []).find(x => String(x.ID_Ticket_Int).trim() === String(idTckInt).trim());
     if (!t) return;
 
@@ -832,7 +957,7 @@ async function abrirModalTicketInterno(idTckInt) {
             : `<span style="color:#166534; background:#dcfce7; padding:4px 8px; border-radius:6px;">✅ RESCATE SIN SCRAP: Al liberar se enviará directo a Producción.</span>`;
 
         actualizarBotonesPuenteParo();
-        await cargarArchivosRescateDeDiseno();
+        cargarArchivosRescateDeDiseno();
     } else {
         boxRework.style.display = "none";
         boxNormForm.style.display = "grid";
@@ -866,7 +991,7 @@ async function sincronizarDisenoParoDesdePuente() {
     if (!ticketInternoActivo || !ticketInternoActivo.Folio_Diseno) return;
     await sincronizarDisenoDesdePuente(ticketInternoActivo.Folio_Diseno);
     actualizarBotonesPuenteParo();
-    await cargarArchivosRescateDeDiseno();
+    cargarArchivosRescateDeDiseno();
 }
 
 async function cargarArchivosRescateDeDiseno() {
@@ -877,9 +1002,8 @@ async function cargarArchivosRescateDeDiseno() {
         return;
     }
     sel.innerHTML = `<option value="">⏳ Leyendo carpeta POSTPROCESADOS de ${folioDis}...</option>`;
-    const res = await fetch(API_URL, {
+    const res = await fetch(`${API_URL}?silencioso=1`, {
         method: "POST",
-        headers: { "X-Silencioso": "1" },
         body: JSON.stringify({ accion: "listar_archivos_diseno", folioDiseno: folioDis })
     });
     const data = await res.json();
@@ -950,7 +1074,7 @@ async function vincularDisenoATicketInterno() {
     ticketInternoActivo.Folio_Diseno = folioDis;
     await cargarTodoCAD(true);
     actualizarBotonesPuenteParo();
-    await cargarArchivosRescateDeDiseno();
+    cargarArchivosRescateDeDiseno();
 }
 
 async function guardarRespuestaTicketInterno() {
@@ -984,4 +1108,4 @@ async function guardarRespuestaTicketInterno() {
 }
 
 inicializarBannerPuente();
-cargarTodoCAD(false);
+cargarTodoCAD(true);

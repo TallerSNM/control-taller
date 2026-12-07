@@ -63,12 +63,12 @@ function formatearChatBurbujas(textoRaw) {
             color = "#1e3a8a";
             align = "flex-end";
             tag = "📐 Ingeniería";
-        } else if (up.includes("STOP ING") || up.includes("PARO") || up.includes("RECHAZ")) {
+        } else if (up.includes("STOP ING") || up.includes("PARO") || up.includes("RECHAZ") || up.includes("OBJECIÓN") || up.includes("SOLICITÓ CAMBIO")) {
             bg = "#fef2f2";
             border = "#dc2626";
             color = "#7f1d1d";
             align = "flex-end";
-            tag = "🛑 Alerta / Stop";
+            tag = "🛑 Alerta / Impacto";
         } else if (up.includes("VENTAS")) {
             bg = "#f0fdf4";
             border = "#16a34a";
@@ -81,6 +81,18 @@ function formatearChatBurbujas(textoRaw) {
             color = "#4c1d95";
             align = "flex-end";
             tag = "🖥️ CAD/CAM";
+        } else if (up.includes("PLANEACION") || up.includes("PLANEACIÓN")) {
+            bg = "#ecfeff";
+            border = "#0891b2";
+            color = "#164e63";
+            align = "flex-start";
+            tag = "📅 Planeación";
+        } else if (up.includes("PRODUCCION") || up.includes("PRODUCCIÓN")) {
+            bg = "#fff7ed";
+            border = "#ea580c";
+            color = "#7c2d12";
+            align = "flex-end";
+            tag = "⚙️ Producción";
         }
 
         let headerTxt = tag;
@@ -130,10 +142,9 @@ function obtenerInfoDispositivo() {
 
 function registrarEventoSesionSilencioso(usuario, resultado) {
     const info = obtenerInfoDispositivo();
-    fetch(API_URL, {
+    fetch(`${API_URL}?silencioso=1`, {
         method: "POST",
         keepalive: true,
-        headers: { "X-Silencioso": "1" },
         body: JSON.stringify({
             accion: "registrar_intento_login",
             usuario: usuario,
@@ -189,27 +200,43 @@ function obtenerNivelMovilUsuario(usrObj) {
 })();
 
 // =========================================================================
-// MONITOR DE RED ÁGIL + CACHÉ LOCAL INTELIGENTE
+// CACHÉ INTELIGENTE ULTRA RÁPIDA (CARGA INSTANTÁNEA + SINCRONIZACIÓN)
 // =========================================================================
 let _peticionesActivas = 0;
 let _inicioProcesoTimestamp = null;
 
-const CACHE_KEY_TALLER = "cacheTodoTaller_v4";
-const CACHE_TTL_MS = 45000;
+const CACHE_KEY_TALLER = "cacheTodoTaller_v8";
+const DIRTY_KEY_TALLER = "cacheDirtyTaller_v8";
+const TTL_CACHE_RAPIDA_MS = 25000;
+
+function marcarCacheSucia() {
+    try { sessionStorage.setItem(DIRTY_KEY_TALLER, "1"); } catch (e) { }
+}
+
+function limpiarMarcaSucia() {
+    try { sessionStorage.removeItem(DIRTY_KEY_TALLER); } catch (e) { }
+}
+
+function estaCacheSucia() {
+    try { return sessionStorage.getItem(DIRTY_KEY_TALLER) === "1"; } catch (e) { return true; }
+}
 
 function guardarCacheDesdeRespuesta(dataPaquete) {
     if (!dataPaquete || typeof dataPaquete !== "object") return;
     try {
         sessionStorage.setItem(CACHE_KEY_TALLER, JSON.stringify({ ts: Date.now(), data: dataPaquete }));
+        limpiarMarcaSucia();
     } catch (e) { }
 }
 
-function obtenerCacheLocalInstantaneo() {
+function obtenerCacheLocalValida() {
+    if (estaCacheSucia()) return null;
     try {
         const guardado = sessionStorage.getItem(CACHE_KEY_TALLER);
-        if (guardado) {
-            const parsed = JSON.parse(guardado);
-            if (parsed && parsed.data) return parsed.data;
+        if (!guardado) return null;
+        const parsed = JSON.parse(guardado);
+        if (parsed && parsed.data && (Date.now() - parsed.ts) < TTL_CACHE_RAPIDA_MS) {
+            return parsed.data;
         }
     } catch (e) { }
     return null;
@@ -225,12 +252,12 @@ function asegurarOverlayProcesando() {
 
         ov = document.createElement("div");
         ov.id = "overlayProcesandoTaller";
-        ov.style.cssText = "position:fixed; inset:0; background:rgba(15,23,42,0.45); backdrop-filter:blur(3px); display:none; justify-content:center; align-items:center; z-index:9999998; cursor:wait;";
+        ov.style.cssText = "position:fixed; inset:0; background:rgba(15,23,42,0.42); backdrop-filter:blur(2px); display:none; justify-content:center; align-items:center; z-index:9999998; cursor:wait;";
         ov.innerHTML = `
-            <div style="background:#ffffff; padding:22px 30px; border-radius:14px; box-shadow:0 20px 45px rgba(0,0,0,0.3); text-align:center; max-width:310px; width:86%; border-top:4px solid #2563eb; font-family:'Segoe UI',sans-serif;">
-                <div style="width:38px; height:38px; border:4px solid #dbeafe; border-top-color:#2563eb; border-radius:50%; margin:0 auto 12px auto; animation:spinTaller 0.7s linear infinite;"></div>
-                <div style="font-size:15px; font-weight:800; color:#0f172a; margin-bottom:4px;">Guardando en nube...</div>
-                <div id="txtSubProcesando" style="font-size:12px; color:#64748b;">Sincronizando (00:00)</div>
+            <div style="background:#ffffff; padding:20px 28px; border-radius:14px; box-shadow:0 20px 45px rgba(0,0,0,0.3); text-align:center; max-width:300px; width:86%; border-top:4px solid #2563eb; font-family:'Segoe UI',sans-serif;">
+                <div style="width:36px; height:36px; border:4px solid #dbeafe; border-top-color:#2563eb; border-radius:50%; margin:0 auto 10px auto; animation:spinTaller 0.7s linear infinite;"></div>
+                <div style="font-size:14.5px; font-weight:800; color:#0f172a; margin-bottom:4px;">Guardando / Sincronizando...</div>
+                <div id="txtSubProcesando" style="font-size:12px; color:#64748b;">Conectando (00:00)</div>
             </div>
         `;
         document.body.appendChild(ov);
@@ -241,8 +268,19 @@ function asegurarOverlayProcesando() {
 (function instalarMonitorRed() {
     const fetchOriginal = window.fetch.bind(window);
     window.fetch = async function (...args) {
-        const opciones = args[1] || {};
-        const esSilencioso = opciones.headers && opciones.headers["X-Silencioso"] === "1";
+        const urlStr = String(args[0] || "");
+        const opciones = Object.assign({}, args[1] || {});
+        const esSilencioso = urlStr.includes("silencioso=1") || (opciones.headers && opciones.headers["X-Silencioso"] === "1");
+
+        if (opciones.headers && opciones.headers["X-Silencioso"]) {
+            const cleanHeaders = Object.assign({}, opciones.headers);
+            delete cleanHeaders["X-Silencioso"];
+            opciones.headers = cleanHeaders;
+        }
+
+        if (opciones.method === "POST" && !esSilencioso) {
+            marcarCacheSucia();
+        }
 
         if (!esSilencioso) {
             if (_peticionesActivas === 0) _inicioProcesoTimestamp = Date.now();
@@ -252,19 +290,16 @@ function asegurarOverlayProcesando() {
         }
 
         try {
-            let respuesta = await fetchOriginal(...args);
+            let respuesta = await fetchOriginal(args[0], opciones);
             if (opciones.method === "POST") {
                 for (let intento = 1; intento <= 3; intento++) {
                     const clon = respuesta.clone();
                     try {
                         const jsonTemp = await clon.json();
                         if (jsonTemp && jsonTemp.error && String(jsonTemp.error).includes("BUSY_LOCK")) {
-                            await new Promise(r => setTimeout(r, 900 * intento));
-                            respuesta = await fetchOriginal(...args);
+                            await new Promise(r => setTimeout(r, 800 * intento));
+                            respuesta = await fetchOriginal(args[0], opciones);
                             continue;
-                        }
-                        if (jsonTemp && jsonTemp.paqueteActualizado) {
-                            guardarCacheDesdeRespuesta(jsonTemp.paqueteActualizado);
                         }
                     } catch (eParse) { }
                     break;
@@ -408,27 +443,25 @@ function asegurarOverlayProcesando() {
 })();
 
 // =========================================================================
-// LECTURA RÁPIDA + CATÁLOGOS DE CLIENTES Y OPERADORES + VISOR
+// CARGA VELOZ
 // =========================================================================
 async function cargarTodoTaller(forzarRecarga = false, silencioso = false) {
-    const ahora = Date.now();
-    if (!forzarRecarga) {
-        try {
-            const guardado = sessionStorage.getItem(CACHE_KEY_TALLER);
-            if (guardado) {
-                const parsed = JSON.parse(guardado);
-                if (parsed && parsed.data && (ahora - parsed.ts) < CACHE_TTL_MS) {
-                    return parsed.data;
-                }
-            }
-        } catch (e) { }
+    const sucia = estaCacheSucia();
+
+    if (!sucia) {
+        const localData = obtenerCacheLocalValida();
+        if (localData) {
+            fetch(`${API_URL}?tabla=todo&silencioso=1&t=${Date.now()}`, { cache: "no-store" })
+                .then(r => r.json())
+                .then(fresh => { if (fresh && !fresh.error) guardarCacheDesdeRespuesta(fresh); })
+                .catch(() => { });
+            return localData;
+        }
     }
 
-    const url = forzarRecarga ? `${API_URL}?tabla=todo&nocache=1&t=${ahora}` : `${API_URL}?tabla=todo`;
-    const opciones = { cache: "no-store" };
-    if (silencioso) opciones.headers = { "X-Silencioso": "1" };
-
-    const res = await fetch(url, opciones);
+    const ahora = Date.now();
+    const url = `${API_URL}?tabla=todo${sucia ? '&nocache=1' : ''}&t=${ahora}${silencioso ? '&silencioso=1' : ''}`;
+    const res = await fetch(url, { cache: "no-store" });
     const data = await res.json();
     if (data.error) throw new Error(data.error);
 
@@ -437,7 +470,7 @@ async function cargarTodoTaller(forzarRecarga = false, silencioso = false) {
 }
 
 function invalidarCacheMemoriaLocal() {
-    try { sessionStorage.removeItem(CACHE_KEY_TALLER); } catch (e) { }
+    marcarCacheSucia();
 }
 
 function abrirVisorArchivo(idOrUrl, nombreOpcional = "") {
@@ -498,6 +531,9 @@ function generarOpcionesOperadores(todoData, valorActual = "", incluirPorAsignar
     return html;
 }
 
+// =========================================================================
+// MOTOR COLEGIADO DE EVALUACIÓN DE CAMBIOS (ECO VENTAS + CAMBIO INGENIERÍA)
+// =========================================================================
 function parsearEco(ecoRaw) {
     if (!ecoRaw) return null;
     try {
@@ -506,9 +542,38 @@ function parsearEco(ecoRaw) {
     } catch (e) { }
     const txt = String(ecoRaw);
     if (txt.includes("ACTIVO")) {
-        return { revision: 1, estado: "ACTIVO", motivo: txt, detalleDiseno: "", estadoPrevio: "En Diseño CAD", requeridos: ["CAD"], respuestas: {}, dudasPendientes: {}, chat: [txt] };
+        return { revision: 1, origen: "Ventas", estado: "ACTIVO", motivo: txt, detalleDiseno: "", estadoPrevio: "En Diseño CAD", requeridos: ["CAD"], respuestas: {}, dudasPendientes: {}, chat: [txt] };
     }
     return null;
+}
+
+function obtenerOpcionesEstadoFisicoDepto(depto) {
+    if (depto === "Compras") {
+        return [
+            "Aún no se ordena a proveedor (Sin impacto)",
+            "Cotizando / Orden abierta (Se puede cancelar o ajustar)",
+            "Ya pagado / En tránsito (Costo comprometido - Revisar)"
+        ];
+    }
+    if (depto === "Planeacion") {
+        return [
+            "Aún no se corta sobrante ni se programa OT (Sin impacto)",
+            "Sobrante cortado en Rack (Se puede reaprovechar)",
+            "Sobrante cortado / OT liberada (Impacto en material o agenda)"
+        ];
+    }
+    if (depto === "Produccion") {
+        return [
+            "OT en cola / Sin iniciar en máquina (0 piezas maquinadas)",
+            "Setup o primeras piezas en proceso (Se puede detener sin merma)",
+            "Piezas avanzadas / terminadas en máquina (Impacto crítico)"
+        ];
+    }
+    return [
+        "Sin impacto técnico mayor (Ajustable)",
+        "Requiere reprogramación / nuevos planos",
+        "Impacto crítico en geometría o herramental"
+    ];
 }
 
 function mostrarBannerEcoGlobal(ordenes, departamentoClave, usuarioNombre, callbackRecargar) {
@@ -531,27 +596,52 @@ function mostrarBannerEcoGlobal(ordenes, departamentoClave, usuarioNombre, callb
         window._recargarTrasEco = callbackRecargar;
         const div = document.createElement("div");
         div.id = "bannerEcoGlobal";
-        div.style.cssText = "background:#fef2f2; border:2px solid #dc2626; padding:18px; border-radius:10px; margin-bottom:22px;";
+        div.style.cssText = "background:#fef2f2; border:2px solid #dc2626; padding:18px; border-radius:10px; margin-bottom:22px; box-shadow:0 8px 20px rgba(220,38,38,0.12);";
 
-        let html = `<h3 style="margin:0 0 10px 0; color:#991b1b;">🚨 ALERTA DE CAMBIO DE CLIENTE (ECO) — REQUIERE RESPUESTA DE ${departamentoClave.toUpperCase()}</h3>`;
+        const opcionesFisicas = obtenerOpcionesEstadoFisicoDepto(departamentoClave)
+            .map(op => `<option value="${op}">${op}</option>`)
+            .join("");
+
+        let html = `<h3 style="margin:0 0 8px 0; color:#991b1b;">🛑 ¡ESPEREN! SOLICITUD DE CAMBIO / DETENCIÓN — EVALUACIÓN REQUERIDA DE ${departamentoClave.toUpperCase()}</h3>
+            <p style="margin:0 0 10px 0; font-size:12.5px; color:#7f1d1d;">Reporta el estado físico actual en tu área antes de aprobar o marcar objeción.</p>`;
+
         pendientes.forEach(o => {
             const eco = parsearEco(o.Cambios_ECO);
+            const origenTxt = eco.origen === "Ingenieria" ? "📐 Ingeniería" : "📋 Ventas";
+            const firmasHtml = (eco.requeridos || []).map(dep => {
+                const r = eco.respuestas ? eco.respuestas[dep] : null;
+                if (!r) return `<span style="background:#fef3c7; color:#92400e; padding:2px 7px; border-radius:5px; font-size:11px; font-weight:bold;">⏳ ${dep}</span>`;
+                return r.tipo === "APROBADO"
+                    ? `<span style="background:#dcfce7; color:#166534; padding:2px 7px; border-radius:5px; font-size:11px; font-weight:bold;">✅ ${dep}</span>`
+                    : `<span style="background:#fee2e2; color:#991b1b; padding:2px 7px; border-radius:5px; font-size:11px; font-weight:bold;">❌ ${dep}</span>`;
+            }).join(" ");
+
             html += `
                 <div style="background:white; border:1px solid #fecaca; border-radius:8px; padding:14px; margin-top:10px;">
                     <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;">
-                        <div>
+                        <div style="flex:1; min-width:260px;">
                             <strong style="color:#991b1b; font-size:15px;">${o.Folio_OM} — ${o.Cliente} (${o.Proyecto_Descripcion})</strong>
-                            <div style="margin-top:4px; font-size:13px; color:#1e293b;"><strong>Cambio solicitado:</strong> ${eco.motivo}</div>
-                        </div>
-                        <div style="display:flex; gap:8px;">
-                            <button type="button" class="btn btn-verde" onclick="responderEcoDepto('${o.Folio_OM}', '${departamentoClave}', '${usuarioNombre}', true)">✅ Aprobar</button>
-                            <button type="button" class="btn btn-rojo" onclick="responderEcoDepto('${o.Folio_OM}', '${departamentoClave}', '${usuarioNombre}', false)">❌ Rechazar</button>
+                            <span style="margin-left:8px; background:#e2e8f0; color:#1e293b; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:bold;">Inició: ${origenTxt}</span>
+                            <div style="margin-top:5px; font-size:13px; color:#1e293b;"><strong>Cambio solicitado:</strong> ${eco.motivo}</div>
+                            <div style="margin-top:6px;">Firmas requeridas: ${firmasHtml}</div>
                         </div>
                     </div>
+
+                    <div style="margin-top:12px; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+                        <label style="display:block; font-size:11.5px; font-weight:bold; color:#334155; margin-bottom:4px;">1. Estado físico actual en ${departamentoClave}:</label>
+                        <select id="fisicoEco_${o.Folio_OM}" style="width:100%; padding:7px; border:1px solid #cbd5e1; border-radius:6px; font-size:12.5px; margin-bottom:8px;">
+                            ${opcionesFisicas}
+                        </select>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-verde" onclick="responderEcoDepto('${o.Folio_OM}', '${departamentoClave}', '${usuarioNombre}', true)">✅ Viable / Aceptar Cambio</button>
+                            <button type="button" class="btn btn-rojo" onclick="responderEcoDepto('${o.Folio_OM}', '${departamentoClave}', '${usuarioNombre}', false)">❌ Objeción / Impacto Crítico</button>
+                        </div>
+                    </div>
+
                     <div style="margin-top:10px;">
                         ${formatearChatBurbujas((eco.chat || []).join("\n"))}
                         <div style="display:flex; gap:8px; margin-top:8px;">
-                            <input type="text" id="msgEco_${o.Folio_OM}" placeholder="Escribir duda para Ventas..." style="flex:1; padding:7px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+                            <input type="text" id="msgEco_${o.Folio_OM}" placeholder="Escribir duda directa a ${eco.origen || 'Ventas'}..." style="flex:1; padding:7px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
                             <button type="button" class="btn" onclick="enviarMensajeChatEco('${o.Folio_OM}', '${departamentoClave}', '${usuarioNombre}')">❓ Enviar Duda</button>
                         </div>
                     </div>
@@ -564,12 +654,25 @@ function mostrarBannerEcoGlobal(ordenes, departamentoClave, usuarioNombre, callb
 }
 
 async function responderEcoDepto(folioOM, depto, usuario, aprobado) {
-    const mensaje = prompt(aprobado ? `✅ APROBAR ECO en ${folioOM} (Comentario opcional):` : `❌ RECHAZAR ECO en ${folioOM} (Motivo obligatorio):`);
+    const selFis = document.getElementById(`fisicoEco_${folioOM}`);
+    const estadoFisico = selFis ? selFis.value : "";
+    const mensaje = prompt(aprobado
+        ? `✅ VIABLE / ACEPTAR CAMBIO en ${folioOM}\nEstado reportado: ${estadoFisico}\n\nComentario adicional (opcional):`
+        : `❌ MARCAR OBJECIÓN en ${folioOM}\nEstado reportado: ${estadoFisico}\n\nExplica el impacto crítico obligatorio (ej. ya van 8 piezas terminadas o material ya pagado):`);
     if (mensaje === null) return;
-    if (!aprobado && mensaje.trim() === "") return alert("⚠️ Debes escribir el motivo.");
+    if (!aprobado && mensaje.trim() === "") return alert("⚠️ Debes explicar el motivo de la objeción.");
+
     await fetch(API_URL, {
         method: "POST",
-        body: JSON.stringify({ accion: "responder_eco_departamento", folioOM, departamento: depto, usuario, aprobado, mensaje: mensaje.trim() })
+        body: JSON.stringify({
+            accion: "responder_eco_departamento",
+            folioOM,
+            departamento: depto,
+            usuario,
+            aprobado,
+            estadoFisico,
+            mensaje: mensaje.trim()
+        })
     });
     if (typeof window._recargarTrasEco === "function") await window._recargarTrasEco();
 }

@@ -10,6 +10,17 @@ function cambiarTabProd(tab) {
     document.getElementById("tabBtnKpis").classList.toggle("activo", tab === "kpis");
 }
 
+function obtenerEstadoCambioOM(folioOM) {
+    if (!dataTallerProd || !Array.isArray(dataTallerProd.ordenes)) return "";
+    const om = dataTallerProd.ordenes.find(o => String(o.Folio_OM || "").trim() === String(folioOM || "").trim());
+    if (!om) return "";
+    const est = String(om.Estado_General || "").trim();
+    if (est.includes("EVALUANDO") || est.includes("DETENIDA") || est.includes("EDICIÓN ING") || est.includes("OBJECIÓN")) {
+        return est;
+    }
+    return "";
+}
+
 // =========================================================================
 // LISTENER GLOBAL DE ESCÁNER USB (NO REQUIERE ENFOCAR CURSOR)
 // REGLA: SOLO INICIA (si está En Cola) O ABRE CIERRE (si está En Curso)
@@ -54,6 +65,12 @@ async function procesarLecturaPistolaOT(codigoLeido) {
 
     if (!ot) {
         fb.innerHTML = `<span style="color:#fca5a5; font-weight:bold;">❌ Código "${codigoLeido}" no encontrado en Órdenes de Trabajo.</span>`;
+        return;
+    }
+
+    const bloqueoCambio = obtenerEstadoCambioOM(ot.Folio_OM);
+    if (bloqueoCambio && ot.Estado_OT !== "En Curso") {
+        fb.innerHTML = `<span style="color:#fca5a5; font-weight:bold;">🛑 ${ot.ID_OT} (${ot.Folio_OM}) detenida: ${bloqueoCambio}.</span>`;
         return;
     }
 
@@ -184,15 +201,17 @@ function renderizarColaOT() {
         const atrasado = segActivos > (estMin * 60) && est !== "Terminada";
         const atrasoMin = atrasado ? Math.floor((segActivos - estMin * 60) / 60) : 0;
 
-        // SOLO MOSTRAR BOTÓN DE RESCATE SI HAY ARCHIVO DE RESCATE LIBERADO EN ESTA OT
         const tieneRescate = Boolean(ot.Archivo_Rescate_URL && String(ot.Archivo_Rescate_URL).trim() !== "");
         const tieneReporteRechazo = Boolean(ot.Reporte_Rechazo_JSON && String(ot.Reporte_Rechazo_JSON).trim() !== "");
 
         const bloqueoPrevio = est !== "Terminada" ? pasoAnteriorPendiente(ot, todasOts) : null;
+        const bloqueoCambioOM = est !== "Terminada" ? obtenerEstadoCambioOM(ot.Folio_OM) : "";
 
         let controles = "";
         if (est === "En Cola" || est === "Pausada") {
-            if (bloqueoPrevio) {
+            if (bloqueoCambioOM) {
+                controles = `<span class="badge" style="background:#fee2e2; color:#991b1b; border:1px solid #fecaca;">🛑 ${bloqueoCambioOM}</span>`;
+            } else if (bloqueoPrevio) {
                 controles = `<span class="badge" style="background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1;">🔒 Esperando Paso ${bloqueoPrevio.Numero_Paso} (${bloqueoPrevio.ID_OT})</span>`;
             } else {
                 controles = `
@@ -207,6 +226,9 @@ function renderizarColaOT() {
                 <button class="btn btn-verde" onclick="abrirModalCerrar('${ot.ID_OT}')">⏹️ Terminar</button>
                 <button class="btn btn-rojo" onclick="abrirModalUrgenteProd('${ot.ID_OT}')">🚨 Paro Máquina</button>
             `;
+            if (bloqueoCambioOM) {
+                controles += `<div style="font-size:11px; color:#dc2626; font-weight:bold; margin-top:4px;">🛑 ${bloqueoCambioOM}</div>`;
+            }
         } else {
             const efic = segActivos > 0 ? Math.round(((estMin * 60) / segActivos) * 100) : 100;
             controles = `
@@ -223,7 +245,7 @@ function renderizarColaOT() {
         }
 
         tbody.innerHTML += `
-            <tr style="${atrasado ? 'background:#fef2f2;' : ''}">
+            <tr style="${(atrasado || bloqueoCambioOM) ? 'background:#fef2f2;' : ''}">
                 <td><strong>${ot.ID_OT}</strong><br><small>${ot.Folio_OM}</small></td>
                 <td><span class="badge ${badgePrio}">${prio}</span></td>
                 <td><strong>Paso ${ot.Numero_Paso}</strong> (${ot.Tipo_Operacion})<br><small>${ot.Pieza}</small></td>
@@ -365,6 +387,12 @@ async function confirmarUrgenteDesdeProd() {
 
 async function iniciarOReanudarOT(idOT, desdeEscaner = false) {
     const ot = dataTallerProd.ordenes_trabajo.find(x => x.ID_OT === idOT);
+    const bloqueoCambio = obtenerEstadoCambioOM(ot.Folio_OM);
+    if (bloqueoCambio) {
+        alert(`🛑 No se puede iniciar ${ot.ID_OT} porque la orden ${ot.Folio_OM} está detenida: ${bloqueoCambio}.`);
+        return;
+    }
+
     let operario = ot.Operario_Asignado;
     if (!operario || operario === "Por Asignar") {
         if (desdeEscaner) {

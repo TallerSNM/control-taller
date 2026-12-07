@@ -43,7 +43,7 @@
         }
 
         .contenedor {
-            max-width: 1220px;
+            max-width: 1240px;
             margin: 25px auto;
             padding: 0 20px;
         }
@@ -67,6 +67,7 @@
             padding: 10px;
             text-align: left;
             border-bottom: 1px solid #e2e8f0;
+            vertical-align: top;
         }
 
         th {
@@ -75,7 +76,7 @@
         }
 
         .btn {
-            padding: 8px 13px;
+            padding: 7px 12px;
             border: none;
             border-radius: 6px;
             cursor: pointer;
@@ -110,11 +111,16 @@
             background: #0d9488;
         }
 
+        .btn-morado {
+            background: #7c3aed;
+        }
+
         .badge {
             padding: 4px 8px;
             border-radius: 6px;
             font-weight: 600;
             font-size: 12px;
+            display: inline-block;
         }
 
         .bg-rev {
@@ -137,6 +143,16 @@
             color: #115e59;
         }
 
+        .bg-ok {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .bg-bloq {
+            background: #ffedd5;
+            color: #9a3412;
+        }
+
         .seccion-titulo {
             background: #f3e8ff;
             padding: 10px 14px;
@@ -146,11 +162,41 @@
             color: #3b0764;
         }
 
-        input {
+        .grid-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 10px;
+            margin-top: 8px;
+            margin-bottom: 10px;
+            background: #faf5ff;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #e9d5ff;
+        }
+
+        input, select {
             width: 100%;
-            padding: 9px;
+            padding: 8px;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
+            font-size: 13px;
+            background: white;
+        }
+
+        label {
+            display: block;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 4px;
+        }
+
+        .caja-chat-om {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            padding: 14px;
+            border-radius: 8px;
+            margin-bottom: 15px;
         }
 
         .modal-overlay {
@@ -169,7 +215,7 @@
         .modal-ventana {
             background: white;
             width: 100%;
-            max-width: 1120px;
+            max-width: 1140px;
             border-radius: 14px;
             box-shadow: 0 25px 50px rgba(0,0,0,0.35);
             overflow: hidden;
@@ -193,7 +239,7 @@
 <body>
 
     <div class="navbar">
-        <h2>📐 Ingeniería — Revisión Técnica y Gestión de Cambios</h2>
+        <h2>📐 Ingeniería — Revisión Técnica, Control de Órdenes y Chat</h2>
         <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
     </div>
 
@@ -223,19 +269,34 @@
             </div>
         </div>
 
-        <!-- 3. STOP ORDER -->
-        <div class="card">
-            <h3 style="margin-top:0;">3. Control de Cambios en Requisiciones Activas (Stop Order a Compras)</h3>
+        <!-- 3. CONTROL DE CAMBIOS SOBRE ORDEN DE MAQUINADO COMPLETA (OM) -->
+        <div class="card" style="border-left: 5px solid #7c3aed;">
+            <h3 style="margin-top:0; color:#5b21b6;">3. Control de Cambios en Órdenes de Maquinado Activas (Detener / Corregir Paquete Completo OM)</h3>
+            <p style="font-size:12.5px; color:#475569; margin-top:-6px;">
+                Desde aquí puedes abrir cualquier Orden de Maquinado activa en Planeación, Compras o Producción para <strong>detenerla/notificar</strong> y modificar sus <strong>requisiciones de material, programas/pasos CAM o diseño PDM</strong>.
+            </p>
             <div style="overflow-x:auto;">
                 <table>
-                    <thead><tr><th>ID Req</th><th>Orden (OM)</th><th>Material</th><th>Medidas</th><th>Cant.</th><th>Estado Actual</th><th>Acción Ingeniería</th></tr></thead>
-                    <tbody id="tablaReqsActivasIng"><tr><td colspan="7">⏳ Cargando...</td></tr></tbody>
+                    <thead>
+                        <tr>
+                            <th>Folio OM</th>
+                            <th>Cliente</th>
+                            <th>Proyecto / Pieza</th>
+                            <th>Cant.</th>
+                            <th>Entrega</th>
+                            <th>Estado Actual en Taller</th>
+                            <th>Acción Ingeniería</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaOrdenesActivasIng">
+                        <tr><td colspan="7">⏳ Cargando órdenes activas...</td></tr>
+                    </tbody>
                 </table>
             </div>
         </div>
     </div>
 
-    <!-- MODAL RESOLVER DUDA -->
+    <!-- MODAL RESOLVER DUDA DE COMPRAS -->
     <div id="modalResolverDuda" class="modal-overlay">
         <div class="modal-ventana" style="max-width:720px;">
             <div class="modal-header" style="background:#991b1b;">
@@ -243,12 +304,12 @@
                 <button type="button" class="btn btn-gris" onclick="document.getElementById('modalResolverDuda').style.display='none'">✖ Cerrar</button>
             </div>
             <div class="modal-body">
-                <div id="historialDudaBox" style="background:#fef2f2; border:1px solid #fecaca; padding:12px; border-radius:8px; font-size:13px; margin-bottom:14px; white-space:pre-wrap;"></div>
-                <form id="formResolverDuda" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
-                    <div><label style="font-size:12px; font-weight:bold;">Material Corregido *</label><input type="text" id="dudaMat" required></div>
-                    <div><label style="font-size:12px; font-weight:bold;">Medidas Bruto Corregidas *</label><input type="text" id="dudaMed" required></div>
-                    <div><label style="font-size:12px; font-weight:bold;">Cantidad Corregida *</label><input type="number" id="dudaCant" min="1" required></div>
-                    <div style="grid-column: 1 / -1;"><label style="font-size:12px; font-weight:bold;">Respuesta / Aclaración para Compras *</label><input type="text" id="dudaRespuesta" required></div>
+                <div id="historialDudaBox" style="margin-bottom:14px;"></div>
+                <form id="formResolverDuda" class="grid-form" style="background:#fff; border:none; padding:0;">
+                    <div><label>Material Corregido *</label><input type="text" id="dudaMat" required></div>
+                    <div><label>Medidas Bruto Corregidas *</label><input type="text" id="dudaMed" required></div>
+                    <div><label>Cantidad Corregida *</label><input type="number" id="dudaCant" min="1" required></div>
+                    <div style="grid-column: 1 / -1;"><label>Respuesta / Aclaración para Compras *</label><input type="text" id="dudaRespuesta" required></div>
                     <div style="grid-column: 1 / -1; display:flex; gap:10px; margin-top:8px;">
                         <button type="submit" id="btnGuardarDudaIng" class="btn btn-verde">✅ Guardar Corrección y Reenviar a Compras</button>
                         <button type="button" class="btn btn-gris" onclick="document.getElementById('modalResolverDuda').style.display='none'">Cancelar</button>
@@ -258,30 +319,95 @@
         </div>
     </div>
 
-    <!-- MODAL AUDITORÍA -->
+    <!-- MODAL AUDITORÍA / CONTROL COMPLETO DE ORDEN DE MAQUINADO -->
     <div id="modalAuditoria" class="modal-overlay">
         <div class="modal-ventana">
             <div class="modal-header">
-                <h3 id="tituloAuditoria" style="margin:0;">Auditoría Técnica</h3>
+                <h3 id="tituloAuditoria" style="margin:0;">Auditoría y Control Técnico de Orden</h3>
                 <button type="button" class="btn btn-gris" onclick="cerrarModalAuditoria()">✖ Cerrar</button>
             </div>
             <div class="modal-body">
+                <!-- CONTROL DE DETENCIÓN DE ORDEN ACTIVA (CUANDO YA FUE APROBADA PREVIAMENTE) -->
+                <div id="panelStopOrdenIng" style="display:none; margin-bottom:15px;"></div>
+
+                <!-- CANAL DE CHAT TÉCNICO CON VENTAS Y CAD/CAM -->
+                <div class="caja-chat-om">
+                    <strong style="color:#1e40af; font-size:13.5px;">💬 Canal de Dudas Técnicas de esta Orden (Ventas ↔ CAD/CAM ↔ Ingeniería)</strong>
+                    <div id="cuerpoChatOmIng" style="margin-top:8px; margin-bottom:8px;"></div>
+                    <div style="display:flex; gap:8px;">
+                        <input type="text" id="txtNuevoMsgChatIng" placeholder="Escribir duda o indicación técnica para Ventas / CAD..." onkeydown="if(event.key==='Enter'){event.preventDefault(); enviarMsgChatOmIng();}">
+                        <button type="button" id="btnEnviarChatIng" class="btn" onclick="enviarMsgChatOmIng()">📨 Enviar</button>
+                    </div>
+                </div>
+
+                <!-- CARPETA PUENTE PDM -->
                 <div id="panelCarpetaPuenteIng" style="background:#f3e8ff; border:1px solid #d8b4fe; padding:14px; border-radius:8px; margin-bottom:15px;"></div>
 
-                <div class="seccion-titulo">1. Requisiciones de Material</div>
-                <table>
-                    <thead><tr><th>ID Req</th><th>Material</th><th>Medidas</th><th>Cantidad</th><th>Comentarios</th></tr></thead>
-                    <tbody id="tbodyAudReq"></tbody>
-                </table>
+                <!-- 1. REQUISICIONES DE MATERIAL -->
+                <div class="seccion-titulo">1. Requisiciones de Material (Agregar / Editar / Eliminar / Stop Order)</div>
+                <form id="formIngReq" class="grid-form">
+                    <input type="hidden" id="ingEditReqId">
+                    <div><label>Material *</label><input type="text" id="ingReqMat" placeholder="Ej. Aluminio 6061" required></div>
+                    <div><label>Medidas Bruto *</label><input type="text" id="ingReqMed" placeholder="Ej. 2.5 x 4 x 10 in" required></div>
+                    <div><label>Cantidad *</label><input type="number" id="ingReqCant" min="1" required></div>
+                    <div><label>Comentarios / Ajuste Ing</label><input type="text" id="ingReqCom" placeholder="Opcional"></div>
+                    <div style="display:flex; align-items:flex-end; gap:6px;">
+                        <button type="submit" id="btnIngGuardarReq" class="btn btn-verde">+ Agregar Material</button>
+                        <button type="button" id="btnIngCancelarReq" class="btn btn-gris" style="display:none;" onclick="cancelarEdicionReqIng()">Cancelar</button>
+                    </div>
+                </form>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead><tr><th>ID Req</th><th>Material</th><th>Medidas</th><th>Cantidad</th><th>Estado</th><th>Comentarios</th><th>Acciones</th></tr></thead>
+                        <tbody id="tbodyAudReq"></tbody>
+                    </table>
+                </div>
 
-                <div class="seccion-titulo">2. Ruta de Fabricación (Material Ligado por Paso)</div>
-                <table>
-                    <thead><tr><th>Tipo</th><th>Pieza</th><th>Paso</th><th>Material Ligado</th><th>Hoja / Plano</th><th>NC</th><th>Tiempo Est.</th><th>Comentarios</th></tr></thead>
-                    <tbody id="tbodyAudCam"></tbody>
-                </table>
+                <!-- 2. RUTA DE FABRICACIÓN Y PROGRAMAS CAM -->
+                <div class="seccion-titulo">2. Ruta de Fabricación y Programas CAM (Agregar / Editar / Eliminar Pasos)</div>
+                <form id="formIngCam" class="grid-form">
+                    <input type="hidden" id="ingEditCamId">
+                    <div>
+                        <label>Tipo de Operación *</label>
+                        <select id="ingCamTipoOp" onchange="actualizarCamposCamIng()">
+                            <option value="CNC">🖥️ Maquinado CNC</option>
+                            <option value="Convencional">⚙️ Convencional</option>
+                            <option value="Manual">🔧 Manual / Banco</option>
+                        </select>
+                    </div>
+                    <div><label>Nombre de Pieza *</label><input type="text" id="ingCamPieza" placeholder="Ej. Base" required></div>
+                    <div><label>Paso # *</label><input type="number" id="ingCamPaso" min="1" required></div>
+                    <div>
+                        <label>Material Ligado</label>
+                        <select id="ingCamReqMatSelect">
+                            <option value="">-- Usa pieza del paso anterior --</option>
+                        </select>
+                    </div>
+                    <div><label>Tiempo Est. (min) *</label><input type="number" id="ingCamTiempo" min="1" required></div>
+                    <div id="boxIngArchivoHoja">
+                        <label id="lblIngArchivoHoja">Hoja de Taller (HTML/PDF)</label>
+                        <input type="file" id="ingCamFileHtml" accept=".html,.htm,.pdf">
+                    </div>
+                    <div id="boxIngArchivoNc">
+                        <label>Programa NC</label>
+                        <input type="file" id="ingCamFileNc" accept=".nc,.txt,.tap,.cnc,.gcode">
+                    </div>
+                    <div style="grid-column: 1 / -1;"><label>Comentarios / Setup</label><input type="text" id="ingCamCom" placeholder="Indicaciones de proceso..."></div>
+                    <div style="display:flex; align-items:flex-end; gap:6px;">
+                        <button type="submit" id="btnIngGuardarCam" class="btn btn-verde">+ Agregar Paso</button>
+                        <button type="button" id="btnIngCancelarCam" class="btn btn-gris" style="display:none;" onclick="cancelarEdicionCamIng()">Cancelar</button>
+                    </div>
+                </form>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead><tr><th>Tipo</th><th>Pieza</th><th>Paso</th><th>Material Ligado</th><th>Hoja / Plano</th><th>NC</th><th>Tiempo Est.</th><th>Comentarios</th><th>Acciones</th></tr></thead>
+                        <tbody id="tbodyAudCam"></tbody>
+                    </table>
+                </div>
 
-                <div style="margin-top:25px; padding-top:15px; border-top:2px solid #e2e8f0;">
-                    <label style="font-weight:bold; font-size:13px; display:block; margin-bottom:6px;">Observaciones (Obligatorio solo si rechazas):</label>
+                <!-- 3. DICTAMEN DE APROBACIÓN INICIAL (SOLO CUANDO VIENE DE CAD) -->
+                <div id="zonaDictamenInicialIng" style="margin-top:25px; padding-top:15px; border-top:2px solid #e2e8f0;">
+                    <label style="font-weight:bold; font-size:13px; display:block; margin-bottom:6px;">Observaciones (Obligatorio solo si rechazas a CAD):</label>
                     <input type="text" id="obsRechazo" placeholder="Ej. Falta barrenado M8 en cara B...">
                     <div style="margin-top:15px; display:flex; gap:12px;">
                         <button type="button" id="btnAprobar" class="btn btn-verde" style="padding:12px 20px; font-size:14px;" onclick="aprobarPaquete()">✅ Aprobar y Liberar a Planeación</button>
