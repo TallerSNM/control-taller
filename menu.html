@@ -183,6 +183,7 @@
         }
 
         function cerrarSesionTaller() {
+            reportarDesconexionChat(usr.nombre);
             registrarEventoSesionSilencioso(usr.nombre, "CIERRE_SESION_MANUAL");
             sessionStorage.clear();
             window.location.replace("index.html");
@@ -203,10 +204,18 @@
             {
                 claves: ["Ventas"],
                 titulo: "Ventas y Órdenes (OM)",
-                desc: "Alta de órdenes de maquinado, cotización de horas, chat técnico y solicitudes ECO.",
+                desc: "Alta de órdenes de maquinado, tiempos por pieza, levantamiento, chat técnico y solicitudes ECO.",
                 icono: "📋",
                 color: "#2563eb",
                 archivo: "ventas.html"
+            },
+            {
+                claves: ["Tickets CAD"],
+                titulo: "Tickets Directos a CAD / CAM",
+                desc: "Solicitudes internas directas de diseño, herramentales, mordazas o planos sin pasar por Ventas.",
+                icono: "🎫",
+                color: "#0891b2",
+                archivo: "tickets_cad.html"
             },
             {
                 claves: ["CAD"],
@@ -262,7 +271,7 @@
                 desc: "Pantalla general de estado en tiempo real de todas las órdenes, máquinas y avances del taller.",
                 icono: "📺",
                 color: "#0284c7",
-                archivo: "monitor.html"
+                archivo: "pulso_taller.html"
             },
             {
                 claves: ["Auditoria", "Direccion", "Gerencia", "Logs", "Admin"],
@@ -286,14 +295,14 @@
             }
 
             grid.innerHTML += `
-                    <div class="modulo-card" style="border-top-color: ${m.color};" onclick="irAModulo('${m.archivo}')">
-                        <div>
-                            <div class="icono-mod">${m.icono}</div>
-                            <h3>${m.titulo}</h3>
-                            <p>${m.desc}</p>
+                        <div class="modulo-card" style="border-top-color: ${m.color};" onclick="irAModulo('${m.archivo}')">
+                            <div>
+                                <div class="icono-mod">${m.icono}</div>
+                                <h3>${m.titulo}</h3>
+                                <p>${m.desc}</p>
+                            </div>
                         </div>
-                    </div>
-                `;
+                    `;
         });
     </script>
 </body>

@@ -81,6 +81,13 @@
             background: white;
         }
 
+        .sub-calc-min {
+            font-size: 11px;
+            color: #2563eb;
+            font-weight: 600;
+            margin-top: 3px;
+        }
+
         .btn {
             padding: 8px 13px;
             border: none;
@@ -91,6 +98,11 @@
             background: #2563eb;
             font-size: 12px;
         }
+
+            .btn:disabled {
+                background: #94a3b8;
+                cursor: not-allowed;
+            }
 
         .btn-verde {
             background: #16a34a;
@@ -223,27 +235,38 @@
                     </div>
                     <div>
                         <label>Cantidad de Piezas *</label>
-                        <input type="number" id="omCantidad" min="1" value="1" required>
+                        <input type="number" id="omCantidad" min="1" value="1" required oninput="actualizarVistaPreviaTiempos()">
                     </div>
                     <div>
                         <label>Fecha Entrega Compromiso *</label>
                         <input type="date" id="omFechaEntrega" required>
                     </div>
                     <div>
-                        <label>Horas CNC Cotizadas</label>
-                        <input type="number" id="omHorasCnc" min="0" step="0.5" value="0">
+                        <label>Minutos CNC por Pieza</label>
+                        <input type="number" id="omMinCnc" min="0" step="1" value="0" oninput="actualizarVistaPreviaTiempos()">
+                        <div class="sub-calc-min" id="prevCncTotal">Total lote: 0 min (0.00 hrs)</div>
                     </div>
                     <div>
-                        <label>Horas Convencional Cotizadas</label>
-                        <input type="number" id="omHorasConv" min="0" step="0.5" value="0">
+                        <label>Minutos Convencional por Pieza</label>
+                        <input type="number" id="omMinConv" min="0" step="1" value="0" oninput="actualizarVistaPreviaTiempos()">
+                        <div class="sub-calc-min" id="prevConvTotal">Total lote: 0 min (0.00 hrs)</div>
                     </div>
                     <div>
-                        <label>Horas Manual / Banco Cotizadas</label>
-                        <input type="number" id="omHorasManual" min="0" step="0.5" value="0">
+                        <label>Minutos Manual / Banco por Pieza</label>
+                        <input type="number" id="omMinManual" min="0" step="1" value="0" oninput="actualizarVistaPreviaTiempos()">
+                        <div class="sub-calc-min" id="prevManTotal">Total lote: 0 min (0.00 hrs)</div>
                     </div>
                     <div style="display:flex; align-items:center; gap:8px; padding-top:18px;">
                         <input type="checkbox" id="omMatCliente" style="width:auto; transform:scale(1.2);">
                         <label for="omMatCliente" style="margin:0; color:#15803d;">📦 Material en bruto lo entrega el Cliente</label>
+                    </div>
+                    <div>
+                        <label>Descripción Breve del Material / Materiales</label>
+                        <input type="text" id="omMaterialDesc" placeholder="Ej. Aluminio 6061, Acero 4140, tornillería M8...">
+                    </div>
+                    <div>
+                        <label>📸 Archivos de Levantamiento (Fotos, Planos, PDF)</label>
+                        <input type="file" id="omArchivosLevantamiento" multiple accept=".jpg,.jpeg,.png,.pdf,.dwg,.dxf,.step,.stp,.iges,.igs,.zip,.doc,.docx,.xls,.xlsx">
                     </div>
                     <div style="grid-column: 1 / -1;">
                         <label>Notas / Especificaciones Comerciales (Opcional)</label>
@@ -264,7 +287,7 @@
                             <th>Cliente</th>
                             <th>Proyecto / Pieza</th>
                             <th>Cant.</th>
-                            <th>Banco Horas</th>
+                            <th>Tiempo Cotizado</th>
                             <th>Entrega</th>
                             <th>Estado Actual</th>
                             <th>Avance / Entregadas</th>

@@ -48,6 +48,9 @@ function abrirModalNuevoDiseno(desdeModalOM = false) {
         if (omObj) {
             clienteSugerido = omObj.Cliente || "";
             document.getElementById("pdmProyecto").value = omObj.Proyecto_Descripcion || "";
+            if (omObj.Material_Sugerido_Ventas) {
+                document.getElementById("pdmNotas").value = `Mat. Ventas: ${omObj.Material_Sugerido_Ventas}`;
+            }
         }
     }
     document.getElementById("pdmCliente").innerHTML = generarOpcionesClientes(dataTallerCache, clienteSugerido);
@@ -77,9 +80,9 @@ document.getElementById("formNuevoDiseno").addEventListener("submit", async func
             await cargarTodoCAD(true);
             if (abrirDesdeModalOM && ticketActivo) {
                 llenarSelectDisenos("selDisenoParaTicketOM", data.folioDiseno);
-                await vincularDisenoATicketOM();
+                await vincularDisenoATicketOM(true);
             }
-            alert(`✅ Diseño creado y vinculado con éxito:\nFolio PDM: ${data.folioDiseno}`);
+            alert(`✅ Diseño creado y vinculado con éxito:\nFolio PDM: ${data.folioDiseno}\n\n📁 La información y fotos de levantamiento de Ventas se guardaron automáticamente dentro de la subcarpeta OTROS.`);
         } else {
             alert("❌ Error: " + data.error);
         }
@@ -93,7 +96,7 @@ async function abrirDisenoEnPuente(folioDiseno) {
     if (!window.showDirectoryPicker) {
         return alert("⚠️ Usa Google Chrome o Microsoft Edge para conectar con C:\\CarpetaPuente.");
     }
-    alert(`📂 En la siguiente ventana selecciona tu carpeta local:\n\nC:\\CarpetaPuente\n\nSe bloqueará "${folioDiseno}" a tu nombre y se descargarán sus 4 subcarpetas.`);
+    alert(`📂 En la siguiente ventana selecciona tu carpeta local:\n\nC:\\CarpetaPuente\n\nSe bloqueará "${folioDiseno}" a tu nombre y se descargarán sus 4 subcarpetas (incluyendo OTROS con el levantamiento de Ventas).`);
     let dirPuente;
     try {
         dirPuente = await window.showDirectoryPicker({ mode: "readwrite" });
@@ -298,7 +301,8 @@ function renderizarTicketsOM() {
             ? `<span class="badge bg-pdm">📁 ${t.Folio_Diseno}</span>`
             : `<span style="color:#94a3b8; font-size:11px;">Sin vincular</span>`;
 
-        const notasOm = omObj && omObj.Notas_Ventas ? `<div style="font-size:11px; color:#0369a1; margin-top:3px;">📝 ${omObj.Notas_Ventas}</div>` : "";
+        const matOm = omObj && omObj.Material_Sugerido_Ventas ? `<div style="font-size:11px; color:#0f766e; margin-top:3px;">🧱 Mat. Ventas: ${omObj.Material_Sugerido_Ventas}</div>` : "";
+        const notasOm = omObj && omObj.Notas_Ventas ? `<div style="font-size:11px; color:#0369a1; margin-top:2px;">📝 ${omObj.Notas_Ventas}</div>` : "";
         const numMsgs = omObj && omObj.Chat_Tecnico_OM ? String(omObj.Chat_Tecnico_OM).split(/\r?\n/).filter(Boolean).length : 0;
         const chatTag = numMsgs > 0 ? `<div style="font-size:11px; color:#4f46e5; font-weight:bold; margin-top:2px;">💬 ${numMsgs} msg(s) en Chat Técnico</div>` : "";
         const infoBloq = bloqPor
@@ -314,7 +318,7 @@ function renderizarTicketsOM() {
                 <td><strong>${t.ID_Ticket}</strong></td>
                 <td><strong>${t.Folio_OM}</strong></td>
                 <td><strong>${clienteTxt}</strong></td>
-                <td style="white-space:pre-wrap;">${descTxt}${notasOm}${chatTag}</td>
+                <td style="white-space:pre-wrap;">${descTxt}${matOm}${notasOm}${chatTag}</td>
                 <td><strong style="color:#1e40af;">${cantPiezas}</strong></td>
                 <td>${disBadge}</td>
                 <td>${entregaTxt}</td>
@@ -382,6 +386,7 @@ async function abrirModalGestion(idTicket) {
             <div class="ficha-dato">
                 <span>Proyecto / Descripción de la Pieza</span>
                 <div style="margin-top:4px; font-size:14px; font-weight:600; color:#0f172a; white-space:pre-wrap;">${omObj.Proyecto_Descripcion || obtenerDescTicket(ticketActivo)}</div>
+                ${omObj.Material_Sugerido_Ventas ? `<div style="margin-top:6px; padding:6px 10px; background:#f0fdfa; border:1px solid #99f6e4; border-radius:6px; color:#0f766e; font-size:12.5px;"><strong>🧱 Material / Materiales Sugeridos por Ventas:</strong> ${omObj.Material_Sugerido_Ventas}</div>` : ""}
                 ${omObj.Notas_Ventas ? `<div style="margin-top:6px; padding:6px 10px; background:#e0f2fe; border-radius:6px; color:#075985; font-size:12.5px;"><strong>📝 Notas de Ventas:</strong> ${omObj.Notas_Ventas}</div>` : ""}
             </div>
         `;
@@ -389,7 +394,6 @@ async function abrirModalGestion(idTicket) {
         ficha.innerHTML = `<strong>Descripción del Trabajo:</strong> ${obtenerDescTicket(ticketActivo)}`;
     }
 
-    // Chat Técnico de la Orden
     document.getElementById("cuerpoChatOmCad").innerHTML = formatearChatBurbujas(omObj ? omObj.Chat_Tecnico_OM : "");
     document.getElementById("txtNuevoMsgChatCad").value = "";
 
@@ -446,10 +450,10 @@ function cerrarModalTrabajo() {
     document.getElementById("modalTrabajo").style.display = "none";
 }
 
-async function vincularDisenoATicketOM() {
+async function vincularDisenoATicketOM(silenciosoAlerta = false) {
     if (!ticketActivo) return;
     const folioDis = document.getElementById("selDisenoParaTicketOM").value;
-    await fetch(API_URL, {
+    const res = await fetch(API_URL, {
         method: "POST",
         body: JSON.stringify({
             accion: "vincular_diseno_ticket",
@@ -459,9 +463,17 @@ async function vincularDisenoATicketOM() {
             usuario: usuarioActual
         })
     });
+    const data = await res.json();
     ticketActivo.Folio_Diseno = folioDis;
     await cargarTodoCAD(true);
     cargarDetalleDisenoVinculadoOM(folioDis);
+
+    if (!silenciosoAlerta && folioDis) {
+        const extra = data && data.archivosCopiados > 0
+            ? `\n\n📁 Se copiaron ${data.archivosCopiados} archivo(s) del levantamiento de Ventas a la subcarpeta OTROS de ${folioDis}.`
+            : `\n\n📁 La nota de levantamiento de Ventas quedó guardada en la subcarpeta OTROS de ${folioDis}.`;
+        alert(`✅ Diseño ${folioDis} vinculado correctamente.${extra}`);
+    }
 }
 
 async function cargarDetalleDisenoVinculadoOM(folioDis) {
@@ -474,7 +486,7 @@ async function cargarDetalleDisenoVinculadoOM(folioDis) {
     selNc.style.display = "none";
 
     if (!folioDis) {
-        box.innerHTML = `<span style="font-size:12px; color:#64748b;">ℹ️ Sin diseño maestro vinculado todavía.</span>`;
+        box.innerHTML = `<span style="font-size:12px; color:#64748b;">ℹ️ Sin diseño maestro vinculado todavía. Al crear o vincular un diseño, el levantamiento de Ventas se copiará automáticamente a su subcarpeta <strong>OTROS</strong>.</span>`;
         return;
     }
 
@@ -810,7 +822,7 @@ async function cargarArchivosDrive() {
         if (lista.length === 0) {
             div.innerHTML = "📂 Sin archivos adicionales subidos directo a la orden.";
         } else {
-            div.innerHTML = "<strong>Archivos adjuntos en la orden:</strong><br>" + lista.map(a =>
+            div.innerHTML = "<strong>Archivos adjuntos en la orden (incluye Levantamiento de Ventas):</strong><br>" + lista.map(a =>
                 `<button type="button" class="btn" style="margin:4px 6px 0 0; padding:4px 10px; font-size:11px;" onclick="abrirVisorArchivo('${a.id}', '${a.nombre}')">👁️ ${a.nombre} (${a.carpeta})</button>`
             ).join("");
         }
