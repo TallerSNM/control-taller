@@ -245,15 +245,15 @@
 
     <div class="contenedor">
         <div class="tabs">
-            <button class="tab-btn activo" onclick="abrirTab('tabFresado', this)">⚙️ 1. Fresado (Milling)</button>
+            <button class="tab-btn activo" onclick="abrirTab('tabFresado', this)">⚙️ 1. Fresado y Barrenado (Milling / Drilling)</button>
             <button class="tab-btn" onclick="abrirTab('tabTorneado', this)">🔄 2. Torneado y Roscado (Turning)</button>
             <button class="tab-btn" onclick="abrirTab('tabMachuelos', this)">🔩 3. Brocas para Machuelos y Tubos</button>
             <button class="tab-btn" onclick="abrirTab('tabEquiv', this)">📏 4. Equivalencias Decimales (Todas las Brocas)</button>
         </div>
 
-        <!-- TAB 1: FRESADO -->
+        <!-- TAB 1: FRESADO Y BARRENADO -->
         <div id="tabFresado" class="card tab-panel">
-            <h3 style="margin-top:0; color:#1e40af;">Parámetros de Corte — Fresado (Milling)</h3>
+            <h3 style="margin-top:0; color:#1e40af;">Parámetros de Corte — Fresado y Barrenado (Milling / Drilling)</h3>
 
             <div class="grid-inputs">
                 <div>
@@ -270,7 +270,19 @@
                     </select>
                 </div>
                 <div>
-                    <label>N° Dientes / Filos (Z)</label>
+                    <label>Tipo de Herramienta</label>
+                    <select id="fresTipo" onchange="alCambiarTipoHerramientaFresado()">
+                        <option value="flat" selected>Flat Endmill</option>
+                        <option value="ball">Ball Nose (Bola)</option>
+                        <option value="bull">Bull Nose (Radio esquina)</option>
+                        <option value="face">Face Mill (Planeador)</option>
+                        <option value="chamfer">Chaflán / Avellanador</option>
+                        <option value="drill">Broca (Drill / Barrenado)</option>
+                        <option value="spot">Broca de Centros / Puntear (Spot)</option>
+                    </select>
+                </div>
+                <div>
+                    <label id="lblFresZ">N° Dientes / Filos (Z)</label>
                     <input type="number" id="fresZ" min="1" max="12" value="4" oninput="calcularFresado()">
                 </div>
                 <div>
@@ -282,23 +294,13 @@
                     <input type="number" id="fresMmConv" step="0.01" placeholder="Ej. 12.7 mm" oninput="convertirMmAPulgFresado()">
                 </div>
                 <div>
-                    <label>Tipo de Herramienta</label>
-                    <select id="fresTipo" onchange="calcularFresado()">
-                        <option value="flat" selected>Flat Endmill</option>
-                        <option value="ball">Ball Nose (Bola)</option>
-                        <option value="bull">Bull Nose (Radio esquina)</option>
-                        <option value="face">Face Mill (Planeador)</option>
-                        <option value="chamfer">Chaflán / Avellanador</option>
-                    </select>
-                </div>
-                <div>
                     <label>Material Herramienta</label>
                     <select id="fresMatHta" onchange="calcularFresado()">
                         <option value="carburo" selected>Carburo</option>
                         <option value="hss">HSS / Cobalto</option>
                     </select>
                 </div>
-                <div>
+                <div id="boxFresEstrategia">
                     <label>Estrategia de Mecanizado</label>
                     <select id="fresEstrategia" onchange="calcularFresado()">
                         <option value="adaptative" selected>Adaptative HSM</option>
@@ -316,7 +318,7 @@
                     <input type="number" id="fresMaxF" min="1" value="80" oninput="calcularFresado()">
                 </div>
                 <div>
-                    <label>⚡ Factor / Override (%)</label>
+                    <label>⚡ Factor / Override (% Real)</label>
                     <select id="fresFactor" class="select-factor" onchange="calcularFresado()">
                         <option value="1" selected>100% (Nominal)</option>
                         <option value="0.75">75% (Conservador)</option>
@@ -338,32 +340,32 @@
                     <div class="kpi-sub" id="resRpmSub">rev/min</div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-titulo">AVANCE DE CORTE (F)</div>
+                    <div class="kpi-titulo" id="titResF">AVANCE DE CORTE (F)</div>
                     <div class="kpi-valor" id="resF">80.00</div>
                     <div class="kpi-sub" id="resFSub">ipm</div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-titulo">AVANCE PLUNGE</div>
+                    <div class="kpi-titulo" id="titResPlunge">AVANCE PLUNGE</div>
                     <div class="kpi-valor" id="resPlunge">64.00</div>
-                    <div class="kpi-sub">ipm</div>
+                    <div class="kpi-sub" id="subResPlunge">ipm</div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-titulo">PROFUNDIDAD AXIAL (AP)</div>
+                    <div class="kpi-titulo" id="titResAp">PROFUNDIDAD AXIAL (AP)</div>
                     <div class="kpi-valor" id="resAp">1.0000"</div>
                     <div class="kpi-sub" id="resApMm">25.40 mm</div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-titulo">PASO LATERAL (AE)</div>
+                    <div class="kpi-titulo" id="titResAe">PASO LATERAL (AE)</div>
                     <div class="kpi-valor" id="resAe">0.1000"</div>
                     <div class="kpi-sub" id="resAeMm">2.54 mm</div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-titulo">PECK DRILLING</div>
+                    <div class="kpi-titulo">PECK DRILLING (Q)</div>
                     <div class="kpi-valor" id="resPeck">0.1250"</div>
-                    <div class="kpi-sub">pulgadas / picoteo</div>
+                    <div class="kpi-sub" id="resPeckSub">pulgadas / picoteo</div>
                 </div>
                 <div class="kpi-card destacado">
-                    <div class="kpi-titulo">AVANCE POR DIENTE (Fz)</div>
+                    <div class="kpi-titulo" id="titResFz">AVANCE POR DIENTE (Fz)</div>
                     <div class="kpi-valor" id="resFz">0.0063"</div>
                     <div class="kpi-sub" id="resFzSub">0.159 mm/diente</div>
                 </div>
@@ -407,7 +409,7 @@
                     <input type="number" id="tornMaxRpm" min="100" value="2500" oninput="calcularTorneado()">
                 </div>
                 <div>
-                    <label>⚡ Factor / Override (%)</label>
+                    <label>⚡ Factor / Override (% Real)</label>
                     <select id="tornFactor" class="select-factor" onchange="calcularTorneado()">
                         <option value="1" selected>100% (Nominal)</option>
                         <option value="0.75">75% (Conservador)</option>
@@ -466,7 +468,7 @@
             </div>
         </div>
 
-        <!-- TAB 4: EQUIVALENCIAS DECIMALES COMPLETAS (FRACCIONAL, MÉTRICO, NUMÉRICO Y ALFABÉTICO) -->
+        <!-- TAB 4: EQUIVALENCIAS DECIMALES COMPLETAS -->
         <div id="tabEquiv" class="card tab-panel" style="display:none;">
             <h3 style="margin-top:0; color:#1e40af;">Equivalentes Decimales — Fraccional, Métrico, Numérico (#80–#1) y Alfabético (A–Z)</h3>
             <div class="filtros-equiv">
@@ -505,14 +507,14 @@
         }
 
         const BASE_FRESADO = {
-            aluminio: { vc: 800, fzBase: 0.0045 },
-            nylamid: { vc: 400, fzBase: 0.0100 },
-            bronce: { vc: 450, fzBase: 0.0040 },
-            acero1018: { vc: 300, fzBase: 0.0030 },
-            acero4140: { vc: 220, fzBase: 0.0024 },
-            aceroD2: { vc: 150, fzBase: 0.0018 },
-            inox304: { vc: 160, fzBase: 0.0020 },
-            titanio: { vc: 110, fzBase: 0.0015 }
+            aluminio: { vc: 800, fzBase: 0.0045, vcDrill: 350, fnDrillBase: 0.0080 },
+            nylamid: { vc: 400, fzBase: 0.0100, vcDrill: 260, fnDrillBase: 0.0100 },
+            bronce: { vc: 450, fzBase: 0.0040, vcDrill: 220, fnDrillBase: 0.0070 },
+            acero1018: { vc: 300, fzBase: 0.0030, vcDrill: 110, fnDrillBase: 0.0055 },
+            acero4140: { vc: 220, fzBase: 0.0024, vcDrill: 85, fnDrillBase: 0.0045 },
+            aceroD2: { vc: 150, fzBase: 0.0018, vcDrill: 60, fnDrillBase: 0.0035 },
+            inox304: { vc: 160, fzBase: 0.0020, vcDrill: 55, fnDrillBase: 0.0035 },
+            titanio: { vc: 110, fzBase: 0.0015, vcDrill: 40, fnDrillBase: 0.0028 }
         };
 
         function convertirMmAPulgFresado() {
@@ -521,6 +523,17 @@
                 document.getElementById("fresDia").value = (mm / 25.4).toFixed(4);
                 calcularFresado();
             }
+        }
+
+        function alCambiarTipoHerramientaFresado() {
+            const tipo = document.getElementById("fresTipo").value;
+            const esBroca = (tipo === "drill" || tipo === "spot");
+            if (esBroca) {
+                document.getElementById("fresZ").value = 2;
+            } else if (Number(document.getElementById("fresZ").value) === 2) {
+                document.getElementById("fresZ").value = 4;
+            }
+            calcularFresado();
         }
 
         function calcularFresado() {
@@ -535,12 +548,96 @@
             const factor = parseFloat(document.getElementById("fresFactor").value || 1);
 
             const base = BASE_FRESADO[matKey] || BASE_FRESADO.acero1018;
-            let vc = base.vc * (matHta === "hss" ? 0.45 : 1.0);
-            if (tipo === "face") vc *= 1.15;
-            if (tipo === "chamfer") vc *= 0.85;
+            const esBroca = (tipo === "drill" || tipo === "spot");
+            const pctTxt = Math.round(factor * 100);
+
+            document.getElementById("boxFresEstrategia").style.opacity = esBroca ? "0.45" : "1";
+            document.getElementById("fresEstrategia").disabled = esBroca;
+            document.getElementById("lblFresZ").textContent = esBroca ? "N° Filos Broca (Z)" : "N° Dientes / Filos (Z)";
+
+            if (esBroca) {
+                // =========================================================
+                // MODO BROCA / BARRENADO (FACTOR SOBRE REAL ANTES DEL TOPE)
+                // =========================================================
+                let vcNominal = base.vcDrill * (matHta === "carburo" ? 2.1 : 1.0);
+                if (tipo === "spot") vcNominal *= 0.85;
+
+                const escalaDia = Math.max(0.25, Math.min(2.0, dia / 0.375));
+                let fnNominal = base.fnDrillBase * escalaDia * (matHta === "carburo" ? 1.15 : 1.0);
+                if (tipo === "spot") fnNominal *= 0.65;
+
+                // 1. Aplicar Factor sobre los parámetros REALES (sin topar todavía)
+                const vcRealFactor = vcNominal * factor;
+                const rpmRealFactor = Math.max(1, Math.round((vcRealFactor * 3.82) / dia));
+                const fnRealFactor = fnNominal * factor;
+                const fRealFactor = rpmRealFactor * fnRealFactor;
+
+                // 2. Aplicar TOPE FÍSICO DE MÁQUINA al final
+                const rpmFinal = Math.min(rpmRealFactor, maxRpm);
+                const topadoRpm = rpmRealFactor > maxRpm;
+
+                const fFinal = Math.min(fRealFactor, maxF);
+                const topadoF = fRealFactor > maxF;
+
+                const fnEfectivo = fFinal / rpmFinal;
+                const fnMm = fnEfectivo * 25.4;
+                const peckQ = tipo === "spot" ? (dia * 0.5) : (dia * 0.75);
+                const maxProfSinGuiar = dia * 4;
+
+                document.getElementById("resVc").textContent = Math.round(vcRealFactor);
+                document.getElementById("resVcSub").textContent = factor < 1
+                    ? `SFM (${pctTxt}% de ${Math.round(vcNominal)})`
+                    : "SFM Barrenado";
+
+                document.getElementById("resRpm").textContent = rpmFinal;
+                document.getElementById("resRpmSub").textContent = topadoRpm
+                    ? `Topado a Max (Real ${pctTxt}%: ${rpmRealFactor})`
+                    : (factor < 1 ? `${pctTxt}% de ${Math.round((vcNominal * 3.82) / dia)} rpm` : "rev/min");
+
+                document.getElementById("titResF").textContent = "AVANCE BARRENADO (F)";
+                document.getElementById("resF").textContent = fFinal.toFixed(2);
+                document.getElementById("resFSub").textContent = topadoF
+                    ? `Topado a Max (Real ${pctTxt}%: ${fRealFactor.toFixed(1)})`
+                    : (factor < 1 ? `ipm (${pctTxt}% real)` : "ipm (G81/G83)");
+
+                document.getElementById("titResPlunge").textContent = "RETRACCIÓN / RAPID";
+                document.getElementById("resPlunge").textContent = (fFinal * 1.5).toFixed(2);
+                document.getElementById("subResPlunge").textContent = "ipm retorno";
+
+                document.getElementById("titResAp").textContent = "PROF. MÁX SIN GUÍA (4xD)";
+                document.getElementById("resAp").textContent = `${maxProfSinGuiar.toFixed(3)}"`;
+                document.getElementById("resApMm").textContent = `${(maxProfSinGuiar * 25.4).toFixed(1)} mm`;
+
+                document.getElementById("titResAe").textContent = "PUNTA BROCA";
+                document.getElementById("resAe").textContent = matHta === "carburo" ? "140°" : "118° / 135°";
+                document.getElementById("resAeMm").textContent = tipo === "spot" ? "90° Spot" : "Ángulo estándar";
+
+                document.getElementById("resPeck").textContent = `${peckQ.toFixed(4)}"`;
+                document.getElementById("resPeckSub").textContent = `${(peckQ * 25.4).toFixed(2)} mm (Q en G83)`;
+
+                document.getElementById("titResFz").textContent = "AVANCE POR REV (Fn / IPR)";
+                document.getElementById("resFz").textContent = `${fnEfectivo.toFixed(4)}"`;
+                document.getElementById("resFzSub").textContent = `${fnMm.toFixed(3)} mm/rev (${(fnEfectivo / z).toFixed(4)}"/filo)`;
+                return;
+            }
+
+            // =========================================================
+            // MODO FRESADO (FACTOR SOBRE REAL ANTES DEL TOPE DE MÁQUINA)
+            // =========================================================
+            document.getElementById("titResF").textContent = "AVANCE DE CORTE (F)";
+            document.getElementById("titResPlunge").textContent = "AVANCE PLUNGE";
+            document.getElementById("subResPlunge").textContent = "ipm";
+            document.getElementById("titResAp").textContent = "PROFUNDIDAD AXIAL (AP)";
+            document.getElementById("titResAe").textContent = "PASO LATERAL (AE)";
+            document.getElementById("resPeckSub").textContent = "pulgadas / picoteo";
+            document.getElementById("titResFz").textContent = "AVANCE POR DIENTE (Fz)";
+
+            let vcNominal = base.vc * (matHta === "hss" ? 0.45 : 1.0);
+            if (tipo === "face") vcNominal *= 1.15;
+            if (tipo === "chamfer") vcNominal *= 0.85;
 
             const escalaDia = Math.max(0.25, Math.min(2.2, dia / 0.5));
-            let fzTeorico = base.fzBase * escalaDia * (matHta === "hss" ? 0.75 : 1.0);
+            let fzNominal = base.fzBase * escalaDia * (matHta === "hss" ? 0.75 : 1.0);
 
             let factorAp = 1.0;
             let factorAe = 0.20;
@@ -548,33 +645,33 @@
             if (estrategia === "adaptative") {
                 factorAp = 2.0;
                 factorAe = 0.20;
-                fzTeorico *= 1.0;
             } else if (estrategia === "desbaste") {
                 factorAp = 0.75;
                 factorAe = 0.45;
-                fzTeorico *= 0.85;
+                fzNominal *= 0.85;
             } else if (estrategia === "acabado") {
                 factorAp = 1.25;
                 factorAe = 0.08;
-                fzTeorico *= 0.60;
-                vc *= 1.15;
+                fzNominal *= 0.60;
+                vcNominal *= 1.15;
             } else if (estrategia === "ranurado") {
                 factorAp = 0.40;
                 factorAe = 1.00;
-                fzTeorico *= 0.70;
+                fzNominal *= 0.70;
             }
 
-            const rpm100Teorica = Math.round((vc * 3.82) / dia);
-            const rpm100 = Math.min(rpm100Teorica, maxRpm);
-            const topadoRpm = rpm100Teorica > maxRpm;
+            // 1. Aplicar Factor sobre los valores REALES (antes del tope)
+            const vcRealFactor = vcNominal * factor;
+            const rpmRealFactor = Math.max(1, Math.round((vcRealFactor * 3.82) / dia));
+            const fzRealFactor = fzNominal * factor;
+            const fRealFactor = rpmRealFactor * z * fzRealFactor;
 
-            const f100Teorico = rpm100 * z * fzTeorico;
-            const f100 = Math.min(f100Teorico, maxF);
-            const topadoF = f100Teorico > maxF;
+            // 2. Aplicar TOPE FÍSICO DE MÁQUINA al final
+            const rpmFinal = Math.min(rpmRealFactor, maxRpm);
+            const topadoRpm = rpmRealFactor > maxRpm;
 
-            const vcAjustada = Math.round(vc * factor);
-            const rpmFinal = Math.max(1, Math.round(rpm100 * factor));
-            const fFinal = f100 * factor;
+            const fFinal = Math.min(fRealFactor, maxF);
+            const topadoF = fRealFactor > maxF;
 
             const fzEfectivo = fFinal / (rpmFinal * z);
             const fzMm = fzEfectivo * 25.4;
@@ -584,20 +681,23 @@
             const ae = dia * factorAe;
             const peck = dia * 0.25;
 
-            const pctTxt = Math.round(factor * 100);
+            const rpm100SinTope = Math.round((vcNominal * 3.82) / dia);
+            const f100SinTope = rpm100SinTope * z * fzNominal;
 
-            document.getElementById("resVc").textContent = vcAjustada;
-            document.getElementById("resVcSub").textContent = factor < 1 ? `SFM (${pctTxt}% de ${Math.round(vc)})` : "SFM";
+            document.getElementById("resVc").textContent = Math.round(vcRealFactor);
+            document.getElementById("resVcSub").textContent = factor < 1
+                ? `SFM (${pctTxt}% de ${Math.round(vcNominal)})`
+                : "SFM";
 
             document.getElementById("resRpm").textContent = rpmFinal;
-            document.getElementById("resRpmSub").textContent = factor < 1
-                ? `${pctTxt}% de ${rpm100} rpm`
-                : (topadoRpm ? `Topado a Max (${rpm100Teorica})` : "rev/min");
+            document.getElementById("resRpmSub").textContent = topadoRpm
+                ? `Topado a Max (Real ${pctTxt}%: ${rpmRealFactor})`
+                : (factor < 1 ? `${pctTxt}% de ${rpm100SinTope} rpm` : "rev/min");
 
             document.getElementById("resF").textContent = fFinal.toFixed(2);
-            document.getElementById("resFSub").textContent = factor < 1
-                ? `${pctTxt}% de ${f100.toFixed(1)} ipm`
-                : (topadoF ? `Topado a Max (${f100Teorico.toFixed(1)})` : "ipm");
+            document.getElementById("resFSub").textContent = topadoF
+                ? `Topado a Max (Real ${pctTxt}%: ${fRealFactor.toFixed(1)})`
+                : (factor < 1 ? `${pctTxt}% de ${f100SinTope.toFixed(1)} ipm` : "ipm");
 
             document.getElementById("resPlunge").textContent = plunge.toFixed(2);
             document.getElementById("resAp").textContent = `${ap.toFixed(4)}"`;
@@ -608,7 +708,7 @@
 
             document.getElementById("resFz").textContent = `${fzEfectivo.toFixed(4)}"`;
             document.getElementById("resFzSub").textContent = topadoF
-                ? `${fzMm.toFixed(3)} mm/diente (Rec. ${fzTeorico.toFixed(4)}")`
+                ? `${fzMm.toFixed(3)} mm/diente (Rec. ${fzRealFactor.toFixed(4)}")`
                 : `${fzMm.toFixed(3)} mm/diente`;
         }
 
@@ -621,29 +721,34 @@
             const factor = parseFloat(document.getElementById("tornFactor").value || 1);
 
             const vcMap = { aluminio: 900, nylamid: 450, bronce: 500, acero1018: 350, acero4140: 260, inox304: 200 };
-            let vc = vcMap[mat] || 350;
-            let fn = 0.010;
+            let vcNominal = vcMap[mat] || 350;
+            let fnNominal = 0.010;
             let ap = 0.080;
 
-            if (op === "acabado") { vc *= 1.2; fn = 0.004; ap = 0.015; }
-            if (op === "tronzado") { vc *= 0.65; fn = 0.003; ap = 0.125; }
-            if (op === "roscado") { vc *= 0.45; fn = 1 / tpi; ap = 0.008; }
+            if (op === "acabado") { vcNominal *= 1.2; fnNominal = 0.004; ap = 0.015; }
+            if (op === "tronzado") { vcNominal *= 0.65; fnNominal = 0.003; ap = 0.125; }
+            if (op === "roscado") { vcNominal *= 0.45; fnNominal = 1 / tpi; ap = 0.008; }
 
-            const rpm100Teo = Math.round((vc * 3.82) / dia);
-            const rpm100 = Math.min(rpm100Teo, maxRpm);
-            const rpmFinal = Math.max(1, Math.round(rpm100 * factor));
-            const fnFinal = op === "roscado" ? fn : (fn * factor);
+            // 1. Aplicar Factor sobre el valor REAL antes del tope
+            const vcRealFactor = vcNominal * factor;
+            const rpmRealFactor = Math.max(1, Math.round((vcRealFactor * 3.82) / dia));
+            const rpm100SinTope = Math.round((vcNominal * 3.82) / dia);
+
+            // 2. Tope físico del husillo al final
+            const rpmFinal = Math.min(rpmRealFactor, maxRpm);
+            const topadoRpm = rpmRealFactor > maxRpm;
+            const fnFinal = op === "roscado" ? fnNominal : (fnNominal * factor);
 
             const alturaHilo = 0.6134 / tpi;
             const pasadas = Math.max(3, Math.ceil(alturaHilo / 0.006));
             const pctTxt = Math.round(factor * 100);
 
-            document.getElementById("tornVc").textContent = Math.round(vc * factor);
-            document.getElementById("tornVcSub").textContent = factor < 1 ? `SFM (${pctTxt}%)` : "SFM";
+            document.getElementById("tornVc").textContent = Math.round(vcRealFactor);
+            document.getElementById("tornVcSub").textContent = factor < 1 ? `SFM (${pctTxt}% real)` : "SFM";
             document.getElementById("tornRpm").textContent = rpmFinal;
-            document.getElementById("tornRpmSub").textContent = factor < 1
-                ? `${pctTxt}% de ${rpm100} rpm`
-                : (rpm100Teo > maxRpm ? `Topado (${rpm100Teo})` : "rev/min");
+            document.getElementById("tornRpmSub").textContent = topadoRpm
+                ? `Topado a Max (Real ${pctTxt}%: ${rpmRealFactor})`
+                : (factor < 1 ? `${pctTxt}% de ${rpm100SinTope} rpm` : "rev/min");
             document.getElementById("tornFn").textContent = `${fnFinal.toFixed(4)}"`;
             document.getElementById("tornFnMm").textContent = `${(fnFinal * 25.4).toFixed(3)} mm/rev`;
             document.getElementById("tornAp").textContent = `${ap.toFixed(3)}"`;
@@ -691,9 +796,6 @@
                 .join("");
         }
 
-        // =========================================================================
-        // CATÁLOGO COMPLETO DE EQUIVALENTES DECIMALES (FRACCIONAL, MÉTRICO, #80-#1, A-Z)
-        // =========================================================================
         const BROCAS_NUMERICAS = [
             ["#80", 0.0135], ["#79", 0.0145], ["#78", 0.0160], ["#77", 0.0180], ["#76", 0.0200],
             ["#75", 0.0210], ["#74", 0.0225], ["#73", 0.0240], ["#72", 0.0250], ["#71", 0.0260],
@@ -743,7 +845,6 @@
         const LISTA_EQUIVALENCIAS_COMPLETA = (() => {
             const items = [];
 
-            // 1. Fraccional 1/64" a 1"
             for (let i = 1; i <= 64; i++) {
                 const div = gcd(i, 64);
                 const frac = i === 64 ? `1"` : `${i / div}/${64 / div}"`;
@@ -751,23 +852,19 @@
                 items.push({ sistema: "Fraccional", clase: "b-frac", medida: frac, dec: dec, mm: dec * 25.4 });
             }
 
-            // 2. Numérico #80 a #1
             BROCAS_NUMERICAS.forEach(([nom, dec]) => {
                 items.push({ sistema: "Numérico", clase: "b-num", medida: nom, dec: dec, mm: dec * 25.4 });
             });
 
-            // 3. Alfabético A a Z
             BROCAS_ALFABETICAS.forEach(([nom, dec]) => {
                 items.push({ sistema: "Alfabético", clase: "b-alf", medida: nom, dec: dec, mm: dec * 25.4 });
             });
 
-            // 4. Métrico 0.35mm a 25.00mm
             BROCAS_METRICAS_MM.forEach(mm => {
-                const label = (mm % 1 === 0 ? `${mm}mm` : `${mm}mm`);
+                const label = `${mm}mm`;
                 items.push({ sistema: "Métrico", clase: "b-met", medida: label, dec: mm / 25.4, mm: mm });
             });
 
-            // Ordenar exactamente de menor a mayor pulgada decimal como en la carta de taller
             items.sort((a, b) => a.dec - b.dec);
             return items;
         })();
