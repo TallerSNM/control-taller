@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <title>Planeación, Banco de Horas, Gantt y Control Piso - Taller</title>
+    <title>Planeación, Tablero de Carga y Control Piso - Taller</title>
     <script>
         const sesion = sessionStorage.getItem("sesionTaller");
         if (!sesion) window.location.replace("index.html");
@@ -45,7 +45,7 @@
         }
 
         .contenedor {
-            max-width: 1340px;
+            max-width: 1420px;
             margin: 22px auto;
             padding: 0 20px;
         }
@@ -135,6 +135,10 @@
             background: #0f172a;
         }
 
+        .btn-morado {
+            background: #7c3aed;
+        }
+
         .badge {
             padding: 4px 8px;
             border-radius: 6px;
@@ -211,8 +215,8 @@
 
         .grid-form {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-            gap: 12px;
+            grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+            gap: 11px;
             margin-top: 10px;
         }
 
@@ -226,7 +230,7 @@
 
         label {
             display: block;
-            font-size: 12px;
+            font-size: 11.5px;
             font-weight: 600;
             color: #475569;
             margin-bottom: 4px;
@@ -251,44 +255,169 @@
             text-align: center;
         }
 
-        .gantt-wrap {
+        /* TABLERO MAESTRO DE ASIGNACIÓN Y SECUENCIACIÓN */
+        .bandeja-pendientes {
+            background: #f8fafc;
+            border: 2px dashed #94a3b8;
+            border-radius: 10px;
+            padding: 12px;
+            min-height: 62px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .tarjeta-carga {
+            padding: 7px 11px;
+            border-radius: 8px;
+            color: white;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: grab;
+            user-select: none;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.18);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: transform 0.1s;
+        }
+
+            .tarjeta-carga:active {
+                cursor: grabbing;
+                transform: scale(0.97);
+            }
+
+        .board-wrap {
             overflow-x: auto;
             border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            margin-top: 12px;
+            border-radius: 10px;
+            max-height: 68vh;
+            overflow-y: auto;
         }
 
-        .gantt-table th, .gantt-table td {
+        .board-table {
+            border-collapse: collapse;
+            margin-top: 0;
+            font-size: 11px;
+        }
+
+            .board-table th, .board-table td {
+                border: 1px solid #cbd5e1;
+                padding: 4px 5px;
+                text-align: center;
+                white-space: nowrap;
+            }
+
+                .board-table th.col-recurso, .board-table td.col-recurso {
+                    position: sticky;
+                    left: 0;
+                    z-index: 4;
+                    background: #1e293b;
+                    color: white;
+                    text-align: left;
+                    padding: 8px 12px;
+                    min-width: 185px;
+                    font-weight: 700;
+                }
+
+            .board-table thead th {
+                position: sticky;
+                top: 0;
+                z-index: 3;
+                background: #0f172a;
+                color: #f8fafc;
+            }
+
+                .board-table thead th.col-recurso {
+                    z-index: 5;
+                }
+
+        .slot-celda {
+            min-width: 44px;
+            height: 36px;
+            cursor: pointer;
+            transition: background 0.1s;
+        }
+
+            .slot-celda.libre:hover {
+                background: #dbeafe !important;
+            }
+
+            .slot-celda.drag-over {
+                background: #93c5fd !important;
+                outline: 2px dashed #1d4ed8;
+            }
+
+            .slot-celda.pausa {
+                background: #fef3c7;
+                color: #92400e;
+                font-weight: 800;
+                font-size: 9.5px;
+                cursor: context-menu;
+            }
+
+            .slot-celda.off {
+                background: #e2e8f0;
+                cursor: context-menu;
+            }
+
+            .slot-celda.extra {
+                background: #ecfdf5;
+            }
+
+        .bloque-carga-celda {
+            color: white;
+            font-weight: 700;
+            font-size: 11px;
+            padding: 4px 6px;
+            border-radius: 5px;
+            cursor: grab;
+            text-align: left;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            box-shadow: inset 0 -2px 0 rgba(0,0,0,0.2);
+        }
+
+            .bloque-carga-celda.tarde {
+                box-shadow: inset 0 0 0 2px #fee2e2, 0 0 0 2px #dc2626;
+            }
+
+            .bloque-carga-celda.choque {
+                box-shadow: inset 0 0 0 2px #fef3c7, 0 0 0 2px #f59e0b;
+            }
+
+        .dias-checks {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+            background: white;
+            padding: 6px 10px;
             border: 1px solid #cbd5e1;
-            padding: 5px 7px;
-            font-size: 11.5px;
-            text-align: center;
-            white-space: nowrap;
+            border-radius: 6px;
         }
 
-        .celda-lunch {
-            background: #fef3c7;
-            color: #92400e;
-            font-weight: bold;
-        }
+            .dias-checks label {
+                margin: 0;
+                display: inline-flex;
+                align-items: center;
+                gap: 3px;
+                font-size: 11.5px;
+                cursor: pointer;
+            }
 
-        .celda-ot {
-            background: #2563eb;
-            color: white;
-            font-weight: bold;
-        }
-
-        .celda-ot-curso {
-            background: #16a34a;
-            color: white;
-            font-weight: bold;
-        }
+            .dias-checks input {
+                width: auto;
+                margin: 0;
+            }
     </style>
 </head>
 <body>
 
     <div class="navbar">
-        <h2>📅 Planeación — Rack, Banco de Horas, Control Piso y Gantt</h2>
+        <h2>📅 Planeación — Rack, Banco de Horas, Control Piso y Programación Visual</h2>
         <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
     </div>
 
@@ -296,8 +425,8 @@
         <div class="tabs">
             <button type="button" class="tab-btn activo" id="btnTabPlanMain" onclick="cambiarTabPlan('main')">📦 1. Materiales, Rack y Liberación (Banco Horas)</button>
             <button type="button" class="tab-btn" id="btnTabPlanControl" onclick="cambiarTabPlan('control')">⚙️ 2. Control Operativo Piso (Convencional / Manual)</button>
-            <button type="button" class="tab-btn" id="btnTabPlanGantt" onclick="cambiarTabPlan('gantt')">📊 3. Tablero Gantt Hora x Hora</button>
-            <button type="button" class="tab-btn" id="btnTabPlanOps" onclick="cambiarTabPlan('ops')">👷 4. Catálogo de Operadores e Inges</button>
+            <button type="button" class="tab-btn" id="btnTabPlanGantt" onclick="cambiarTabPlan('gantt')">📊 3. Tablero Maestro de Carga (Hora x Hora)</button>
+            <button type="button" class="tab-btn" id="btnTabPlanOps" onclick="cambiarTabPlan('ops')">🏭 4. Catálogo de Máquinas y Operadores</button>
         </div>
 
         <!-- TAB 1: MATERIALES Y LIBERACIÓN -->
@@ -328,9 +457,6 @@
 
             <div class="card">
                 <h3 style="margin-top:0; color:#1e40af;">3. Órdenes Listas y Generación de Órdenes de Trabajo (Candado: Ing OK + Material Completo en Rack)</h3>
-                <p style="font-size:12.5px; color:#64748b; margin-top:-6px;">
-                    El botón <strong>🚀 Crear OTs y Liberar</strong> y la <strong>🖨️ Hoja Viajera</strong> solo se habilitan cuando Ingeniería aprobó el paquete y <strong>100% del material está en Rack</strong>.
-                </p>
                 <div style="overflow-x:auto;">
                     <table>
                         <thead>
@@ -342,14 +468,14 @@
             </div>
         </div>
 
-        <!-- TAB 2: CONTROL OPERATIVO DE PISO (EJECUTADO POR PLANEACIÓN) -->
+        <!-- TAB 2: CONTROL OPERATIVO DE PISO -->
         <div id="secPlanControl" style="display:none;">
             <div class="card" style="border-top: 4px solid #ea580c;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
                     <div>
-                        <h3 style="margin:0; color:#c2410c;">⚙️ Control de Órdenes de Trabajo en Piso (Convencional, Manual y Seguimiento General)</h3>
+                        <h3 style="margin:0; color:#c2410c;">⚙️ Control de Órdenes de Trabajo en Piso (Convencional, Manual y Seguimiento)</h3>
                         <p style="font-size:12.5px; color:#475569; margin:4px 0 0 0;">
-                            Como Planeador, desde aquí arrancas, pausas, reasignas operador o cierras las operaciones <strong>Convencionales y Manuales</strong> (y monitoreas el avance de <strong>CNC</strong> que ejecutan los Ingenieros de Manufactura).
+                            Controla desde aquí el inicio, pausa, asignación y cierre de las operaciones Convencionales y Manuales.
                         </p>
                     </div>
                     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -385,36 +511,136 @@
             </div>
         </div>
 
-        <!-- TAB 3: GANTT HORA POR HORA -->
+        <!-- TAB 3: TABLERO MAESTRO DE ASIGNACIÓN Y SECUENCIACIÓN (100% CUSTOMIZABLE) -->
         <div id="secPlanGantt" style="display:none;">
-            <div class="card">
-                <h3 style="margin-top:0; color:#0369a1;">📊 Tablero Hora por Hora (Bloques de 30 min con Descuento Automático de Lunch)</h3>
-                <div class="grid-form" style="background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:14px;">
-                    <div><label>Fecha Inicio Semana *</label><input type="date" id="ganttFechaBase" onchange="renderizarGanttExcel()"></div>
-                    <div><label>Hora Entrada L-V</label><input type="time" id="ganttEntradaLV" value="07:30" onchange="renderizarGanttExcel()"></div>
-                    <div><label>Hora Salida L-V</label><input type="time" id="ganttSalidaLV" value="17:00" onchange="renderizarGanttExcel()"></div>
-                    <div><label>Inicio Lunch L-V (30m)</label><input type="time" id="ganttLunchLV" value="13:00" onchange="renderizarGanttExcel()"></div>
-                    <div style="display:flex; flex-direction:column; justify-content:center;">
-                        <label><input type="checkbox" id="ganttSabActivo" style="width:auto;" onchange="renderizarGanttExcel()"> Sábado Activo (08:00 - 13:00)</label>
-                        <label><input type="checkbox" id="ganttDomActivo" style="width:auto;" onchange="renderizarGanttExcel()"> Domingo Activo</label>
+            <div class="card" style="border-top: 4px solid #0284c7;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:12px;">
+                    <div>
+                        <h3 style="margin:0; color:#0369a1;">📊 Tablero Maestro de Asignación y Secuenciación (Hora x Hora)</h3>
+                        <p style="font-size:12px; color:#475569; margin:3px 0 0 0;">
+                            Arrastra cada tarjeta de orden hacia su horario de inicio. Haz <strong>clic sobre un bloque</strong> para editar duración/asignación, o <strong>clic derecho en cualquier casilla</strong> para bloquear/habilitar pausas individuales.
+                        </p>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                        <button type="button" class="btn btn-morado" onclick="abrirModalTiempoExtraBoard()">⏱️ + Tiempo Extra (Custom)</button>
+                        <button type="button" id="btnDeshacerBoard" class="btn btn-gris" disabled onclick="deshacerMovimientoBoard()">↩️ Deshacer</button>
+                        <button type="button" id="btnGuardarBoard" class="btn btn-verde" onclick="guardarAgendaBoard()">💾 Guardar Agenda en Piso</button>
                     </div>
                 </div>
 
-                <div style="overflow-x:auto; margin-bottom:14px;">
-                    <table>
-                        <thead>
-                            <tr><th>Orden / OT</th><th>Pieza / Operación</th><th>Máquina / Operario</th><th>Tiempo Plan</th><th>Tiempo Real</th><th>Desviación / Estatus</th></tr>
-                        </thead>
-                        <tbody id="tbodyResumenGantt"></tbody>
-                    </table>
+                <!-- FILA 1 DE CONTROLES: VISTA, ÁREA, MODO DE SECUENCIACIÓN Y FECHA -->
+                <div class="grid-form" style="background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
+                    <div>
+                        <label>👁️ Agrupar Filas Por:</label>
+                        <select id="boardVistaPor" onchange="renderizarTableroAsignacion()">
+                            <option value="MAQUINA">🏭 Por Máquina (Capacidad Fierros)</option>
+                            <option value="OPERADOR">👷 Por Trabajador (Capacidad Humana)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>🔍 Filtrar Área:</label>
+                        <select id="boardFiltroTipo" onchange="renderizarTableroAsignacion()">
+                            <option value="TODAS">Todas (CNC + Convencional + Manual)</option>
+                            <option value="CNC">Solo CNC (Manufactura)</option>
+                            <option value="CONV_MAN">Solo Convencional y Manual</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>🎯 Regla al Soltar Bloque:</label>
+                        <select id="boardModoDrop">
+                            <option value="RECORRER">⚡ Insertar Prioridad (Recorrer fila)</option>
+                            <option value="CASCADA">🔗 Recorrer en Cascada (Toda la OM)</option>
+                            <option value="HUECO">📌 Rellenar Hueco (Sin mover los demás)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>📅 Semana Desde:</label>
+                        <input type="date" id="ganttFechaBase" onchange="renderizarTableroAsignacion()">
+                    </div>
                 </div>
 
-                <div class="gantt-wrap" id="contenedorMatrizGantt"></div>
+                <!-- FILA 2 DE CONTROLES: JORNADA, LUNCH Y DÍAS LABORALES CUSTOMIZABLES -->
+                <div class="grid-form" style="background:#eff6ff; padding:12px; border-radius:8px; border:1px solid #bfdbfe; margin-bottom:12px;">
+                    <div>
+                        <label>Entrada / Salida Base:</label>
+                        <div style="display:flex; gap:4px;">
+                            <input type="time" id="ganttEntradaLV" value="07:30" onchange="renderizarTableroAsignacion()">
+                            <input type="time" id="ganttSalidaLV" value="17:00" onchange="renderizarTableroAsignacion()">
+                        </div>
+                    </div>
+                    <div>
+                        <label>🍽️ Horario Lunch Base:</label>
+                        <input type="time" id="boardLunchInicio" value="13:00" onchange="renderizarTableroAsignacion()">
+                    </div>
+                    <div>
+                        <label>⏳ Duración Lunch Base:</label>
+                        <select id="boardLunchDuracion" onchange="renderizarTableroAsignacion()">
+                            <option value="30" selected>30 minutos (1 bloque)</option>
+                            <option value="60">60 minutos (2 bloques)</option>
+                            <option value="0">Sin pausa / Lunch rolado</option>
+                        </select>
+                    </div>
+                    <div style="grid-column: span 2;">
+                        <label>📆 Días Activos de la Semana:</label>
+                        <div class="dias-checks">
+                            <label><input type="checkbox" id="diaAct1" checked onchange="renderizarTableroAsignacion()"> Lun</label>
+                            <label><input type="checkbox" id="diaAct2" checked onchange="renderizarTableroAsignacion()"> Mar</label>
+                            <label><input type="checkbox" id="diaAct3" checked onchange="renderizarTableroAsignacion()"> Mié</label>
+                            <label><input type="checkbox" id="diaAct4" checked onchange="renderizarTableroAsignacion()"> Jue</label>
+                            <label><input type="checkbox" id="diaAct5" checked onchange="renderizarTableroAsignacion()"> Vie</label>
+                            <label><input type="checkbox" id="diaAct6" onchange="renderizarTableroAsignacion()"> Sáb</label>
+                            <label><input type="checkbox" id="diaAct0" onchange="renderizarTableroAsignacion()"> Dom</label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BANNER DE IMPACTO AL RECORRER -->
+                <div id="bannerImpactoBoard" style="display:none; background:#fffbeb; border:2px solid #f59e0b; padding:11px 14px; border-radius:8px; margin-bottom:12px; font-size:12.5px; color:#78350f;"></div>
+
+                <!-- BANDEJA SUPERIOR: ÓRDENES PENDIENTES POR PROGRAMAR -->
+                <div style="font-size:12px; font-weight:800; color:#334155; margin-bottom:5px;">
+                    📋 Tarjetas de Trabajo Pendientes por Asignar (Arrástralas hacia la matriz de abajo):
+                </div>
+                <div id="bandejaSinProgramar" class="bandeja-pendientes" ondragover="event.preventDefault()" ondrop="soltarEnBandejaSinProgramar(event)"></div>
+
+                <!-- LEYENDA VISUAL -->
+                <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:11.5px; color:#475569; margin-bottom:8px;">
+                    <span>🟦 Color = Orden de Maquinado (OM)</span>
+                    <span>🟩 Casilla verde = Tiempo Extra Habilitado</span>
+                    <span>🟨 Casilla ámbar = Pausa / Lunch (Clic derecho en cualquier celda para alternar)</span>
+                    <span>🟥 Borde rojo = Termina después de fecha compromiso</span>
+                    <span>🟧 Borde ámbar = Trabajador traslapado en 2 máquinas</span>
+                </div>
+
+                <!-- MATRIZ INTERACTIVA -->
+                <div class="board-wrap" id="contenedorMatrizBoard"></div>
             </div>
         </div>
 
-        <!-- TAB 4: CATÁLOGO DE OPERADORES -->
+        <!-- TAB 4: CATÁLOGO DE MÁQUINAS Y OPERADORES -->
         <div id="secPlanOps" style="display:none;">
+            <div class="card" style="border-top: 4px solid #0284c7;">
+                <h3 style="margin-top:0; color:#0369a1;">🏭 Catálogo de Máquinas del Taller (Filas del Tablero de Carga)</h3>
+                <form id="formNuevaMaquina" class="grid-form" style="margin-bottom:16px;">
+                    <div><label>Nombre de Máquina / Estación *</label><input type="text" id="maqNuevoNombre" placeholder="Ej. Haas VF-3, Fresadora Bridgeport 2..." required></div>
+                    <div>
+                        <label>Tipo de Proceso *</label>
+                        <select id="maqNuevoTipo">
+                            <option value="CNC">CNC (Manufactura)</option>
+                            <option value="Convencional">Convencional</option>
+                            <option value="Manual">Manual / Banco / Soldadura</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; align-items:flex-end;">
+                        <button type="submit" class="btn btn-verde" style="width:100%;">➕ Agregar Máquina al Tablero</button>
+                    </div>
+                </form>
+                <table>
+                    <thead><tr><th>ID</th><th>Máquina / Estación</th><th>Tipo Proceso</th><th>Visible en Tablero</th><th>Acción</th></tr></thead>
+                    <tbody id="tbodyCatalogoMaquinas"></tbody>
+                </table>
+            </div>
+
             <div class="card">
                 <h3 style="margin-top:0; color:#0f172a;">👷 Catálogo Oficial de Operadores e Ingenieros de Manufactura</h3>
                 <form id="formNuevoOperador" class="grid-form" style="margin-bottom:16px;">
@@ -442,7 +668,71 @@
         </div>
     </div>
 
-    <!-- MODAL SOBRANTE -->
+    <!-- MODAL EDITAR BLOQUE EN TABLERO DE ASIGNACIÓN -->
+    <div id="modalEditarBloqueBoard" class="modal-overlay">
+        <div class="modal-ventana" style="max-width:520px;">
+            <div class="modal-header" style="background:#0369a1;">
+                <h3 id="tituloEditarBloque" style="margin:0;">⚙️ Ajustar Bloque Programado</h3>
+                <button type="button" class="btn btn-gris" onclick="document.getElementById('modalEditarBloqueBoard').style.display='none'">✖</button>
+            </div>
+            <div class="modal-body">
+                <div class="grid-form">
+                    <div><label>Máquina Asignada</label><select id="editBloqueMaq"></select></div>
+                    <div><label>Trabajador Asignado</label><select id="editBloqueOp"></select></div>
+                    <div>
+                        <label>Duración Estimada en Tablero (Minutos)</label>
+                        <input type="number" id="editBloqueMin" min="30" step="30">
+                    </div>
+                </div>
+                <div style="margin-top:16px; display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-verde" onclick="aplicarEdicionBloqueBoard()">✅ Aplicar Cambios</button>
+                    <button type="button" class="btn btn-naranja" onclick="quitarBloqueSeleccionadoABandeja()">📤 Regresar a Pendientes</button>
+                    <button type="button" class="btn btn-gris" onclick="document.getElementById('modalEditarBloqueBoard').style.display='none'">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL TIEMPO EXTRA CUSTOMIZABLE (CON PAUSA/CENA OPCIONAL) -->
+    <div id="modalTiempoExtraBoard" class="modal-overlay">
+        <div class="modal-ventana" style="max-width:600px;">
+            <div class="modal-header" style="background:#7c3aed;">
+                <h3 style="margin:0;">⏱️ Habilitar Tiempo Extra (Horario y Pausa Custom)</h3>
+                <button type="button" class="btn btn-gris" onclick="document.getElementById('modalTiempoExtraBoard').style.display='none'">✖</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:12.5px; color:#475569; margin-top:0;">
+                    Configura el turno extra acordado con el trabajador y define si lleva pausa/cena o se trabaja corrido.
+                </p>
+                <form id="formTiempoExtraBoard" class="grid-form">
+                    <div><label>Fecha del Día *</label><input type="date" id="extFechaDia" required></div>
+                    <div><label>Máquina *</label><select id="extMaquinaSel" required></select></div>
+                    <div><label>Trabajador que Aceptó *</label><select id="extOperarioSel" required></select></div>
+                    <div style="grid-column:1 / -1; display:flex; gap:14px; flex-wrap:wrap; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #cbd5e1;">
+                        <label style="margin:0;"><input type="checkbox" id="extPreTurno" style="width:auto;"> Pre-turno (06:00 - 07:30)</label>
+                        <label style="margin:0;"><input type="checkbox" id="extPostTurno" checked style="width:auto;"> Post-turno (17:00 - 21:00)</label>
+                        <label style="margin:0;"><input type="checkbox" id="extSabado" style="width:auto;"> Fin de Semana (08:00 - 13:00)</label>
+                    </div>
+                    <div>
+                        <label>🍽️ Pausa / Cena en Tiempo Extra:</label>
+                        <select id="extPausaModo">
+                            <option value="SIN_PAUSA" selected>Sin pausa (Turno extra corrido)</option>
+                            <option value="18:30">Pausa 30 min a las 18:30</option>
+                            <option value="19:00">Pausa 30 min a las 19:00</option>
+                            <option value="10:30">Pausa 30 min a las 10:30 (Sábado)</option>
+                        </select>
+                    </div>
+                    <div><label>Notas / Autorización</label><input type="text" id="extNotas" placeholder="Ej. Aceptó quedarse para urgencia"></div>
+                    <div style="grid-column:1 / -1; display:flex; gap:8px; margin-top:6px;">
+                        <button type="submit" class="btn btn-verde">✅ Habilitar Tiempo Extra en Tablero</button>
+                        <button type="button" class="btn btn-gris" onclick="document.getElementById('modalTiempoExtraBoard').style.display='none'">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- RESTO DE MODALES EXISTENTES (SOBRANTE, RECEPCIÓN, PROGRAMAR, PISO, CONTROL OT) -->
     <div id="modalSobrante" class="modal-overlay">
         <div class="modal-ventana" style="max-width:650px;">
             <div class="modal-header" style="background:#b45309;">
@@ -462,7 +752,6 @@
         </div>
     </div>
 
-    <!-- MODAL RECEPCIÓN -->
     <div id="modalRecepcion" class="modal-overlay">
         <div class="modal-ventana" style="max-width:650px;">
             <div class="modal-header" style="background:#0369a1;">
@@ -482,11 +771,10 @@
         </div>
     </div>
 
-    <!-- MODAL CREADOR DE ÓRDENES DE TRABAJO CONTRA BANCO DE HORAS VENDIDAS -->
     <div id="modalProgramar" class="modal-overlay">
         <div class="modal-ventana" style="max-width:960px;">
             <div class="modal-header" style="background:#166534;">
-                <h3 id="tituloProgramar" style="margin:0;">🚀 Crear Órdenes de Trabajo y Liberar a Producción</h3>
+                <h3 id="tituloProgramar" style="margin:0;">🚀 Crear Órdenes de Trabajo y Liberar</h3>
                 <button type="button" class="btn btn-gris" onclick="document.getElementById('modalProgramar').style.display='none'">✖ Cerrar</button>
             </div>
             <div class="modal-body">
@@ -525,7 +813,7 @@
                         <div><label>Pieza / Trabajo a Realizar *</label><input type="text" id="newOtDesc" placeholder="Ej. Maquinado Placa Base"></div>
                         <div><label>Horas Asignadas *</label><input type="number" id="newOtHoras" min="0.25" step="0.25" value="2"></div>
                         <div><label>Cant. Piezas *</label><input type="number" id="newOtCant" min="1" value="1"></div>
-                        <div><label>Máquina *</label><input type="text" id="newOtMaquina" placeholder="Ej. Haas VF-2"></div>
+                        <div><label>Máquina *</label><select id="newOtMaquina"></select></div>
                         <div><label>Asignado a *</label><select id="newOtOperador"></select></div>
                         <div style="display:flex; align-items:flex-end;">
                             <button type="button" class="btn" style="width:100%;" onclick="agregarOtAListaTemporal()">+ Añadir a Lista</button>
@@ -555,7 +843,6 @@
         </div>
     </div>
 
-    <!-- MODAL DETALLE DE PISO, PLANOS, SOPORTE URGENTE Y SCRAP -->
     <div id="modalEjecucionPiso" class="modal-overlay">
         <div class="modal-ventana" style="max-width:1120px;">
             <div class="modal-header" style="background:#1e3a8a;">
@@ -567,7 +854,7 @@
             </div>
             <div class="modal-body">
                 <div id="boxSoporteUrgente" style="display:none; background:#fef2f2; border:2px solid #dc2626; border-radius:10px; padding:16px; margin-bottom:16px;">
-                    <h4 style="margin:0 0 8px 0; color:#991b1b;">🚨 Solicitar Rescate / Programa Temporal a CAD/CAM</h4>
+                    <h4 style="margin:0 0 8px 0; color:#991b1b;">🚨 Solicitar Rescate / Programa Temporal</h4>
                     <div class="grid-form">
                         <div><label>Paso Afectado *</label><select id="urgPasoAfectado"></select></div>
                         <div>
@@ -585,7 +872,7 @@
                         </div>
                     </div>
                     <div style="margin-top:10px; display:flex; gap:8px;">
-                        <button type="button" id="btnEnviarUrgente" class="btn btn-rojo" onclick="enviarSolicitudUrgenteMaquina()">🚨 Enviar Alerta a CAD/CAM</button>
+                        <button type="button" id="btnEnviarUrgente" class="btn btn-rojo" onclick="enviarSolicitudUrgenteMaquina()">🚨 Enviar Alerta a Manufactura</button>
                         <button type="button" class="btn btn-gris" onclick="document.getElementById('boxSoporteUrgente').style.display='none'">Cancelar</button>
                     </div>
                 </div>
@@ -621,7 +908,6 @@
         </div>
     </div>
 
-    <!-- MODALES CONTROL OPERATIVO OT (PAUSAR, ASIGNAR, CERRAR, ACTA) -->
     <div id="modalPausaOTPlan" class="modal-overlay">
         <div class="modal-ventana" style="max-width:520px;">
             <div class="modal-header" style="background:#d97706;">
@@ -653,7 +939,7 @@
             <div class="modal-body">
                 <div class="grid-form">
                     <div><label>Operador del Catálogo *</label><select id="selOperadorModalPlan"></select></div>
-                    <div><label>Máquina *</label><input type="text" id="txtMaquinaModalPlan"></div>
+                    <div><label>Máquina *</label><select id="txtMaquinaModalPlan"></select></div>
                 </div>
                 <div style="margin-top:14px; display:flex; gap:10px;">
                     <button type="button" class="btn btn-verde" onclick="guardarAsignacionOperadorPlan()">💾 Guardar Asignación</button>

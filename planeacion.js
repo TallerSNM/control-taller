@@ -9,6 +9,26 @@ let reqsOmActivaCache = [];
 let otsTemporalesLista = [];
 let otControlActivaId = null;
 
+// Estado en memoria del Tablero Maestro de Asignación (Modo borrador seguro hasta presionar Guardar)
+let borradorAgendaOts = {}; // { [idOT]: { maquina, operario, slotInicio, duracionMin } }
+let excepcionesCeldasBoard = {}; // { [`${recurso}_${slotClave}`]: "BLOQUEAR" | "HABILITAR" }
+let historialDeshacerBoard = [];
+let hayCambiosSinGuardarBoard = false;
+let bloqueEditandoBoardId = null;
+
+const PALETA_BLOQUES_OM = [
+    "#2563eb", "#0d9488", "#7c3aed", "#d97706", "#059669",
+    "#db2777", "#4f46e5", "#0284c7", "#b45309", "#15803d",
+    "#9333ea", "#0369a1"
+];
+
+function colorBloquePorOM(folioOM) {
+    const str = String(folioOM || "OM");
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
+    return PALETA_BLOQUES_OM[Math.abs(hash) % PALETA_BLOQUES_OM.length];
+}
+
 function cambiarTabPlan(tab) {
     document.getElementById("secPlanMain").style.display = tab === "main" ? "block" : "none";
     document.getElementById("secPlanControl").style.display = tab === "control" ? "block" : "none";
@@ -21,21 +41,678 @@ function cambiarTabPlan(tab) {
     document.getElementById("btnTabPlanOps").classList.toggle("activo", tab === "ops");
 
     if (tab === "control") renderizarControlOtsPlaneacion();
-    if (tab === "gantt") renderizarGanttExcel();
+    if (tab === "gantt") renderizarTableroAsignacion();
 }
 
 async function cargarPlaneacion(forzar = false) {
     try {
         dataTallerCache = await cargarTodoTaller(forzar);
         mostrarBannerEcoGlobal(dataTallerCache.ordenes, "Planeacion", usuarioActual, () => cargarPlaneacion(false));
+        sincronizarBorradorBoardDesdeServidor();
         renderizarSobrantes();
         renderizarRecepcion();
         renderizarOrdenesPlaneacion();
         renderizarControlOtsPlaneacion();
+        renderizarTableroAsignacion();
+        renderizarCatalogoMaquinas();
         renderizarCatalogoOperadores();
     } catch (e) {
         alert("⚠️ Error cargando planeación: " + e.message);
     }
+}
+
+function obtenerOpcionesMaquinasSelect(valorActual = "") {
+    const maqsCat = (dataTallerCache.maquinas_taller || [])
+        .filter(m => String(m.Activa || "Sí").trim() === "Sí")
+        .map(m => String(m.Nombre_Maquina || "").trim());
+    const unicas = [...new Set(maqsCat)];
+    let html = unicas.map(m => `<option value="${m}" ${m === valorActual ? "selected" : ""}>${m}</option>`).join("");
+    if (valorActual && !unicas.includes(valorActual)) {
+        html += `<option value="${valorActual}" selected>${valorActual}</option>`;
+    }
+    return html || `<option value="General">General</option>`;
+}
+
+// =========================================================================
+// TABLERO MAESTRO DE ASIGNACIÓN Y SECUENCIACIÓN (100% CUSTOMIZABLE)
+// =========================================================================
+function sincronizarBorradorBoardDesdeServidor() {
+    borradorAgendaOts = {};
+    historialDeshacerBoard = [];
+    hayCambiosSinGuardarBoard = false;
+    const ots = (dataTallerCache.ordenes_trabajo || []).filter(x => x.Estado_OT !== "Cancelada");
+    ots.forEach(ot => {
+        borradorAgendaOts[ot.ID_OT] = {
+            maquina: String(ot.Maquina_Asignada || "General").trim(),
+            operario: String(ot.Operario_Asignado || "Por Asignar").trim(),
+            slotInicio: String(ot.Slot_Inicio_Plan || "").trim(),
+            duracionMin: Math.max(30, Number(ot.Tiempo_Est_Total_Min || 30))
+        };
+    });
+    actualizarBotonesBoard();
+}
+
+function actualizarBotonesBoard() {
+    const btnUndo = document.getElementById("btnDeshacerBoard");
+    const btnSave = document.getElementById("btnGuardarBoard");
+    if (btnUndo) btnUndo.disabled = historialDeshacerBoard.length === 0;
+    if (btnSave) {
+        btnSave.textContent = hayCambiosSinGuardarBoard
+            ? "💾 Guardar Agenda en Piso (*Cambios sin guardar)"
+            : "💾 Guardar Agenda en Piso";
+    }
+}
+
+function guardarSnapshotBoard() {
+    historialDeshacerBoard.push(JSON.parse(JSON.stringify({ borradorAgendaOts, excepcionesCeldasBoard })));
+    if (historialDeshacerBoard.length > 25) historialDeshacerBoard.shift();
+}
+
+function deshacerMovimientoBoard() {
+    if (historialDeshacerBoard.length === 0) return;
+    const prev = historialDeshacerBoard.pop();
+    borradorAgendaOts = prev.borradorAgendaOts;
+    excepcionesCeldasBoard = prev.excepcionesCeldasBoard;
+    hayCambiosSinGuardarBoard = historialDeshacerBoard.length > 0;
+    document.getElementById("bannerImpactoBoard").style.display = "none";
+    actualizarBotonesBoard();
+    renderizarTableroAsignacion();
+}
+
+function generarLineaTiempoSlots() {
+    const inpFecha = document.getElementById("ganttFechaBase");
+    if (!inpFecha.value) inpFecha.value = new Date().toISOString().split("T")[0];
+
+    const baseDate = new Date(inpFecha.value + "T00:00:00");
+    const diasNombres = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+    const parseHM = (hhmm, def) => {
+        const [h, m] = String(hhmm || def).split(":").map(Number);
+        return h * 60 + m;
+    };
+
+    const entBase = parseHM(document.getElementById("ganttEntradaLV").value, "07:30");
+    const salBase = parseHM(document.getElementById("ganttSalidaLV").value, "17:00");
+    const lunIni = parseHM(document.getElementById("boardLunchInicio").value, "13:00");
+    const lunDur = Number(document.getElementById("boardLunchDuracion").value || 0);
+    const extras = dataTallerCache.horarios_extra || [];
+
+    const diasActivosMap = {
+        0: document.getElementById("diaAct0").checked,
+        1: document.getElementById("diaAct1").checked,
+        2: document.getElementById("diaAct2").checked,
+        3: document.getElementById("diaAct3").checked,
+        4: document.getElementById("diaAct4").checked,
+        5: document.getElementById("diaAct5").checked,
+        6: document.getElementById("diaAct6").checked
+    };
+
+    const timeline = [];
+    for (let d = 0; d < 7; d++) {
+        const dt = new Date(baseDate);
+        dt.setDate(baseDate.getDate() + d);
+        const yyyy = dt.getFullYear();
+        const mm = String(dt.getMonth() + 1).padStart(2, "0");
+        const dd = String(dt.getDate()).padStart(2, "0");
+        const fechaIso = `${yyyy}-${mm}-${dd}`;
+        const dow = dt.getDay();
+        const diaActivo = !!diasActivosMap[dow];
+        const esFinSem = (dow === 0 || dow === 6);
+
+        const extrasDia = extras.filter(ex => String(ex.Fecha_Dia || "").split("T")[0] === fechaIso);
+
+        for (let m = 360; m < 1260; m += 30) {
+            const hh = String(Math.floor(m / 60)).padStart(2, "0");
+            const minStr = String(m % 60).padStart(2, "0");
+            const clave = `${fechaIso}_${hh}:${minStr}`;
+
+            let tipoBase = "OFF";
+            if (diaActivo) {
+                if (lunDur > 0 && m >= lunIni && m < (lunIni + lunDur)) {
+                    tipoBase = "PAUSA";
+                } else if (m >= entBase && m < salBase) {
+                    tipoBase = "NORMAL";
+                }
+            }
+
+            timeline.push({
+                idx: timeline.length,
+                clave,
+                fechaIso,
+                diaLabel: `${diasNombres[dow]} ${dd}/${mm}`,
+                horaLabel: `${hh}:${minStr}`,
+                minutoDia: m,
+                diaActivo,
+                esFinSem,
+                tipoBase,
+                extrasDia
+            });
+        }
+    }
+    return timeline;
+}
+
+function slotDisponibleParaRecurso(slotObj, vistaPor, nombreRecurso) {
+    const keyExcep = `${nombreRecurso}_${slotObj.clave}`;
+    if (excepcionesCeldasBoard[keyExcep] === "BLOQUEAR") return "PAUSA";
+    if (excepcionesCeldasBoard[keyExcep] === "HABILITAR") return "NORMAL";
+
+    if (slotObj.tipoBase === "PAUSA") return "PAUSA";
+    if (slotObj.tipoBase === "NORMAL") return "NORMAL";
+
+    const m = slotObj.minutoDia;
+    for (const ex of (slotObj.extrasDia || [])) {
+        const coincide = vistaPor === "MAQUINA"
+            ? String(ex.Maquina_O_Area || "").trim().toLowerCase() === nombreRecurso.toLowerCase()
+            : String(ex.Operario_Confirmado || "").trim().toLowerCase() === nombreRecurso.toLowerCase();
+        if (!coincide) continue;
+
+        // Si el tiempo extra tiene pausa/cena personalizada
+        const notasStr = String(ex.Notas || "");
+        const matchPausa = notasStr.match(/\[PAUSA_EXTRA:(\d{2}:\d{2})\]/);
+        if (matchPausa) {
+            const [ph, pm] = matchPausa[1].split(":").map(Number);
+            if (m === (ph * 60 + pm)) return "PAUSA";
+        }
+
+        if (!slotObj.esFinSem && String(ex.Pre_Turno_6_730) === "Sí" && m >= 360 && m < 450) return "EXTRA";
+        if (!slotObj.esFinSem && String(ex.Post_Turno_17_21) === "Sí" && m >= 1020 && m < 1260) return "EXTRA";
+        if (slotObj.esFinSem && String(ex.Sabado_8_13) === "Sí" && m >= 480 && m < 780) return "EXTRA";
+    }
+
+    return "OFF";
+}
+
+function alternarBloqueoCeldaManual(ev, nombreRecurso, slotClave, estadoActual) {
+    ev.preventDefault();
+    guardarSnapshotBoard();
+    const keyExcep = `${nombreRecurso}_${slotClave}`;
+    if (estadoActual === "NORMAL" || estadoActual === "EXTRA") {
+        excepcionesCeldasBoard[keyExcep] = "BLOQUEAR";
+    } else {
+        excepcionesCeldasBoard[keyExcep] = "HABILITAR";
+    }
+    hayCambiosSinGuardarBoard = true;
+    actualizarBotonesBoard();
+    renderizarTableroAsignacion();
+}
+
+function avanzarSlotsHabiles(timeline, idxInicio, cantidadBloques30Min, vistaPor, nombreRecurso) {
+    const indicesOcupados = [];
+    let cursor = Math.max(0, idxInicio);
+    let restantes = Math.max(1, cantidadBloques30Min);
+
+    while (cursor < timeline.length && restantes > 0) {
+        const estadoSlot = slotDisponibleParaRecurso(timeline[cursor], vistaPor, nombreRecurso);
+        if (estadoSlot === "NORMAL" || estadoSlot === "EXTRA") {
+            indicesOcupados.push(cursor);
+            restantes--;
+        }
+        cursor++;
+    }
+    return indicesOcupados;
+}
+
+function renderizarTableroAsignacion() {
+    if (!dataTallerCache) return;
+    const vistaPor = document.getElementById("boardVistaPor").value;
+    const filtroTipo = document.getElementById("boardFiltroTipo").value;
+    const timeline = generarLineaTiempoSlots();
+    const mapaIdxPorClave = {};
+    timeline.forEach(s => { mapaIdxPorClave[s.clave] = s.idx; });
+
+    const todasOts = (dataTallerCache.ordenes_trabajo || []).filter(o => o.Estado_OT !== "Cancelada" && o.Estado_OT !== "Terminada");
+    const ordenes = dataTallerCache.ordenes || [];
+
+    const otsFiltradas = todasOts.filter(ot => {
+        const t = String(ot.Tipo_Operacion || "CNC").trim();
+        if (filtroTipo === "CNC") return t === "CNC";
+        if (filtroTipo === "CONV_MAN") return t !== "CNC";
+        return true;
+    });
+
+    let filasRecursos = [];
+    if (vistaPor === "MAQUINA") {
+        filasRecursos = (dataTallerCache.maquinas_taller || [])
+            .filter(m => String(m.Activa || "Sí").trim() === "Sí")
+            .filter(m => {
+                if (filtroTipo === "CNC") return m.Tipo_Proceso === "CNC";
+                if (filtroTipo === "CONV_MAN") return m.Tipo_Proceso !== "CNC";
+                return true;
+            })
+            .map(m => ({ nombre: String(m.Nombre_Maquina).trim(), sub: m.Tipo_Proceso }));
+    } else {
+        filasRecursos = (dataTallerCache.operadores || [])
+            .filter(o => String(o.Activo || "Sí").trim() === "Sí")
+            .filter(o => {
+                const esp = String(o.Especialidad || "");
+                if (filtroTipo === "CNC") return esp.includes("CNC");
+                if (filtroTipo === "CONV_MAN") return !esp.includes("CNC") || esp.includes("Multiproceso");
+                return true;
+            })
+            .map(o => ({ nombre: String(o.Nombre).trim(), sub: `${o.Especialidad || ""} (${o.Maquina_Principal || ""})` }));
+    }
+
+    const sinProgramar = [];
+    const ocupacionCeldas = {};
+    const ocupacionPersonaPorSlot = {};
+
+    const evaluaciones = otsFiltradas.map(ot => {
+        const b = borradorAgendaOts[ot.ID_OT] || {
+            maquina: String(ot.Maquina_Asignada || "General").trim(),
+            operario: String(ot.Operario_Asignado || "Por Asignar").trim(),
+            slotInicio: String(ot.Slot_Inicio_Plan || "").trim(),
+            duracionMin: Math.max(30, Number(ot.Tiempo_Est_Total_Min || 30))
+        };
+        const bloques = Math.max(1, Math.ceil(Number(b.duracionMin || 30) / 30));
+        const recursoKey = vistaPor === "MAQUINA" ? b.maquina : b.operario;
+        const idxIni = mapaIdxPorClave[b.slotInicio];
+
+        if (idxIni === undefined || !recursoKey || recursoKey === "Por Asignar") {
+            sinProgramar.push({ ot, b, bloques });
+            return null;
+        }
+
+        const slotsUsados = avanzarSlotsHabiles(timeline, idxIni, bloques, vistaPor, recursoKey);
+        const ultimoSlot = slotsUsados.length > 0 ? timeline[slotsUsados[slotsUsados.length - 1]] : null;
+
+        const omObj = ordenes.find(o => String(o.Folio_OM).trim() === String(ot.Folio_OM).trim());
+        const fechaComp = omObj && omObj.Fecha_Entrega ? String(omObj.Fecha_Entrega).split("T")[0] : "";
+        const llegaTarde = Boolean(ultimoSlot && fechaComp && ultimoSlot.fechaIso > fechaComp);
+
+        slotsUsados.forEach(sIdx => {
+            if (b.operario && b.operario !== "Por Asignar") {
+                const kP = `${b.operario}_${sIdx}`;
+                ocupacionPersonaPorSlot[kP] = (ocupacionPersonaPorSlot[kP] || 0) + 1;
+            }
+        });
+
+        return { ot, b, bloques, recursoKey, slotsUsados, ultimoSlot, llegaTarde };
+    }).filter(Boolean);
+
+    evaluaciones.forEach(ev => {
+        const tieneChoqueHumano = ev.slotsUsados.some(sIdx => (ocupacionPersonaPorSlot[`${ev.b.operario}_${sIdx}`] || 0) > 1);
+        ev.slotsUsados.forEach((sIdx, pos) => {
+            ocupacionCeldas[`${ev.recursoKey}_${sIdx}`] = {
+                ot: ev.ot,
+                b: ev.b,
+                bloques: ev.bloques,
+                esInicio: pos === 0,
+                tarde: ev.llegaTarde,
+                choque: tieneChoqueHumano
+            };
+        });
+    });
+
+    const bandeja = document.getElementById("bandejaSinProgramar");
+    if (sinProgramar.length === 0) {
+        bandeja.innerHTML = `<span style="font-size:12px; color:#166534; font-weight:600;">✅ Todas las órdenes visibles están programadas en el tablero. (Haz clic sobre un bloque en el tablero para editar duración o regresarlo aquí).</span>`;
+    } else {
+        bandeja.innerHTML = sinProgramar.map(item => {
+            const color = colorBloquePorOM(item.ot.Folio_OM);
+            const horasTxt = (Number(item.b.duracionMin || 30) / 60).toFixed(1);
+            return `
+                <div class="tarjeta-carga" draggable="true" ondragstart="iniciarArrastreBloque(event, '${item.ot.ID_OT}')" style="background:${color};" title="Arrastra hacia una casilla del tablero">
+                    📋 ${item.ot.ID_OT} (${item.ot.Folio_OM}) • P${item.ot.Numero_Paso}: ${item.ot.Pieza} [${horasTxt}h / ${item.bloques} bloq]
+                </div>
+            `;
+        }).join("");
+    }
+
+    const slotsVisibles = timeline.filter(s => s.minutoDia >= 420 && s.minutoDia < 1230);
+
+    let html = `<table class="board-table"><thead><tr><th class="col-recurso">${vistaPor === 'MAQUINA' ? '🏭 Máquina / Estación' : '👷 Trabajador'}</th>`;
+    slotsVisibles.forEach(s => {
+        html += `<th><div style="font-size:10px; color:#38bdf8;">${s.diaLabel}</div><div>${s.horaLabel}</div></th>`;
+    });
+    html += `</tr></thead><tbody>`;
+
+    filasRecursos.forEach(rec => {
+        html += `<tr><td class="col-recurso">${rec.nombre}<div style="font-size:10px; color:#94a3b8; font-weight:normal;">${rec.sub}</div></td>`;
+        slotsVisibles.forEach(s => {
+            const occ = ocupacionCeldas[`${rec.nombre}_${s.idx}`];
+            const disp = slotDisponibleParaRecurso(s, vistaPor, rec.nombre);
+
+            if (occ) {
+                const color = colorBloquePorOM(occ.ot.Folio_OM);
+                const clsExtra = occ.tarde ? "tarde" : (occ.choque ? "choque" : "");
+                const labelCelda = occ.esInicio
+                    ? `${occ.ot.ID_OT} (${occ.ot.Folio_OM}) • ${occ.ot.Pieza}`
+                    : `↳ ${occ.ot.ID_OT}`;
+                html += `
+                    <td class="slot-celda" style="padding:2px;"
+                        ondragover="event.preventDefault(); this.classList.add('drag-over');"
+                        ondragleave="this.classList.remove('drag-over');"
+                        ondrop="soltarBloqueEnCelda(event, '${rec.nombre}', '${s.clave}')">
+                        <div class="bloque-carga-celda ${clsExtra}" draggable="true"
+                             ondragstart="iniciarArrastreBloque(event, '${occ.ot.ID_OT}')"
+                             onclick="abrirModalEditarBloqueBoard('${occ.ot.ID_OT}')"
+                             style="background:${color};"
+                             title="${occ.ot.ID_OT} | ${occ.ot.Pieza} | Maq: ${occ.b.maquina} | Op: ${occ.b.operario} | Clic para ajustar duración o asignación">
+                            ${labelCelda}
+                        </div>
+                    </td>
+                `;
+            } else if (disp === "PAUSA") {
+                html += `<td class="slot-celda pausa" oncontextmenu="alternarBloqueoCeldaManual(event, '${rec.nombre}', '${s.clave}', 'PAUSA')" title="Pausa / Lunch (Clic derecho para habilitar esta casilla)">PAUSA</td>`;
+            } else if (disp === "OFF") {
+                html += `<td class="slot-celda off" oncontextmenu="alternarBloqueoCeldaManual(event, '${rec.nombre}', '${s.clave}', 'OFF')" title="Fuera de jornada (Clic derecho para habilitar esta casilla)"></td>`;
+            } else {
+                html += `
+                    <td class="slot-celda libre ${disp === 'EXTRA' ? 'extra' : ''}"
+                        oncontextmenu="alternarBloqueoCeldaManual(event, '${rec.nombre}', '${s.clave}', '${disp}')"
+                        ondragover="event.preventDefault(); this.classList.add('drag-over');"
+                        ondragleave="this.classList.remove('drag-over');"
+                        ondrop="soltarBloqueEnCelda(event, '${rec.nombre}', '${s.clave}')"
+                        title="Soltar bloque aquí (${s.diaLabel} ${s.horaLabel}) • Clic derecho para bloquear pausa">
+                    </td>
+                `;
+            }
+        });
+        html += `</tr>`;
+    });
+
+    html += `</tbody></table>`;
+    document.getElementById("contenedorMatrizBoard").innerHTML = html;
+}
+
+function iniciarArrastreBloque(ev, idOT) {
+    ev.dataTransfer.setData("text/plain", idOT);
+}
+
+function soltarEnBandejaSinProgramar(ev) {
+    ev.preventDefault();
+    const idOT = ev.dataTransfer.getData("text/plain");
+    if (!idOT || !borradorAgendaOts[idOT]) return;
+    guardarSnapshotBoard();
+    borradorAgendaOts[idOT].slotInicio = "";
+    hayCambiosSinGuardarBoard = true;
+    actualizarBotonesBoard();
+    renderizarTableroAsignacion();
+}
+
+function soltarBloqueEnCelda(ev, recursoDestino, slotClaveDestino) {
+    ev.preventDefault();
+    ev.currentTarget.classList.remove("drag-over");
+    const idOT = ev.dataTransfer.getData("text/plain");
+    if (!idOT || !borradorAgendaOts[idOT]) return;
+
+    const vistaPor = document.getElementById("boardVistaPor").value;
+    const modoDrop = document.getElementById("boardModoDrop").value;
+    const timeline = generarLineaTiempoSlots();
+    const mapaIdxPorClave = {};
+    timeline.forEach(s => { mapaIdxPorClave[s.clave] = s.idx; });
+
+    guardarSnapshotBoard();
+
+    if (vistaPor === "MAQUINA") {
+        borradorAgendaOts[idOT].maquina = recursoDestino;
+    } else {
+        borradorAgendaOts[idOT].operario = recursoDestino;
+    }
+    borradorAgendaOts[idOT].slotInicio = slotClaveDestino;
+
+    const avisosRecorrido = [];
+    const todasOts = (dataTallerCache.ordenes_trabajo || []).filter(o => o.Estado_OT !== "Cancelada" && o.Estado_OT !== "Terminada");
+
+    // 1. Recorrer fila del recurso destino si el modo es RECORRER o CASCADA
+    if (modoDrop === "RECORRER" || modoDrop === "CASCADA") {
+        const otsMismoRecurso = todasOts.filter(o => {
+            const b = borradorAgendaOts[o.ID_OT];
+            if (!b || !b.slotInicio) return false;
+            const rec = vistaPor === "MAQUINA" ? b.maquina : b.operario;
+            return rec === recursoDestino;
+        });
+
+        otsMismoRecurso.sort((a, b) => {
+            const idxA = mapaIdxPorClave[borradorAgendaOts[a.ID_OT].slotInicio] ?? 99999;
+            const idxB = mapaIdxPorClave[borradorAgendaOts[b.ID_OT].slotInicio] ?? 99999;
+            if (idxA !== idxB) return idxA - idxB;
+            return a.ID_OT === idOT ? -1 : 1;
+        });
+
+        let cursorLibre = 0;
+        otsMismoRecurso.forEach(otItem => {
+            const b = borradorAgendaOts[otItem.ID_OT];
+            const idxDeseado = mapaIdxPorClave[b.slotInicio] ?? 0;
+            const idxReal = Math.max(idxDeseado, cursorLibre);
+            const bloques = Math.max(1, Math.ceil(Number(b.duracionMin || 30) / 30));
+            const ocupados = avanzarSlotsHabiles(timeline, idxReal, bloques, vistaPor, recursoDestino);
+
+            if (ocupados.length > 0) {
+                const nuevaClave = timeline[ocupados[0]].clave;
+                const slotFin = timeline[ocupados[ocupados.length - 1]];
+                if (nuevaClave !== b.slotInicio && otItem.ID_OT !== idOT) {
+                    avisosRecorrido.push(`• <strong>${otItem.ID_OT} (${otItem.Folio_OM})</strong> se recorrió al <strong>${slotFin.diaLabel}</strong> (termina ${slotFin.horaLabel})`);
+                }
+                b.slotInicio = nuevaClave;
+                cursorLibre = ocupados[ocupados.length - 1] + 1;
+            }
+        });
+    }
+
+    // 2. Recorrer en Cascada pasos posteriores de la misma OM (Paso 1 -> Paso 2 -> Paso 3)
+    if (modoDrop === "CASCADA") {
+        const otMovida = todasOts.find(x => x.ID_OT === idOT);
+        if (otMovida) {
+            const pasosMismaOM = todasOts
+                .filter(x => String(x.Folio_OM).trim() === String(otMovida.Folio_OM).trim())
+                .sort((a, b) => Number(a.Numero_Paso || 1) - Number(b.Numero_Paso || 1));
+
+            let ultimoIdxFinPaso = -1;
+            pasosMismaOM.forEach(p => {
+                const bp = borradorAgendaOts[p.ID_OT];
+                if (!bp || !bp.slotInicio) return;
+                const idxP = mapaIdxPorClave[bp.slotInicio] ?? 0;
+                const recP = vistaPor === "MAQUINA" ? bp.maquina : bp.operario;
+                const bloqP = Math.max(1, Math.ceil(Number(bp.duracionMin || 30) / 30));
+
+                if (ultimoIdxFinPaso !== -1 && idxP <= ultimoIdxFinPaso) {
+                    const ocupP = avanzarSlotsHabiles(timeline, ultimoIdxFinPaso + 1, bloqP, vistaPor, recP);
+                    if (ocupP.length > 0) {
+                        bp.slotInicio = timeline[ocupP[0]].clave;
+                        const sFin = timeline[ocupP[ocupP.length - 1]];
+                        avisosRecorrido.push(`• 🔗 Cascada OM ${p.Folio_OM}: <strong>Paso ${p.Numero_Paso} (${p.ID_OT})</strong> ajustado al <strong>${sFin.diaLabel} ${sFin.horaLabel}</strong>`);
+                        ultimoIdxFinPaso = ocupP[ocupP.length - 1];
+                    }
+                } else {
+                    const ocupP = avanzarSlotsHabiles(timeline, idxP, bloqP, vistaPor, recP);
+                    if (ocupP.length > 0) ultimoIdxFinPaso = ocupP[ocupP.length - 1];
+                }
+            });
+        }
+    }
+
+    const banner = document.getElementById("bannerImpactoBoard");
+    if (avisosRecorrido.length > 0) {
+        banner.style.display = "block";
+        banner.innerHTML = `<strong>⚡ Reprogramación Automática Aplicada:</strong><br>${avisosRecorrido.join("<br>")}`;
+    } else {
+        banner.style.display = "none";
+    }
+
+    hayCambiosSinGuardarBoard = true;
+    actualizarBotonesBoard();
+    renderizarTableroAsignacion();
+}
+
+function abrirModalEditarBloqueBoard(idOT) {
+    const b = borradorAgendaOts[idOT];
+    const ot = (dataTallerCache.ordenes_trabajo || []).find(x => x.ID_OT === idOT);
+    if (!b || !ot) return;
+
+    bloqueEditandoBoardId = idOT;
+    document.getElementById("modalEditarBloqueBoard").style.display = "flex";
+    document.getElementById("tituloEditarBloque").textContent = `⚙️ Ajustar ${ot.ID_OT} (${ot.Folio_OM}) — ${ot.Pieza}`;
+    document.getElementById("editBloqueMaq").innerHTML = obtenerOpcionesMaquinasSelect(b.maquina);
+    document.getElementById("editBloqueOp").innerHTML = generarOpcionesOperadores(dataTallerCache, b.operario, true);
+    document.getElementById("editBloqueMin").value = b.duracionMin;
+}
+
+function aplicarEdicionBloqueBoard() {
+    if (!bloqueEditandoBoardId || !borradorAgendaOts[bloqueEditandoBoardId]) return;
+    guardarSnapshotBoard();
+    borradorAgendaOts[bloqueEditandoBoardId].maquina = document.getElementById("editBloqueMaq").value;
+    borradorAgendaOts[bloqueEditandoBoardId].operario = document.getElementById("editBloqueOp").value;
+    borradorAgendaOts[bloqueEditandoBoardId].duracionMin = Math.max(30, Number(document.getElementById("editBloqueMin").value || 30));
+
+    document.getElementById("modalEditarBloqueBoard").style.display = "none";
+    hayCambiosSinGuardarBoard = true;
+    actualizarBotonesBoard();
+    renderizarTableroAsignacion();
+}
+
+function quitarBloqueSeleccionadoABandeja() {
+    if (!bloqueEditandoBoardId || !borradorAgendaOts[bloqueEditandoBoardId]) return;
+    guardarSnapshotBoard();
+    borradorAgendaOts[bloqueEditandoBoardId].slotInicio = "";
+    document.getElementById("modalEditarBloqueBoard").style.display = "none";
+    hayCambiosSinGuardarBoard = true;
+    actualizarBotonesBoard();
+    renderizarTableroAsignacion();
+}
+
+async function guardarAgendaBoard() {
+    const cambios = Object.entries(borradorAgendaOts).map(([idOT, b]) => ({
+        idOT,
+        maquinaAsignada: b.maquina,
+        operarioAsignado: b.operario,
+        slotInicioPlan: b.slotInicio
+    }));
+
+    const btn = document.getElementById("btnGuardarBoard");
+    btn.disabled = true;
+    try {
+        const res = await fetch(API_URL, {
+            method: "POST",
+            body: JSON.stringify({
+                accion: "guardar_agenda_chinches",
+                cambios: cambios,
+                usuario: usuarioActual
+            })
+        });
+        const data = await res.json();
+        if (data.exito) {
+            alert("✅ Agenda de programación guardada y publicada en piso.");
+            await cargarPlaneacion(true);
+        } else {
+            alert("❌ Error al guardar agenda: " + data.error);
+        }
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+function abrirModalTiempoExtraBoard() {
+    document.getElementById("modalTiempoExtraBoard").style.display = "flex";
+    document.getElementById("extFechaDia").value = document.getElementById("ganttFechaBase").value || new Date().toISOString().split("T")[0];
+    document.getElementById("extMaquinaSel").innerHTML = obtenerOpcionesMaquinasSelect("");
+    document.getElementById("extOperarioSel").innerHTML = generarOpcionesOperadores(dataTallerCache, "", false);
+}
+
+document.getElementById("formTiempoExtraBoard").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const pausaModo = document.getElementById("extPausaModo").value;
+    const notasBase = document.getElementById("extNotas").value.trim();
+    const notasFinal = pausaModo !== "SIN_PAUSA" ? `[PAUSA_EXTRA:${pausaModo}] ${notasBase}` : notasBase;
+
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "guardar_horario_extra",
+            fechaDia: document.getElementById("extFechaDia").value,
+            maquina: document.getElementById("extMaquinaSel").value,
+            operarioConfirmado: document.getElementById("extOperarioSel").value,
+            preTurno: document.getElementById("extPreTurno").checked,
+            postTurno: document.getElementById("extPostTurno").checked,
+            sabado: document.getElementById("extSabado").checked,
+            notas: notasFinal,
+            usuario: usuarioActual
+        })
+    });
+    alert("✅ Turno extra habilitado en el tablero.");
+    document.getElementById("modalTiempoExtraBoard").style.display = "none";
+    await cargarPlaneacion(true);
+});
+
+// =========================================================================
+// CATÁLOGO DE MÁQUINAS Y OPERADORES
+// =========================================================================
+function renderizarCatalogoMaquinas() {
+    const tbody = document.getElementById("tbodyCatalogoMaquinas");
+    if (!tbody) return;
+    const maqs = dataTallerCache.maquinas_taller || [];
+    tbody.innerHTML = maqs.length ? "" : "<tr><td colspan='5'>Sin máquinas registradas.</td></tr>";
+    maqs.forEach(m => {
+        const activa = String(m.Activa || "Sí").trim() === "Sí";
+        tbody.innerHTML += `
+            <tr>
+                <td><strong>${m.ID_Maquina}</strong></td>
+                <td><strong>${m.Nombre_Maquina}</strong></td>
+                <td>${m.Tipo_Proceso}</td>
+                <td><span class="badge ${activa ? 'bg-rack' : 'bg-rev'}">${activa ? 'Sí' : 'Oculta'}</span></td>
+                <td><button type="button" class="btn btn-gris" onclick="toggleMaquinaTaller('${m.ID_Maquina}')">${activa ? 'Quitar / Ocultar' : 'Activar'}</button></td>
+            </tr>
+        `;
+    });
+}
+
+document.getElementById("formNuevaMaquina").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "agregar_maquina_taller",
+            nombreMaquina: document.getElementById("maqNuevoNombre").value.trim(),
+            tipoProceso: document.getElementById("maqNuevoTipo").value,
+            usuario: usuarioActual
+        })
+    });
+    document.getElementById("formNuevaMaquina").reset();
+    await cargarPlaneacion(true);
+});
+
+async function toggleMaquinaTaller(idMaq) {
+    await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "toggle_maquina_taller", idMaquina: idMaq }) });
+    await cargarPlaneacion(true);
+}
+
+function renderizarCatalogoOperadores() {
+    const tbody = document.getElementById("tbodyCatalogoOperadores");
+    const ops = dataTallerCache.operadores || [];
+    tbody.innerHTML = ops.length ? "" : "<tr><td colspan='6'>Sin operadores registrados.</td></tr>";
+    ops.forEach(o => {
+        const activo = String(o.Activo || "Sí") === "Sí";
+        tbody.innerHTML += `
+            <tr>
+                <td><strong>${o.ID_Operador}</strong></td>
+                <td><strong>${o.Nombre}</strong></td>
+                <td>${o.Especialidad || "-"}</td>
+                <td>${o.Maquina_Principal || "-"}</td>
+                <td><span class="badge ${activo ? 'bg-rack' : 'bg-rev'}">${activo ? 'Sí' : 'Inactivo'}</span></td>
+                <td><button type="button" class="btn btn-gris" onclick="toggleOperador('${o.ID_Operador}')">${activo ? 'Desactivar' : 'Activar'}</button></td>
+            </tr>
+        `;
+    });
+}
+
+document.getElementById("formNuevoOperador").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "agregar_operador",
+            nombre: document.getElementById("opNuevoNombre").value.trim(),
+            especialidad: document.getElementById("opNuevaEsp").value,
+            maquina: document.getElementById("opNuevaMaq").value.trim()
+        })
+    });
+    document.getElementById("formNuevoOperador").reset();
+    await cargarPlaneacion(true);
+});
+
+async function toggleOperador(idOp) {
+    await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "toggle_operador", idOperador: idOp }) });
+    await cargarPlaneacion(true);
 }
 
 // =========================================================================
@@ -156,7 +833,7 @@ function abrirModalAsignarOpPlan(idOT) {
     const ot = dataTallerCache.ordenes_trabajo.find(x => x.ID_OT === idOT);
     document.getElementById("modalAsignarOpPlan").style.display = "flex";
     document.getElementById("selOperadorModalPlan").innerHTML = generarOpcionesOperadores(dataTallerCache, ot.Operario_Asignado, false);
-    document.getElementById("txtMaquinaModalPlan").value = ot.Maquina_Asignada || "";
+    document.getElementById("txtMaquinaModalPlan").innerHTML = obtenerOpcionesMaquinasSelect(ot.Maquina_Asignada || "");
 }
 
 async function guardarAsignacionOperadorPlan() {
@@ -296,48 +973,6 @@ document.getElementById("formActaPlan").addEventListener("submit", async functio
         await cargarPlaneacion(false);
     }
 });
-
-// =========================================================================
-// CATÁLOGO DE OPERADORES
-// =========================================================================
-function renderizarCatalogoOperadores() {
-    const tbody = document.getElementById("tbodyCatalogoOperadores");
-    const ops = dataTallerCache.operadores || [];
-    tbody.innerHTML = ops.length ? "" : "<tr><td colspan='6'>Sin operadores registrados.</td></tr>";
-    ops.forEach(o => {
-        const activo = String(o.Activo || "Sí") === "Sí";
-        tbody.innerHTML += `
-            <tr>
-                <td><strong>${o.ID_Operador}</strong></td>
-                <td><strong>${o.Nombre}</strong></td>
-                <td>${o.Especialidad || "-"}</td>
-                <td>${o.Maquina_Principal || "-"}</td>
-                <td><span class="badge ${activo ? 'bg-rack' : 'bg-rev'}">${activo ? 'Sí' : 'Inactivo'}</span></td>
-                <td><button type="button" class="btn btn-gris" onclick="toggleOperador('${o.ID_Operador}')">${activo ? 'Desactivar' : 'Activar'}</button></td>
-            </tr>
-        `;
-    });
-}
-
-document.getElementById("formNuevoOperador").addEventListener("submit", async function (e) {
-    e.preventDefault();
-    await fetch(API_URL, {
-        method: "POST",
-        body: JSON.stringify({
-            accion: "agregar_operador",
-            nombre: document.getElementById("opNuevoNombre").value.trim(),
-            especialidad: document.getElementById("opNuevaEsp").value,
-            maquina: document.getElementById("opNuevaMaq").value.trim()
-        })
-    });
-    document.getElementById("formNuevoOperador").reset();
-    await cargarPlaneacion(false);
-});
-
-async function toggleOperador(idOp) {
-    await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "toggle_operador", idOperador: idOp }) });
-    await cargarPlaneacion(false);
-}
 
 // =========================================================================
 // SOBRANTES Y RECEPCIÓN A RACK
@@ -647,6 +1282,7 @@ function abrirModalProgramar(om) {
     document.getElementById("tituloProgramar").textContent = `🚀 Planificar Órdenes de Trabajo: ${om.Folio_OM} — ${om.Cliente}`;
     document.getElementById("newOtCant").value = om.Cantidad_Piezas || 1;
     document.getElementById("newOtDesc").value = om.Proyecto_Descripcion || "";
+    document.getElementById("newOtMaquina").innerHTML = obtenerOpcionesMaquinasSelect("");
     document.getElementById("newOtOperador").innerHTML = generarOpcionesOperadores(dataTallerCache, "", true);
 
     const otsPrevias = (dataTallerCache.ordenes_trabajo || []).filter(x => String(x.Folio_OM).trim() === String(om.Folio_OM).trim() && x.Estado_OT !== "Cancelada");
@@ -847,115 +1483,6 @@ function imprimirHojaViajeraDirecta(om) {
 }
 
 // =========================================================================
-// TABLERO GANTT HORA POR HORA
-// =========================================================================
-function renderizarGanttExcel() {
-    const inpFecha = document.getElementById("ganttFechaBase");
-    if (!inpFecha.value) inpFecha.value = new Date().toISOString().split("T")[0];
-
-    const ots = (dataTallerCache.ordenes_trabajo || []).filter(x => x.Estado_OT !== "Cancelada");
-    const tbodyRes = document.getElementById("tbodyResumenGantt");
-    tbodyRes.innerHTML = ots.length ? "" : "<tr><td colspan='6'>Sin Órdenes de Trabajo formadas.</td></tr>";
-
-    let minAcumInicio = 0;
-    const tramos = ots.map(ot => {
-        const planMin = Math.max(30, Number(ot.Tiempo_Est_Total_Min || 60));
-        const realMin = Math.round(Number(ot.Tiempo_Real_Seg || 0) / 60);
-        let estatus = "Planificado";
-        if (ot.Estado_OT === "En Curso") estatus = "⚙️ En Curso";
-        else if (ot.Estado_OT === "Terminada") {
-            const diff = realMin - planMin;
-            estatus = diff > 0 ? `Real (+${diff} min)` : (diff < 0 ? `Real (${diff} min)` : "Real (En tiempo)");
-        }
-
-        tbodyRes.innerHTML += `
-            <tr>
-                <td><strong>${ot.ID_OT}</strong> (${ot.Folio_OM})</td>
-                <td>Paso ${ot.Numero_Paso}: ${ot.Pieza}</td>
-                <td>${ot.Maquina_Asignada} / ${ot.Operario_Asignado}</td>
-                <td><strong>${planMin} min</strong></td>
-                <td>${realMin > 0 ? realMin + ' min' : '-'}</td>
-                <td><strong>${estatus}</strong></td>
-            </tr>
-        `;
-
-        const inicio = minAcumInicio;
-        const fin = minAcumInicio + planMin;
-        if (ot.Estado_OT !== "Terminada") minAcumInicio = fin;
-        return { ot, inicio, fin };
-    });
-
-    const baseDate = new Date(inpFecha.value + "T00:00:00");
-    const diasNombres = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
-    const parseHoraMin = (hhmm) => {
-        const [h, m] = String(hhmm || "07:30").split(":").map(Number);
-        return h * 60 + m;
-    };
-
-    const entLV = parseHoraMin(document.getElementById("ganttEntradaLV").value);
-    const salLV = parseHoraMin(document.getElementById("ganttSalidaLV").value);
-    const lunLV = parseHoraMin(document.getElementById("ganttLunchLV").value);
-    const sabAct = document.getElementById("ganttSabActivo").checked;
-    const domAct = document.getElementById("ganttDomActivo").checked;
-
-    const dias = [];
-    for (let d = 0; d < 7; d++) {
-        const dt = new Date(baseDate);
-        dt.setDate(baseDate.getDate() + d);
-        const dow = dt.getDay();
-        let activo = (dow >= 1 && dow <= 5) || (dow === 6 && sabAct) || (dow === 0 && domAct);
-        let ent = dow === 6 ? 480 : entLV;
-        let sal = dow === 6 ? 780 : salLV;
-        let lun = dow === 6 ? 600 : lunLV;
-        dias.push({ label: `${diasNombres[dow]} ${dt.toISOString().split("T")[0]}`, activo, ent, sal, lun });
-    }
-
-    const slots = [];
-    for (let m = 360; m < 1260; m += 30) slots.push(m);
-
-    const mapaCeldas = {};
-    let cursorEfectivo = 0;
-    dias.forEach((dia, dIdx) => {
-        slots.forEach(m => {
-            if (!dia.activo || m < dia.ent || m >= dia.sal) {
-                mapaCeldas[`${dIdx}_${m}`] = { tipo: "OFF" };
-            } else if (m === dia.lun) {
-                mapaCeldas[`${dIdx}_${m}`] = { tipo: "LUNCH" };
-            } else {
-                const encontrado = tramos.find(t => cursorEfectivo >= t.inicio && cursorEfectivo < t.fin && t.ot.Estado_OT !== "Terminada");
-                mapaCeldas[`${dIdx}_${m}`] = encontrado ? { tipo: "OT", ot: encontrado.ot } : { tipo: "LIBRE" };
-                cursorEfectivo += 30;
-            }
-        });
-    });
-
-    let htmlTabla = `<table class="gantt-table"><thead><tr><th>Horario</th>` +
-        dias.map(d => `<th>${d.label}<br><small>${d.activo ? 'ACTIVO' : 'INACTIVO'}</small></th>`).join("") +
-        `</tr></thead><tbody>`;
-
-    slots.forEach(m => {
-        const hh = String(Math.floor(m / 60)).padStart(2, "0");
-        const mm = String(m % 60).padStart(2, "0");
-        htmlTabla += `<tr><td><strong>${hh}:${mm}</strong></td>`;
-        dias.forEach((dia, dIdx) => {
-            const c = mapaCeldas[`${dIdx}_${m}`];
-            if (c.tipo === "LUNCH") {
-                htmlTabla += `<td class="celda-lunch">LUNCH</td>`;
-            } else if (c.tipo === "OT") {
-                const cls = c.ot.Estado_OT === "En Curso" ? "celda-ot-curso" : "celda-ot";
-                htmlTabla += `<td class="${cls}">${c.ot.ID_OT} — ${c.ot.Pieza}</td>`;
-            } else {
-                htmlTabla += `<td style="background:${c.tipo === 'OFF' ? '#f1f5f9' : '#ffffff'};"></td>`;
-            }
-        });
-        htmlTabla += `</tr>`;
-    });
-
-    htmlTabla += `</tbody></table>`;
-    document.getElementById("contenedorMatrizGantt").innerHTML = htmlTabla;
-}
-
-// =========================================================================
 // DETALLE DE PISO, PLANOS, SOPORTE URGENTE Y REPOSICIÓN SCRAP
 // =========================================================================
 async function abrirEjecucionPiso(om) {
@@ -1036,7 +1563,7 @@ async function enviarSolicitudUrgenteMaquina() {
             solicitante: usuarioActual
         })
     });
-    alert("🚨 Alerta enviada a CAD/CAM.");
+    alert("🚨 Alerta enviada a Manufactura CNC.");
     document.getElementById("boxSoporteUrgente").style.display = "none";
     await cargarPlaneacion(false);
 }
