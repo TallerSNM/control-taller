@@ -349,9 +349,9 @@
             </div>
         </div>
 
-        <!-- 2. BANDEJA DE TICKETS INTERNOS Y PAROS DE MÁQUINA -->
+        <!-- 2. BANDEJA DE TICKETS INTERNOS DIRECTOS DE DISEÑO -->
         <div class="card">
-            <h3 style="margin-top:0; color:#0369a1;">2. Tickets Internos Directos y 🚨 Paros de Máquina (Carril Exprés)</h3>
+            <h3 style="margin-top:0; color:#0369a1;">2. Tickets Internos Directos de Diseño / Planos (Sin Fabricación)</h3>
             <div style="overflow-x:auto;">
                 <table>
                     <thead>
@@ -389,10 +389,8 @@
             <div class="modal-body">
                 <div id="boxObsIng" style="display:none; background:#fee2e2; color:#991b1b; padding:12px; border-radius:8px; margin-bottom:14px;"></div>
 
-                <!-- FICHA COMPLETA DE LA ORDEN DE MAQUINADO -->
                 <div id="fichaOrdenCad" class="ficha-orden"></div>
 
-                <!-- CANAL DE CHAT TÉCNICO DIRECTO CON VENTAS E INGENIERÍA -->
                 <div class="caja-chat-om">
                     <strong style="color:#1e40af; font-size:13.5px;">💬 Canal de Dudas Técnicas de esta Orden (Ventas ↔ CAD/CAM ↔ Ingeniería)</strong>
                     <div id="cuerpoChatOmCad" style="margin-top:8px; margin-bottom:8px;"></div>
@@ -402,7 +400,6 @@
                     </div>
                 </div>
 
-                <!-- VINCULAR DISEÑO PDM -->
                 <div class="caja-pdm-vinc">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                         <div>
@@ -418,7 +415,6 @@
                     <div id="detalleDisenoVinculadoOM" style="margin-top:10px;"></div>
                 </div>
 
-                <!-- 1. REQUISICIONES -->
                 <div class="seccion-titulo">1. Requisiciones de Material (Para Ingeniería y Compras)</div>
                 <form id="formReq" class="grid-form">
                     <input type="hidden" id="editReqId">
@@ -437,7 +433,6 @@
                     <tbody id="tablaReqsOM"></tbody>
                 </table>
 
-                <!-- 2. RUTAS Y PROCESOS DE FABRICACIÓN -->
                 <div class="seccion-titulo">2. Ruta de Fabricación (CNC, Convencional y Procesos Manuales)</div>
                 <form id="formCam" class="grid-form">
                     <input type="hidden" id="editCamId">
@@ -480,7 +475,6 @@
                     <tbody id="tablaCamOM"></tbody>
                 </table>
 
-                <!-- 3. ARCHIVOS ADICIONALES -->
                 <div class="seccion-titulo">3. Documentos Adicionales de la Orden (Opcional si ya vinculaste Diseño PDM)</div>
                 <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
                     <input type="file" id="inputArchivosInventor" multiple style="max-width:450px;">
@@ -488,7 +482,6 @@
                 </div>
                 <div id="listaArchivosDrive" style="font-size:13px; color:#334155;"></div>
 
-                <!-- 4. ENVÍO A INGENIERÍA -->
                 <div style="margin-top: 25px; padding-top: 15px; border-top: 2px solid #e2e8f0; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
                     <button type="button" id="btnLimpiarPaquete" class="btn btn-rojo" onclick="limpiarPaqueteCompletoCAD()">🗑️ Limpiar Paquete / Volver a Cargar</button>
                     <button type="button" id="btnFinalizar" class="btn btn-morado" style="padding:12px 24px; font-size:15px;" onclick="enviarPaqueteAIngenieria()">🚀 Finalizar y Enviar Todo a Ingeniería</button>
@@ -534,7 +527,7 @@
         </div>
     </div>
 
-    <!-- MODAL TICKET INTERNO / PARO DE MÁQUINA -->
+    <!-- MODAL TICKET INTERNO DE DISEÑO -->
     <div id="modalTicketInterno" class="modal-overlay" style="z-index: 9500;">
         <div class="modal-ventana" style="max-width:840px;">
             <div class="modal-header" style="background:#0369a1;">
@@ -542,32 +535,6 @@
                 <button type="button" class="btn btn-gris" onclick="document.getElementById('modalTicketInterno').style.display='none'">✖ Cerrar</button>
             </div>
             <div class="modal-body">
-                <div id="boxRetrabajoUrgenteCAD" style="display:none; background:#fef2f2; border:2px solid #dc2626; border-radius:10px; padding:16px; margin-bottom:16px;">
-                    <h4 style="margin:0 0 8px 0; color:#991b1b;">🚨 PARO DE MÁQUINA — Rescate Rápido desde Carpeta de Diseño</h4>
-                    <div id="infoScrapParo" style="font-size:12.5px; font-weight:bold; margin-bottom:10px;"></div>
-
-                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-                        <button type="button" class="btn btn-teal" id="btnAbrirDisenoParo" onclick="abrirDisenoParoEnPuente()">📂 1. Abrir Diseño en CarpetaPuente (Modificar en Inventor)</button>
-                        <button type="button" class="btn btn-verde" id="btnSyncDisenoParo" style="display:none;" onclick="sincronizarDisenoParoDesdePuente()">🔓 2. Sincronizar y Desbloquear Diseño</button>
-                    </div>
-
-                    <div class="grid-form">
-                        <div>
-                            <label>3. Seleccionar Archivo de Rescate Existente (POSTPROCESADOS) *</label>
-                            <select id="selArchivoRescateExistente">
-                                <option value="">-- Cargando archivos del diseño... --</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label>4. Indicaciones de Rescate para Operador *</label>
-                            <input type="text" id="reworkMensaje" placeholder="Ej. Ejecutar desde bloque N140, herramienta T4 nueva">
-                        </div>
-                    </div>
-                    <div style="margin-top:12px;">
-                        <button type="button" id="btnLiberarRework" class="btn btn-rojo" onclick="liberarRetrabajoUrgente()">⚡ Liberar Programa de Rescate</button>
-                    </div>
-                </div>
-
                 <div class="caja-pdm-vinc">
                     <strong style="color:#0f766e;">📁 Diseño PDM Vinculado:</strong>
                     <div style="display:flex; gap:8px; margin-top:8px;">
@@ -580,7 +547,7 @@
                 <label>Historial / Chat con Solicitante:</label>
                 <div id="chatTicketInt" style="margin-bottom:12px;"></div>
 
-                <div id="boxControlesNormalesInt" class="grid-form">
+                <div class="grid-form">
                     <div><label>Fecha Compromiso CAD *</label><input type="date" id="intFechaCompromiso"></div>
                     <div>
                         <label>Actualizar Estatus</label>
@@ -591,7 +558,7 @@
                     </div>
                     <div style="grid-column: 1 / -1;"><label>Mensaje / Respuesta</label><input type="text" id="intMensaje" placeholder="Escribe actualización o link..."></div>
                 </div>
-                <div id="boxBotonesNormalesInt" style="margin-top:14px; display:flex; gap:10px;">
+                <div style="margin-top:14px; display:flex; gap:10px;">
                     <button type="button" id="btnResponderInt" class="btn btn-verde" onclick="guardarRespuestaTicketInterno()">💾 Guardar y Notificar</button>
                 </div>
             </div>

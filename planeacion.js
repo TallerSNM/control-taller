@@ -7,16 +7,20 @@ let omActivaPiso = null;
 let pasosOmActivaCache = [];
 let reqsOmActivaCache = [];
 let otsTemporalesLista = [];
+let otControlActivaId = null;
 
 function cambiarTabPlan(tab) {
     document.getElementById("secPlanMain").style.display = tab === "main" ? "block" : "none";
+    document.getElementById("secPlanControl").style.display = tab === "control" ? "block" : "none";
     document.getElementById("secPlanGantt").style.display = tab === "gantt" ? "block" : "none";
     document.getElementById("secPlanOps").style.display = tab === "ops" ? "block" : "none";
 
     document.getElementById("btnTabPlanMain").classList.toggle("activo", tab === "main");
+    document.getElementById("btnTabPlanControl").classList.toggle("activo", tab === "control");
     document.getElementById("btnTabPlanGantt").classList.toggle("activo", tab === "gantt");
     document.getElementById("btnTabPlanOps").classList.toggle("activo", tab === "ops");
 
+    if (tab === "control") renderizarControlOtsPlaneacion();
     if (tab === "gantt") renderizarGanttExcel();
 }
 
@@ -27,11 +31,271 @@ async function cargarPlaneacion(forzar = false) {
         renderizarSobrantes();
         renderizarRecepcion();
         renderizarOrdenesPlaneacion();
+        renderizarControlOtsPlaneacion();
         renderizarCatalogoOperadores();
     } catch (e) {
         alert("⚠️ Error cargando planeación: " + e.message);
     }
 }
+
+// =========================================================================
+// CONTROL OPERATIVO DE PISO EJECUTADO POR PLANEACIÓN
+// =========================================================================
+function calcularSegundosActivosPlan(ot) {
+    let base = Number(ot.Tiempo_Real_Seg || 0);
+    if (ot.Estado_OT === "En Curso" && ot.Fecha_Inicio_Real) {
+        const inicioMs = new Date(String(ot.Fecha_Inicio_Real).replace(" ", "T")).getTime();
+        if (!isNaN(inicioMs)) base += Math.max(0, Math.floor((Date.now() - inicioMs) / 1000));
+    }
+    return base;
+}
+
+function formatearMinSegPlan(totalSeg) {
+    const min = Math.floor(totalSeg / 60);
+    const seg = totalSeg % 60;
+    return `${String(min).padStart(2, "0")}:${String(seg).padStart(2, "0")}`;
+}
+
+function renderizarControlOtsPlaneacion() {
+    const tbody = document.getElementById("tbodyControlOtsPlan");
+    if (!tbody || !dataTallerCache) return;
+
+    const filtro = document.getElementById("filtroTipoOtPlan").value;
+    const todasOts = (dataTallerCache.ordenes_trabajo || []).filter(o => o.Estado_OT !== "Cancelada");
+
+    let lista = todasOts.filter(ot => {
+        const tipo = String(ot.Tipo_Operacion || "CNC").trim();
+        if (filtro === "CONV_MAN") return tipo !== "CNC";
+        if (filtro === "CNC") return tipo === "CNC";
+        return true;
+    });
+
+    lista.sort((a, b) => {
+        const tA = a.Estado_OT === "Terminada" ? 1 : 0;
+        const tB = b.Estado_OT === "Terminada" ? 1 : 0;
+        if (tA !== tB) return tA - tB;
+        if (String(a.Folio_OM) === String(b.Folio_OM)) return Number(a.Numero_Paso || 1) - Number(b.Numero_Paso || 1);
+        return 0;
+    });
+
+    if (lista.length === 0) {
+        tbody.innerHTML = "<tr><td colspan='9'>✅ No hay Órdenes de Trabajo en este filtro.</td></tr>";
+        return;
+    }
+
+    tbody.innerHTML = "";
+    lista.forEach(ot => {
+        const tipoOp = String(ot.Tipo_Operacion || "CNC");
+        const est = String(ot.Estado_OT || "En Cola");
+        const segAct = calcularSegundosActivosPlan(ot);
+        const estMin = Number(ot.Tiempo_Est_Total_Min || 0);
+        const atrasado = segAct > (estMin * 60) && est !== "Terminada";
+
+        const numPaso = Number(ot.Numero_Paso || 1);
+        const tipoEnt = String(ot.Tipo_Entrega_Plan || "Lote Completo");
+        const bloqueoPrevio = (est !== "Terminada" && numPaso > 1 && numPaso !== 99 && !tipoEnt.includes("Parcial"))
+            ? todasOts.find(x => String(x.Folio_OM).trim() === String(ot.Folio_OM).trim() && Number(x.Numero_Paso || 1) < numPaso && x.Estado_OT !== "Terminada")
+            : null;
+
+        let controles = "";
+        if (est === "En Cola" || est === "Pausada") {
+            if (bloqueoPrevio) {
+                controles = `<span class="badge bg-rev">🔒 Esperando Paso ${bloqueoPrevio.Numero_Paso} (${bloqueoPrevio.Tipo_Operacion})</span>`;
+            } else {
+                controles = `
+                    <button type="button" class="btn btn-verde" onclick="iniciarOTDesdePlan('${ot.ID_OT}')">▶️ ${est === 'Pausada' ? 'Reanudar' : 'Iniciar'}</button>
+                    <button type="button" class="btn btn-gris" onclick="abrirModalAsignarOpPlan('${ot.ID_OT}')">👷 Asignar</button>
+                `;
+            }
+        } else if (est === "En Curso") {
+            controles = `
+                <button type="button" class="btn btn-naranja" onclick="abrirModalPausaPlan('${ot.ID_OT}')">⏸️ Pausar</button>
+                <button type="button" class="btn btn-verde" onclick="abrirModalCerrarPlan('${ot.ID_OT}')">⏹️ Terminar</button>
+            `;
+        } else {
+            const efic = segAct > 0 ? Math.round(((estMin * 60) / segAct) * 100) : 100;
+            controles = `<span style="font-weight:bold; color:${efic >= 90 ? '#15803d' : '#b91c1c'};">Efic: ${efic}%</span>`;
+        }
+
+        tbody.innerHTML += `
+            <tr style="${atrasado ? 'background:#fef2f2;' : ''}">
+                <td><strong>${ot.ID_OT}</strong><br><small>${ot.Folio_OM}</small></td>
+                <td><span class="badge ${tipoOp === 'CNC' ? 'bg-prod' : 'bg-rev'}">${tipoOp}</span></td>
+                <td><strong>Paso ${ot.Numero_Paso}</strong>: ${ot.Pieza}</td>
+                <td><strong>${ot.Maquina_Asignada}</strong><br><small>${ot.Operario_Asignado}</small></td>
+                <td><strong>${ot.Cantidad_Lote} pzas</strong></td>
+                <td><strong>${estMin} min</strong></td>
+                <td>
+                    <span class="reloj-vivo ${atrasado ? 'reloj-atrasado' : ''}" data-plan-reloj="1" data-base="${ot.Tiempo_Real_Seg || 0}" data-inicio="${est === 'En Curso' ? ot.Fecha_Inicio_Real : ''}" data-est="${estMin * 60}">
+                        ${formatearMinSegPlan(segAct)}
+                    </span>
+                </td>
+                <td><span class="badge ${est === 'En Curso' ? 'bg-prod' : (est === 'Terminada' ? 'bg-rack' : 'bg-rev')}">${est}</span></td>
+                <td style="white-space:nowrap;">${controles}</td>
+            </tr>
+        `;
+    });
+}
+
+setInterval(() => {
+    document.querySelectorAll("[data-plan-reloj]").forEach(el => {
+        const ini = el.getAttribute("data-inicio");
+        if (!ini) return;
+        const base = Number(el.getAttribute("data-base") || 0);
+        const estSeg = Number(el.getAttribute("data-est") || 0);
+        const ms = new Date(ini.replace(" ", "T")).getTime();
+        if (isNaN(ms)) return;
+        const tot = base + Math.max(0, Math.floor((Date.now() - ms) / 1000));
+        el.textContent = formatearMinSegPlan(tot);
+        if (tot > estSeg) el.classList.add("reloj-atrasado");
+    });
+}, 1000);
+
+function abrirModalAsignarOpPlan(idOT) {
+    otControlActivaId = idOT;
+    const ot = dataTallerCache.ordenes_trabajo.find(x => x.ID_OT === idOT);
+    document.getElementById("modalAsignarOpPlan").style.display = "flex";
+    document.getElementById("selOperadorModalPlan").innerHTML = generarOpcionesOperadores(dataTallerCache, ot.Operario_Asignado, false);
+    document.getElementById("txtMaquinaModalPlan").value = ot.Maquina_Asignada || "";
+}
+
+async function guardarAsignacionOperadorPlan() {
+    const op = document.getElementById("selOperadorModalPlan").value;
+    const maq = document.getElementById("txtMaquinaModalPlan").value.trim();
+    if (!op || !maq) return alert("⚠️ Selecciona operador y máquina.");
+
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "actualizar_estado_ot",
+            idOT: otControlActivaId,
+            usuario: usuarioActual,
+            operarioAsignado: op,
+            maquinaAsignada: maq,
+            eventoTexto: `Asignada por Planeación a ${op} en ${maq}`
+        })
+    });
+    document.getElementById("modalAsignarOpPlan").style.display = "none";
+    await cargarPlaneacion(false);
+}
+
+async function iniciarOTDesdePlan(idOT) {
+    const ot = dataTallerCache.ordenes_trabajo.find(x => x.ID_OT === idOT);
+    if (!ot.Operario_Asignado || ot.Operario_Asignado === "Por Asignar") {
+        abrirModalAsignarOpPlan(idOT);
+        return;
+    }
+    const ahoraIso = new Date().toISOString().slice(0, 19).replace("T", " ");
+    const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "actualizar_estado_ot",
+            idOT: idOT,
+            usuario: usuarioActual,
+            operarioAsignado: ot.Operario_Asignado,
+            nuevoEstadoOT: "En Curso",
+            fechaInicioReal: ahoraIso,
+            motivoPausa: "",
+            eventoTexto: `Iniciada / Reanudada por Planeación (${ot.Operario_Asignado})`
+        })
+    });
+    const data = await res.json();
+    if (!data.exito) return alert("🚫 " + data.error);
+    await cargarPlaneacion(false);
+}
+
+function abrirModalPausaPlan(idOT) {
+    otControlActivaId = idOT;
+    document.getElementById("modalPausaOTPlan").style.display = "flex";
+}
+
+async function confirmarPausaOTPlan() {
+    const ot = dataTallerCache.ordenes_trabajo.find(x => x.ID_OT === otControlActivaId);
+    const motivo = document.getElementById("selMotivoPausaPlan").value;
+    const segAcum = calcularSegundosActivosPlan(ot);
+
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "actualizar_estado_ot",
+            idOT: ot.ID_OT,
+            usuario: usuarioActual,
+            nuevoEstadoOT: "Pausada",
+            tiempoRealSeg: segAcum,
+            motivoPausa: motivo,
+            eventoTexto: `Pausada por Planeación: ${motivo}`
+        })
+    });
+    document.getElementById("modalPausaOTPlan").style.display = "none";
+    await cargarPlaneacion(false);
+}
+
+function abrirModalCerrarPlan(idOT) {
+    otControlActivaId = idOT;
+    const ot = dataTallerCache.ordenes_trabajo.find(x => x.ID_OT === idOT);
+    document.getElementById("modalCerrarOTPlan").style.display = "flex";
+    document.getElementById("tituloCerrarOTPlan").textContent = `⏹️ Terminar ${ot.ID_OT} — ${ot.Pieza}`;
+    document.getElementById("otBuenasPlan").value = ot.Cantidad_Lote;
+    document.getElementById("otScrapPlan").value = 0;
+}
+
+async function confirmarCierreOTPlan() {
+    const ot = dataTallerCache.ordenes_trabajo.find(x => x.ID_OT === otControlActivaId);
+    const buenas = Number(document.getElementById("otBuenasPlan").value || 0);
+    const scrap = Number(document.getElementById("otScrapPlan").value || 0);
+    const segFinales = calcularSegundosActivosPlan(ot);
+    const ahoraIso = new Date().toISOString().slice(0, 19).replace("T", " ");
+
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "actualizar_estado_ot",
+            idOT: ot.ID_OT,
+            usuario: usuarioActual,
+            nuevoEstadoOT: "Terminada",
+            piezasTerminadas: buenas,
+            piezasScrap: scrap,
+            tiempoRealSeg: segFinales,
+            fechaFinReal: ahoraIso,
+            enviarACalidad: true,
+            piezasAInspeccionar: buenas,
+            eventoTexto: `Cerrada por Planeación: ${buenas} buenas, ${scrap} scrap en ${Math.round(segFinales / 60)} min`
+        })
+    });
+    document.getElementById("modalCerrarOTPlan").style.display = "none";
+    await cargarPlaneacion(false);
+}
+
+function abrirModalNuevaActaPlan() {
+    document.getElementById("modalActaPlan").style.display = "flex";
+    document.getElementById("formActaPlan").reset();
+    document.getElementById("actaOperarioPlan").innerHTML = generarOpcionesOperadores(dataTallerCache, "", false);
+}
+
+document.getElementById("formActaPlan").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "registrar_incidencia_personal",
+            operario: document.getElementById("actaOperarioPlan").value.trim(),
+            folioOM: document.getElementById("actaOMPlan").value.trim(),
+            idOT: document.getElementById("actaOTPlan").value.trim(),
+            tipoFalta: document.getElementById("actaTipoPlan").value,
+            minutosPerdidos: document.getElementById("actaMinutosPlan").value,
+            piezasDanadas: document.getElementById("actaPiezasPlan").value,
+            materialAfectado: document.getElementById("actaMaterialPlan").value.trim(),
+            descripcion: document.getElementById("actaDescPlan").value.trim(),
+            supervisor: usuarioActual
+        })
+    });
+    const data = await res.json();
+    if (data.exito) {
+        alert(`✅ Acta ${data.idActa} registrada correctamente.`);
+        document.getElementById("modalActaPlan").style.display = "none";
+        await cargarPlaneacion(false);
+    }
+});
 
 // =========================================================================
 // CATÁLOGO DE OPERADORES
@@ -296,8 +560,8 @@ function renderizarOrdenesPlaneacion() {
     const tbody = document.getElementById("tablaOrdenesPlan");
     const activas = (dataTallerCache.ordenes || []).filter(o => {
         const est = String(o.Estado_General || "");
-        if (est.includes("CANCELADA")) return false;
-        return est.includes("Planeación") || est.includes("Producción") || est.includes("Calidad") || est.includes("Entrega Parcial");
+        if (est.includes("CANCELADA") || est.includes("Entregado a Cliente")) return false;
+        return est.includes("Planeación") || est.includes("Producción") || est.includes("Calidad") || est.includes("Almacén") || est.includes("Entrega Parcial");
     });
 
     if (activas.length === 0) {
@@ -310,7 +574,6 @@ function renderizarOrdenesPlaneacion() {
         const reqsOm = dataTallerCache.requisiciones.filter(r => r.Folio_OM === o.Folio_OM);
         const resumenMat = reqsOm.map(r => `${r.ID_Req}: ${r.Cantidad_Recibida || 0}/${r.Cantidad} (${r.Estado_Material})`).join("<br>") || "Sin reqs";
 
-        // CANDADO HALLAZGO PLANEACIÓN: Debe estar aprobada por Ingeniería Y tener 100% del material en Rack/Máquina
         const tck = (dataTallerCache.tickets_cad || []).find(t => String(t.Folio_OM).trim() === String(o.Folio_OM).trim());
         const ingAprobada = !tck || String(tck.Estado_CAD || tck.Estado || "").includes("Aprobado");
         const matCompleto = reqsOm.every(r => ["En Rack Producción", "En Proceso en Máquina"].includes(String(r.Estado_Material || "").trim()));
@@ -457,12 +720,11 @@ function renderizarOtsTemporalesYBanco() {
         `).join("")
         : "<tr><td colspan='8'>Agrega arriba las Órdenes de Trabajo que deseas generar.</td></tr>";
 
-    // Verificar si se rebasó algún banco de horas (solo si Ventas cotizó > 0 en ese rubro o en general)
     const boxSob = document.getElementById("boxAlertaSobregiro");
     const btnGuardar = document.getElementById("btnGuardarProg");
     let excesoMsg = "";
     if (s.usoCnc > s.cotCnc) excesoMsg += `CNC excedido por ${(s.usoCnc - s.cotCnc).toFixed(2)} hrs. `;
-    if (s.usoConv > s.cotConv) excesoMsg += `Convencional excedido por ${(s.usoConv - s.usoConv + s.usoConv - s.cotConv).toFixed(2)} hrs. `;
+    if (s.usoConv > s.cotConv) excesoMsg += `Convencional excedido por ${(s.usoConv - s.cotConv).toFixed(2)} hrs. `;
     if (s.usoMan > s.cotMan) excesoMsg += `Manual excedido por ${(s.usoMan - s.cotMan).toFixed(2)} hrs. `;
 
     if (excesoMsg) {
@@ -515,7 +777,7 @@ async function guardarProgramacion() {
         })
     });
 
-    alert(`🚀 Órdenes de Trabajo creadas y liberadas a Producción.`);
+    alert(`🚀 Órdenes de Trabajo creadas y liberadas.`);
     document.getElementById("modalProgramar").style.display = "none";
     await cargarPlaneacion(false);
 }
@@ -562,7 +824,7 @@ function imprimirHojaViajeraDirecta(om) {
                 <button onclick="window.print()" style="padding:10px 20px; background:#0f172a; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">🖨️ Imprimir Hoja Viajera</button>
             </div>
             <div class="header">
-                <div><h1 style="margin:0; font-size:20px;">HOJA VIAJERA DE PRODUCCIÓN</h1><div>Escanear código de barras en Producción al iniciar y al terminar cada operación</div></div>
+                <div><h1 style="margin:0; font-size:20px;">HOJA VIAJERA DE PRODUCCIÓN</h1><div>Escanear código de barras en Piso al iniciar y al terminar cada operación</div></div>
                 <div style="text-align:right;"><strong style="font-size:18px;">${om.Folio_OM}</strong><br>Entrega: <strong>${String(om.Fecha_Entrega).split("T")[0]}</strong></div>
             </div>
             <div style="border:1px solid #333; padding:10px; background:#f8fafc; font-size:13px;">
@@ -585,19 +847,16 @@ function imprimirHojaViajeraDirecta(om) {
 }
 
 // =========================================================================
-// TABLERO GANTT HORA POR HORA (BLOQUES DE 30 MIN CON LUNCH COMO EXCEL)
+// TABLERO GANTT HORA POR HORA
 // =========================================================================
 function renderizarGanttExcel() {
     const inpFecha = document.getElementById("ganttFechaBase");
-    if (!inpFecha.value) {
-        inpFecha.value = new Date().toISOString().split("T")[0];
-    }
+    if (!inpFecha.value) inpFecha.value = new Date().toISOString().split("T")[0];
 
     const ots = (dataTallerCache.ordenes_trabajo || []).filter(x => x.Estado_OT !== "Cancelada");
     const tbodyRes = document.getElementById("tbodyResumenGantt");
     tbodyRes.innerHTML = ots.length ? "" : "<tr><td colspan='6'>Sin Órdenes de Trabajo formadas.</td></tr>";
 
-    // Construir bloques de 30 min acumulados para cada OT activa
     let minAcumInicio = 0;
     const tramos = ots.map(ot => {
         const planMin = Math.max(30, Number(ot.Tiempo_Est_Total_Min || 60));
@@ -622,13 +881,10 @@ function renderizarGanttExcel() {
 
         const inicio = minAcumInicio;
         const fin = minAcumInicio + planMin;
-        if (ot.Estado_OT !== "Terminada") {
-            minAcumInicio = fin;
-        }
+        if (ot.Estado_OT !== "Terminada") minAcumInicio = fin;
         return { ot, inicio, fin };
     });
 
-    // Generar matriz de 7 días x franjas de 30 min (06:00 a 21:00)
     const baseDate = new Date(inpFecha.value + "T00:00:00");
     const diasNombres = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
     const parseHoraMin = (hhmm) => {
@@ -651,17 +907,12 @@ function renderizarGanttExcel() {
         let ent = dow === 6 ? 480 : entLV;
         let sal = dow === 6 ? 780 : salLV;
         let lun = dow === 6 ? 600 : lunLV;
-        dias.push({
-            label: `${diasNombres[dow]} ${dt.toISOString().split("T")[0]}`,
-            activo, ent, sal, lun
-        });
+        dias.push({ label: `${diasNombres[dow]} ${dt.toISOString().split("T")[0]}`, activo, ent, sal, lun });
     }
 
-    // Recorrer slots de 30 min de 06:00 (360) a 21:00 (1260)
     const slots = [];
     for (let m = 360; m < 1260; m += 30) slots.push(m);
 
-    // Precalcular minuto efectivo acumulado por (día, slot)
     const mapaCeldas = {};
     let cursorEfectivo = 0;
     dias.forEach((dia, dIdx) => {
@@ -672,9 +923,7 @@ function renderizarGanttExcel() {
                 mapaCeldas[`${dIdx}_${m}`] = { tipo: "LUNCH" };
             } else {
                 const encontrado = tramos.find(t => cursorEfectivo >= t.inicio && cursorEfectivo < t.fin && t.ot.Estado_OT !== "Terminada");
-                mapaCeldas[`${dIdx}_${m}`] = encontrado
-                    ? { tipo: "OT", ot: encontrado.ot }
-                    : { tipo: "LIBRE" };
+                mapaCeldas[`${dIdx}_${m}`] = encontrado ? { tipo: "OT", ot: encontrado.ot } : { tipo: "LIBRE" };
                 cursorEfectivo += 30;
             }
         });
@@ -707,7 +956,7 @@ function renderizarGanttExcel() {
 }
 
 // =========================================================================
-// DETALLE DE PISO, PLANOS EN VISOR, SOPORTE URGENTE Y REPOSICIÓN SCRAP
+// DETALLE DE PISO, PLANOS, SOPORTE URGENTE Y REPOSICIÓN SCRAP
 // =========================================================================
 async function abrirEjecucionPiso(om) {
     omActivaPiso = om;

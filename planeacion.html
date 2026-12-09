@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <title>Planeación, Banco de Horas y Gantt - Taller</title>
+    <title>Planeación, Banco de Horas, Gantt y Control Piso - Taller</title>
     <script>
         const sesion = sessionStorage.getItem("sesionTaller");
         if (!sesion) window.location.replace("index.html");
@@ -45,7 +45,7 @@
         }
 
         .contenedor {
-            max-width: 1320px;
+            max-width: 1340px;
             margin: 22px auto;
             padding: 0 20px;
         }
@@ -157,6 +157,22 @@
             color: #1e40af;
         }
 
+        .reloj-vivo {
+            font-family: monospace;
+            font-size: 14px;
+            font-weight: bold;
+            padding: 4px 8px;
+            border-radius: 6px;
+            background: #0f172a;
+            color: #38bdf8;
+            display: inline-block;
+        }
+
+        .reloj-atrasado {
+            background: #991b1b;
+            color: #fef2f2;
+        }
+
         .modal-overlay {
             position: fixed;
             inset: 0;
@@ -234,7 +250,7 @@
             padding: 10px;
             text-align: center;
         }
-        /* GANTT ESTILO EXCEL 30 MIN */
+
         .gantt-wrap {
             overflow-x: auto;
             border: 1px solid #cbd5e1;
@@ -272,15 +288,16 @@
 <body>
 
     <div class="navbar">
-        <h2>📅 Planeación, Banco de Horas, Rack y Gantt Hora x Hora</h2>
+        <h2>📅 Planeación — Rack, Banco de Horas, Control Piso y Gantt</h2>
         <button class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
     </div>
 
     <div class="contenedor">
         <div class="tabs">
             <button type="button" class="tab-btn activo" id="btnTabPlanMain" onclick="cambiarTabPlan('main')">📦 1. Materiales, Rack y Liberación (Banco Horas)</button>
-            <button type="button" class="tab-btn" id="btnTabPlanGantt" onclick="cambiarTabPlan('gantt')">📊 2. Tablero Gantt Hora x Hora (Bloques 30 min)</button>
-            <button type="button" class="tab-btn" id="btnTabPlanOps" onclick="cambiarTabPlan('ops')">👷 3. Catálogo de Operadores del Taller</button>
+            <button type="button" class="tab-btn" id="btnTabPlanControl" onclick="cambiarTabPlan('control')">⚙️ 2. Control Operativo Piso (Convencional / Manual)</button>
+            <button type="button" class="tab-btn" id="btnTabPlanGantt" onclick="cambiarTabPlan('gantt')">📊 3. Tablero Gantt Hora x Hora</button>
+            <button type="button" class="tab-btn" id="btnTabPlanOps" onclick="cambiarTabPlan('ops')">👷 4. Catálogo de Operadores e Inges</button>
         </div>
 
         <!-- TAB 1: MATERIALES Y LIBERACIÓN -->
@@ -325,14 +342,53 @@
             </div>
         </div>
 
-        <!-- TAB 2: GANTT HORA POR HORA (LÓGICA EXCEL) -->
+        <!-- TAB 2: CONTROL OPERATIVO DE PISO (EJECUTADO POR PLANEACIÓN) -->
+        <div id="secPlanControl" style="display:none;">
+            <div class="card" style="border-top: 4px solid #ea580c;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+                    <div>
+                        <h3 style="margin:0; color:#c2410c;">⚙️ Control de Órdenes de Trabajo en Piso (Convencional, Manual y Seguimiento General)</h3>
+                        <p style="font-size:12.5px; color:#475569; margin:4px 0 0 0;">
+                            Como Planeador, desde aquí arrancas, pausas, reasignas operador o cierras las operaciones <strong>Convencionales y Manuales</strong> (y monitoreas el avance de <strong>CNC</strong> que ejecutan los Ingenieros de Manufactura).
+                        </p>
+                    </div>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <select id="filtroTipoOtPlan" style="width:190px;" onchange="renderizarControlOtsPlaneacion()">
+                            <option value="CONV_MAN">Convencional y Manual (Mías)</option>
+                            <option value="TODAS">Todas las OTs (Incluye CNC)</option>
+                            <option value="CNC">Solo CNC (Manufactura)</option>
+                        </select>
+                        <button type="button" class="btn btn-rojo" onclick="abrirModalNuevaActaPlan()">🖨️ Levantar Acta</button>
+                    </div>
+                </div>
+
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>OT / Orden</th>
+                                <th>Proceso</th>
+                                <th>Paso / Trabajo</th>
+                                <th>Máquina / Asignado</th>
+                                <th>Lote</th>
+                                <th>Plan</th>
+                                <th>Reloj Real</th>
+                                <th>Estatus</th>
+                                <th>Controles Planeación</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyControlOtsPlan">
+                            <tr><td colspan="9">⏳ Cargando órdenes de trabajo...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: GANTT HORA POR HORA -->
         <div id="secPlanGantt" style="display:none;">
             <div class="card">
                 <h3 style="margin-top:0; color:#0369a1;">📊 Tablero Hora por Hora (Bloques de 30 min con Descuento Automático de Lunch)</h3>
-                <p style="font-size:12.5px; color:#475569; margin-top:-4px;">
-                    Replica exactamente tu hoja <code>Gantt_Produccion</code>: configura días activos, hora de entrada, salida e inicio de lunch (30 min) y visualiza qué Orden de Trabajo ocupa cada bloque de media hora.
-                </p>
-
                 <div class="grid-form" style="background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:14px;">
                     <div><label>Fecha Inicio Semana *</label><input type="date" id="ganttFechaBase" onchange="renderizarGanttExcel()"></div>
                     <div><label>Hora Entrada L-V</label><input type="time" id="ganttEntradaLV" value="07:30" onchange="renderizarGanttExcel()"></div>
@@ -357,16 +413,17 @@
             </div>
         </div>
 
-        <!-- TAB 3: CATÁLOGO DE OPERADORES -->
+        <!-- TAB 4: CATÁLOGO DE OPERADORES -->
         <div id="secPlanOps" style="display:none;">
             <div class="card">
-                <h3 style="margin-top:0; color:#0f172a;">👷 Catálogo Oficial de Operadores del Taller</h3>
+                <h3 style="margin-top:0; color:#0f172a;">👷 Catálogo Oficial de Operadores e Ingenieros de Manufactura</h3>
                 <form id="formNuevoOperador" class="grid-form" style="margin-bottom:16px;">
                     <div><label>Nombre Completo *</label><input type="text" id="opNuevoNombre" placeholder="Ej. Roberto Sánchez" required></div>
                     <div>
                         <label>Especialidad Principal</label>
                         <select id="opNuevaEsp">
-                            <option value="CNC">CNC</option>
+                            <option value="Manufactura CNC">Manufactura CNC (Ing. Piso)</option>
+                            <option value="CNC">Operador CNC (Volumen)</option>
                             <option value="Convencional">Convencional</option>
                             <option value="Manual / Banco">Manual / Banco</option>
                             <option value="Multiproceso">Multiproceso</option>
@@ -374,7 +431,7 @@
                     </div>
                     <div><label>Máquina Principal</label><input type="text" id="opNuevaMaq" placeholder="Ej. Haas VF-2"></div>
                     <div style="display:flex; align-items:flex-end;">
-                        <button type="submit" class="btn btn-verde" style="width:100%;">➕ Registrar Operador</button>
+                        <button type="submit" class="btn btn-verde" style="width:100%;">➕ Registrar en Catálogo</button>
                     </div>
                 </form>
                 <table>
@@ -460,7 +517,7 @@
                         <div>
                             <label>Tipo Proceso *</label>
                             <select id="newOtTipo">
-                                <option value="CNC">CNC</option>
+                                <option value="CNC">CNC (Manufactura)</option>
                                 <option value="Convencional">Convencional</option>
                                 <option value="Manual">Manual</option>
                             </select>
@@ -469,7 +526,7 @@
                         <div><label>Horas Asignadas *</label><input type="number" id="newOtHoras" min="0.25" step="0.25" value="2"></div>
                         <div><label>Cant. Piezas *</label><input type="number" id="newOtCant" min="1" value="1"></div>
                         <div><label>Máquina *</label><input type="text" id="newOtMaquina" placeholder="Ej. Haas VF-2"></div>
-                        <div><label>Operador Asignado *</label><select id="newOtOperador"></select></div>
+                        <div><label>Asignado a *</label><select id="newOtOperador"></select></div>
                         <div style="display:flex; align-items:flex-end;">
                             <button type="button" class="btn" style="width:100%;" onclick="agregarOtAListaTemporal()">+ Añadir a Lista</button>
                         </div>
@@ -477,7 +534,7 @@
                 </div>
 
                 <table>
-                    <thead><tr><th>Paso</th><th>Tipo</th><th>Descripción / Pieza</th><th>Horas</th><th>Cant.</th><th>Máquina</th><th>Operador</th><th>Quitar</th></tr></thead>
+                    <thead><tr><th>Paso</th><th>Tipo</th><th>Descripción / Pieza</th><th>Horas</th><th>Cant.</th><th>Máquina</th><th>Asignado</th><th>Quitar</th></tr></thead>
                     <tbody id="tbodyOtsTemporales"><tr><td colspan="8">Aún no has agregado órdenes de trabajo a esta liberación.</td></tr></tbody>
                 </table>
 
@@ -491,7 +548,7 @@
                 </div>
 
                 <div style="margin-top:16px; display:flex; gap:10px;">
-                    <button type="button" id="btnGuardarProg" class="btn btn-verde" onclick="guardarProgramacion()">🚀 Liberar Órdenes de Trabajo a Producción</button>
+                    <button type="button" id="btnGuardarProg" class="btn btn-verde" onclick="guardarProgramacion()">🚀 Liberar Órdenes de Trabajo</button>
                     <button type="button" class="btn btn-gris" onclick="document.getElementById('modalProgramar').style.display='none'">Cancelar</button>
                 </div>
             </div>
@@ -524,7 +581,7 @@
                         <div><label>Detalle exacto *</label><input type="text" id="urgDetalle" placeholder="Ej. Se quebró cortador 1/2 en caja central"></div>
                         <div style="display:flex; align-items:center; gap:6px;">
                             <input type="checkbox" id="urgHuboScrap" style="width:auto; transform:scale(1.2);">
-                            <label for="urgHuboScrap" style="margin:0; color:#991b1b;">⚠️ Hubo pieza dañada (Scrap — requiere validación Ingeniería)</label>
+                            <label for="urgHuboScrap" style="margin:0; color:#991b1b;">⚠️ Hubo pieza dañada (Scrap — valida Ingeniería)</label>
                         </div>
                     </div>
                     <div style="margin-top:10px; display:flex; gap:8px;">
@@ -560,6 +617,99 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODALES CONTROL OPERATIVO OT (PAUSAR, ASIGNAR, CERRAR, ACTA) -->
+    <div id="modalPausaOTPlan" class="modal-overlay">
+        <div class="modal-ventana" style="max-width:520px;">
+            <div class="modal-header" style="background:#d97706;">
+                <h3 style="margin:0;">⏸️ Pausar Orden de Trabajo</h3>
+                <button type="button" class="btn btn-gris" onclick="document.getElementById('modalPausaOTPlan').style.display='none'">✖</button>
+            </div>
+            <div class="modal-body">
+                <label>Motivo de la Pausa *</label>
+                <select id="selMotivoPausaPlan">
+                    <option value="Setup / Cambio de Herramienta">🔧 Setup / Cambio de Herramienta</option>
+                    <option value="Lunch / Fin de Turno">☕ Lunch / Fin de Turno</option>
+                    <option value="Paro por Error de Programa / Máquina">🚨 Paro por Error de Programa / Máquina</option>
+                    <option value="Falta de Material / Espera">📦 Falta de Material / Espera</option>
+                </select>
+                <div style="margin-top:14px; display:flex; gap:10px;">
+                    <button type="button" class="btn btn-naranja" onclick="confirmarPausaOTPlan()">⏸️ Confirmar Pausa</button>
+                    <button type="button" class="btn btn-gris" onclick="document.getElementById('modalPausaOTPlan').style.display='none'">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalAsignarOpPlan" class="modal-overlay">
+        <div class="modal-ventana" style="max-width:520px;">
+            <div class="modal-header">
+                <h3 style="margin:0;">👷 Asignar Operador y Máquina</h3>
+                <button type="button" class="btn btn-gris" onclick="document.getElementById('modalAsignarOpPlan').style.display='none'">✖</button>
+            </div>
+            <div class="modal-body">
+                <div class="grid-form">
+                    <div><label>Operador del Catálogo *</label><select id="selOperadorModalPlan"></select></div>
+                    <div><label>Máquina *</label><input type="text" id="txtMaquinaModalPlan"></div>
+                </div>
+                <div style="margin-top:14px; display:flex; gap:10px;">
+                    <button type="button" class="btn btn-verde" onclick="guardarAsignacionOperadorPlan()">💾 Guardar Asignación</button>
+                    <button type="button" class="btn btn-gris" onclick="document.getElementById('modalAsignarOpPlan').style.display='none'">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalCerrarOTPlan" class="modal-overlay">
+        <div class="modal-ventana" style="max-width:560px;">
+            <div class="modal-header" style="background:#16a34a;">
+                <h3 id="tituloCerrarOTPlan" style="margin:0;">⏹️ Terminar Operación y Reportar Piezas</h3>
+                <button type="button" class="btn btn-gris" onclick="document.getElementById('modalCerrarOTPlan').style.display='none'">✖</button>
+            </div>
+            <div class="modal-body">
+                <div class="grid-form">
+                    <div><label>Piezas Buenas Terminadas *</label><input type="number" id="otBuenasPlan" min="0" required></div>
+                    <div><label>Piezas Scrap / Dañadas *</label><input type="number" id="otScrapPlan" min="0" value="0" required></div>
+                </div>
+                <div style="margin-top:16px; display:flex; gap:10px;">
+                    <button type="button" class="btn btn-verde" onclick="confirmarCierreOTPlan()">✅ Finalizar y Registrar</button>
+                    <button type="button" class="btn btn-gris" onclick="document.getElementById('modalCerrarOTPlan').style.display='none'">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalActaPlan" class="modal-overlay">
+        <div class="modal-ventana" style="max-width:680px;">
+            <div class="modal-header" style="background:#991b1b;">
+                <h3 style="margin:0;">🖨️ Levantar Acta Administrativa</h3>
+                <button type="button" class="btn btn-gris" onclick="document.getElementById('modalActaPlan').style.display='none'">✖</button>
+            </div>
+            <div class="modal-body">
+                <form id="formActaPlan" class="grid-form">
+                    <div><label>Operador *</label><select id="actaOperarioPlan" required></select></div>
+                    <div><label>Orden de Maquinado (OM) *</label><input type="text" id="actaOMPlan" placeholder="Ej. OM-2026-001" required></div>
+                    <div><label>Orden de Trabajo (OT)</label><input type="text" id="actaOTPlan" placeholder="Ej. OT-2026-001"></div>
+                    <div>
+                        <label>Tipo de Falta *</label>
+                        <select id="actaTipoPlan">
+                            <option value="Error Operativo / Pieza Dañada (Scrap)">Error Operativo / Pieza Dañada (Scrap)</option>
+                            <option value="Retraso Injustificado / Baja Eficiencia">Retraso Injustificado / Baja Eficiencia</option>
+                            <option value="Tiempos Muertos Excesivos">Tiempos Muertos Excesivos</option>
+                        </select>
+                    </div>
+                    <div><label>Minutos Perdidos *</label><input type="number" id="actaMinutosPlan" min="0" value="30" required></div>
+                    <div><label>Piezas Dañadas *</label><input type="number" id="actaPiezasPlan" min="0" value="1" required></div>
+                    <div style="grid-column:1 / -1;"><label>Material / Herramienta Afectada</label><input type="text" id="actaMaterialPlan"></div>
+                    <div style="grid-column:1 / -1;"><label>Descripción Detallada *</label><textarea id="actaDescPlan" rows="3" required></textarea></div>
+                    <div style="grid-column:1 / -1; display:flex; gap:10px; margin-top:8px;">
+                        <button type="submit" class="btn btn-rojo">💾 Registrar Acta</button>
+                        <button type="button" class="btn btn-gris" onclick="document.getElementById('modalActaPlan').style.display='none'">Cancelar</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

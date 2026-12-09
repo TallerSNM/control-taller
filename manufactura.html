@@ -1,0 +1,438 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <title>Manufactura CNC, Paros, Mantenimiento y Ensambles - Taller</title>
+    <script>
+        const sesion = sessionStorage.getItem("sesionTaller");
+        if (!sesion) window.location.replace("index.html");
+        const usr = JSON.parse(sesion);
+        const esAdmin = String(usr.nombre || "").toLowerCase() === "admin" || !!(usr.permisos && usr.permisos["Admin"]);
+        if (!esAdmin && !usr.permisos["Manufactura"]) window.location.replace("menu.html");
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background-color: #f1f5f9;
+            margin: 0;
+            padding: 0;
+            color: #0f172a;
+        }
+
+        .navbar {
+            background-color: #b91c1c;
+            color: white;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .btn-volver {
+            background-color: #0f172a;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .contenedor {
+            max-width: 1340px;
+            margin: 22px auto;
+            padding: 0 20px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            background: #e2e8f0;
+            color: #334155;
+            font-size: 13px;
+        }
+
+            .tab-btn.activo {
+                background: #b91c1c;
+                color: white;
+            }
+
+        .card {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 22px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 13px;
+        }
+
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+            vertical-align: top;
+        }
+
+        th {
+            background-color: #f8fafc;
+            color: #334155;
+        }
+
+        .btn {
+            padding: 7px 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            color: white;
+            background: #2563eb;
+            font-size: 12px;
+        }
+
+        .btn-verde {
+            background: #16a34a;
+        }
+
+        .btn-naranja {
+            background: #d97706;
+        }
+
+        .btn-rojo {
+            background: #dc2626;
+        }
+
+        .btn-teal {
+            background: #0d9488;
+        }
+
+        .btn-gris {
+            background: #64748b;
+        }
+
+        .badge {
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 11px;
+            display: inline-block;
+        }
+
+        .bg-corto {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .bg-volumen {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .bg-ok {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .bg-err {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .reloj-vivo {
+            font-family: monospace;
+            font-size: 14px;
+            font-weight: bold;
+            padding: 4px 8px;
+            border-radius: 6px;
+            background: #0f172a;
+            color: #38bdf8;
+            display: inline-block;
+        }
+
+        .grid-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 4px;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15,23,42,0.75);
+            display: none;
+            justify-content: center;
+            align-items: flex-start;
+            overflow-y: auto;
+            padding: 24px 16px;
+            z-index: 9000;
+        }
+
+        .modal-ventana {
+            background: white;
+            width: 100%;
+            max-width: 760px;
+            border-radius: 14px;
+            overflow: hidden;
+            margin: auto;
+        }
+
+        .modal-header {
+            background: #0f172a;
+            color: white;
+            padding: 15px 22px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-body {
+            padding: 22px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <h2>🛠️ Manufactura CNC — Ejecución Piso, Paros de Máquina, Mantenimiento y Ensambles</h2>
+        <div style="display:flex; gap:10px;">
+            <button type="button" class="btn btn-verde" onclick="window.location.href='calidad.html?v=' + Date.now()">✅ Inspección Cruzada Calidad</button>
+            <button type="button" class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
+        </div>
+    </div>
+
+    <div class="contenedor">
+        <div class="tabs">
+            <button type="button" class="tab-btn activo" id="btnTabMfgCnc" onclick="cambiarTabMfg('cnc')">⚙️ 1. Cola CNC (Lotes ≤6 y Volumen >6 pzas)</button>
+            <button type="button" class="tab-btn" id="btnTabMfgParos" onclick="cambiarTabMfg('paros')">🚨 2. Tickets de Paro de Máquina (<span id="badgeCountParosMfg">0</span>)</button>
+            <button type="button" class="tab-btn" id="btnTabMfgMant" onclick="cambiarTabMfg('mant')">🔧 3. Control y Mantenimiento de Máquinas</button>
+            <button type="button" class="tab-btn" id="btnTabMfgEns" onclick="cambiarTabMfg('ens')">🧩 4. Coordinación de Ensambles y Órdenes Multi-Paso</button>
+        </div>
+
+        <!-- TAB 1: COLA CNC -->
+        <div id="secMfgCnc" class="card">
+            <h3 style="margin-top:0; color:#991b1b;">Cola de Maquinado CNC (Setup, Ajuste y Ejecución)</h3>
+            <p style="font-size:12.5px; color:#475569; margin-top:-4px;">
+                <strong>Regla Operativa:</strong> Lotes <strong>&le; 6 piezas</strong> los ejecuta directo el Ingeniero de Manufactura. En lotes <strong>&gt; 6 piezas</strong>, tras montar y validar la 1ra pieza puedes presionar <strong>👷 Soltar Volumen a Operador</strong>.
+            </p>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>OT / Orden</th>
+                            <th>Regla Volumen</th>
+                            <th>Paso / Pieza</th>
+                            <th>Máquina / Ejecuta</th>
+                            <th>Plan</th>
+                            <th>Reloj Real</th>
+                            <th>Estatus</th>
+                            <th>Acciones Manufactura</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyColaCncMfg">
+                        <tr><td colspan="8">⏳ Cargando cola CNC...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 2: TICKETS DE PARO DE MÁQUINA (EXCLUSIVO MANUFACTURA) -->
+        <div id="secMfgParos" class="card" style="display:none; border-top:4px solid #dc2626;">
+            <h3 style="margin-top:0; color:#991b1b;">🚨 Tickets de Paro de Máquina (Atención Directa por Manufactura CNC)</h3>
+            <p style="font-size:12.5px; color:#475569; margin-top:-4px;">
+                Atiende aquí los paros de máquina propios o de operadores en CNC, abre el diseño en <code>C:\CarpetaPuente</code> si necesitas ajustar código NC y libera el rescate.
+            </p>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID Ticket</th>
+                            <th>Reportó</th>
+                            <th>Orden / Paso Afectado</th>
+                            <th>Diseño PDM</th>
+                            <th>¿Hubo Scrap?</th>
+                            <th>Estado</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyParosMfg">
+                        <tr><td colspan="7">⏳ Cargando tickets de paro...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 3: MANTENIMIENTO DE MÁQUINAS -->
+        <div id="secMfgMant" class="card" style="display:none;">
+            <h3 style="margin-top:0; color:#0f172a;">🔧 Bitácora y Semáforo de Mantenimiento de Máquinas (CNC y Convencional)</h3>
+            <form id="formMantMaquina" class="grid-form" style="background:#f8fafc; padding:14px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:18px;">
+                <div><label>Máquina *</label><input type="text" id="mantMaquina" placeholder="Ej. Haas VF-2, Torno CNC 1..." required></div>
+                <div>
+                    <label>Tipo de Máquina</label>
+                    <select id="mantTipoMaq">
+                        <option value="CNC">CNC</option>
+                        <option value="Convencional">Convencional</option>
+                        <option value="Auxiliar">Auxiliar / Sierra / Compresor</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Estado Semáforo Actual *</label>
+                    <select id="mantSemaforo">
+                        <option value="Operativa">🟢 Operativa (100% Disponible)</option>
+                        <option value="Servicio Próximo">🟡 Servicio Preventivo Próximo</option>
+                        <option value="En Mantenimiento / Parada">🔴 En Mantenimiento / Fuera de Servicio</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Tipo de Intervención</label>
+                    <select id="mantTipoServicio">
+                        <option value="Preventivo">Preventivo (Niveles, filtros, limpieza)</option>
+                        <option value="Correctivo">Correctivo (Falla mecánica / electrónica)</option>
+                        <option value="Calibración">Calibración / Geometría / Husillo</option>
+                    </select>
+                </div>
+                <div><label>Próximo Servicio (Fecha)</label><input type="date" id="mantProximo"></div>
+                <div style="grid-column: 1 / -1;"><label>Detalle de Trabajos / Refacciones *</label><input type="text" id="mantDesc" placeholder="Ej. Cambio de aceite hidráulico, limpieza de filtros..." required></div>
+                <div><button type="submit" class="btn btn-verde">💾 Registrar Reporte de Mantenimiento</button></div>
+            </form>
+
+            <table>
+                <thead>
+                    <tr><th>Folio</th><th>Fecha</th><th>Máquina</th><th>Tipo</th><th>Semáforo</th><th>Servicio</th><th>Detalle</th><th>Responsable</th><th>Próx. Servicio</th></tr>
+                </thead>
+                <tbody id="tbodyMantenimiento"></tbody>
+            </table>
+        </div>
+
+        <!-- TAB 4: COORDINACIÓN DE ENSAMBLES -->
+        <div id="secMfgEns" class="card" style="display:none;">
+            <h3 style="margin-top:0; color:#1e40af;">🧩 Seguimiento de Órdenes Multi-Paso y Ensambles</h3>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr><th>Orden (OM)</th><th>Cliente / Proyecto</th><th>Cant.</th><th>Desglose de Pasos (Convencional / CNC / Manual)</th><th>Estado General</th></tr>
+                    </thead>
+                    <tbody id="tbodyEnsamblesMfg"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL ATENDER PARO DE MÁQUINA EN MANUFACTURA -->
+    <div id="modalAtenderParoMfg" class="modal-overlay">
+        <div class="modal-ventana">
+            <div class="modal-header" style="background:#991b1b;">
+                <h3 id="tituloParoMfg" style="margin:0;">🚨 Atender Paro de Máquina</h3>
+                <button type="button" class="btn btn-gris" onclick="document.getElementById('modalAtenderParoMfg').style.display='none'">✖</button>
+            </div>
+            <div class="modal-body">
+                <div id="infoParoMfg" style="background:#fef2f2; border:1px solid #fecaca; padding:12px; border-radius:8px; margin-bottom:12px; font-size:13px;"></div>
+                <div id="chatParoMfg" style="margin-bottom:12px;"></div>
+
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+                    <button type="button" class="btn btn-teal" id="btnAbrirPuenteParoMfg" onclick="abrirPuenteParoMfg()">📂 1. Abrir Diseño en C:\CarpetaPuente</button>
+                    <button type="button" class="btn btn-verde" id="btnSyncPuenteParoMfg" style="display:none;" onclick="sincronizarPuenteParoMfg()">🔓 2. Sincronizar y Desbloquear</button>
+                </div>
+
+                <div class="grid-form">
+                    <div>
+                        <label>Seleccionar Programa / Archivo de Rescate *</label>
+                        <select id="selArchivoRescateMfg"></select>
+                    </div>
+                    <div>
+                        <label>Indicaciones de Rescate *</label>
+                        <input type="text" id="txtIndicacionesRescateMfg" placeholder="Ej. Arrancar desde bloque N140 con herramienta T4">
+                    </div>
+                </div>
+                <div style="margin-top:14px; display:flex; gap:10px;">
+                    <button type="button" id="btnLiberarRescateMfg" class="btn btn-rojo" onclick="liberarRescateParoMfg()">⚡ Liberar Rescate a Máquina</button>
+                    <button type="button" class="btn btn-gris" onclick="document.getElementById('modalAtenderParoMfg').style.display='none'">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DELEGAR VOLUMEN > 6 PZAS A OPERADOR -->
+    <div id="modalDelegarVolumen" class="modal-overlay">
+        <div class="modal-ventana" style="max-width:540px;">
+            <div class="modal-header" style="background:#d97706;">
+                <h3 style="margin:0;">👷 Soltar Lote Repetitivo (> 6 pzas) a Operador</h3>
+                <button type="button" class="btn btn-gris" onclick="document.getElementById('modalDelegarVolumen').style.display='none'">✖</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:13px; color:#334155; margin-top:0;">
+                    Quedará registrado que <strong>tú realizaste el setup y validación de primera pieza</strong>, y el operador continuará corriendo el ciclo repetitivo.
+                </p>
+                <label>Selecciona el Operador de Apoyo *</label>
+                <select id="selOperadorApoyoCnc" style="margin-bottom:14px;"></select>
+                <div style="display:flex; gap:10px;">
+                    <button type="button" class="btn btn-verde" onclick="confirmarDelegarVolumen()">✅ Transferir Operación Repetitiva</button>
+                    <button type="button" class="btn btn-gris" onclick="document.getElementById('modalDelegarVolumen').style.display='none'">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CERRAR OT CNC -->
+    <div id="modalCerrarCncMfg" class="modal-overlay">
+        <div class="modal-ventana" style="max-width:540px;">
+            <div class="modal-header" style="background:#16a34a;">
+                <h3 id="tituloCerrarCncMfg" style="margin:0;">⏹️ Terminar Operación CNC</h3>
+                <button type="button" class="btn btn-gris" onclick="document.getElementById('modalCerrarCncMfg').style.display='none'">✖</button>
+            </div>
+            <div class="modal-body">
+                <div class="grid-form">
+                    <div><label>Piezas Buenas Terminadas *</label><input type="number" id="mfgBuenas" min="0" required></div>
+                    <div><label>Piezas Scrap *</label><input type="number" id="mfgScrap" min="0" value="0" required></div>
+                </div>
+                <div style="margin-top:14px; display:flex; gap:10px;">
+                    <button type="button" class="btn btn-verde" onclick="confirmarCierreCncMfg()">✅ Finalizar Operación</button>
+                    <button type="button" class="btn btn-gris" onclick="document.getElementById('modalCerrarCncMfg').style.display='none'">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script src="manufactura.js"></script>
+</body>
+</html>

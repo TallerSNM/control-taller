@@ -1,0 +1,397 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <title>Almacén PT, Herramienta y Embarques - Taller</title>
+    <script>
+        const sesion = sessionStorage.getItem("sesionTaller");
+        if (!sesion) window.location.replace("index.html");
+        const usr = JSON.parse(sesion);
+        const esAdmin = String(usr.nombre || "").toLowerCase() === "admin" || !!(usr.permisos && usr.permisos["Admin"]);
+        if (!esAdmin && !usr.permisos["Almacen"]) window.location.replace("menu.html");
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background-color: #f1f5f9;
+            margin: 0;
+            padding: 0;
+            color: #0f172a;
+        }
+
+        .navbar {
+            background-color: #0d9488;
+            color: white;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .btn-volver {
+            background-color: #0f172a;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .contenedor {
+            max-width: 1320px;
+            margin: 22px auto;
+            padding: 0 20px 40px 20px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            padding: 11px 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            background: #e2e8f0;
+            color: #334155;
+            font-size: 13.5px;
+        }
+
+            .tab-btn.activo {
+                background: #0d9488;
+                color: white;
+            }
+
+        .card {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 22px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 13px;
+        }
+
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+            vertical-align: middle;
+        }
+
+        th {
+            background-color: #f8fafc;
+            color: #334155;
+        }
+
+        .btn {
+            padding: 8px 13px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            color: white;
+            background: #2563eb;
+            font-size: 12px;
+        }
+
+        .btn-verde {
+            background: #16a34a;
+        }
+
+        .btn-naranja {
+            background: #d97706;
+        }
+
+        .btn-rojo {
+            background: #dc2626;
+        }
+
+        .btn-teal {
+            background: #0d9488;
+        }
+
+        .btn-gris {
+            background: #64748b;
+        }
+
+        .badge {
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 11.5px;
+            display: inline-block;
+        }
+
+        .bg-pend {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .bg-listo {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .bg-ok {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .bg-err {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .grid-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 9px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            font-size: 13.5px;
+            background: white;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 4px;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15,23,42,0.75);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9000;
+            padding: 16px;
+        }
+
+        .modal-ventana {
+            background: white;
+            width: 100%;
+            max-width: 560px;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.35);
+        }
+
+        .modal-header {
+            background: #0f172a;
+            color: white;
+            padding: 15px 22px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-body {
+            padding: 22px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <h2>📦 Almacén — Producto Terminado, Entregas a Cliente y Préstamo de Herramienta</h2>
+        <button type="button" class="btn-volver" onclick="window.location.href='menu.html?v=' + Date.now()">⬅ Volver al Menú</button>
+    </div>
+
+    <div class="contenedor">
+        <div class="tabs">
+            <button type="button" class="tab-btn activo" id="btnTabAlmPT" onclick="cambiarTabAlmacen('pt')">🚚 1. Producto Terminado y Entregas a Cliente</button>
+            <button type="button" class="tab-btn" id="btnTabAlmHta" onclick="cambiarTabAlmacen('hta')">🧰 2. Préstamo y Devolución de Herramienta</button>
+        </div>
+
+        <!-- TAB 1: PRODUCTO TERMINADO Y EMBARQUES -->
+        <div id="secAlmPT">
+            <div class="card" style="border-top: 4px solid #0d9488;">
+                <h3 style="margin-top:0; color:#0f766e;">1. Lotes Liberados por Calidad en Almacén (Listos para Entrega al Cliente)</h3>
+                <p style="font-size:12.5px; color:#475569; margin-top:-4px;">
+                    Asigna la ubicación física donde quedaron resguardadas las piezas y registra su salida cuando las entregues al cliente.
+                </p>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Folio PT</th>
+                                <th>Fecha Liberación</th>
+                                <th>Orden (OM)</th>
+                                <th>Cliente</th>
+                                <th>Pieza</th>
+                                <th>Cant. Liberada</th>
+                                <th>Ubicación en Almacén</th>
+                                <th>Estado</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyPtPendientes">
+                            <tr><td colspan="9">⏳ Cargando inventario de producto terminado...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-top:0; color:#334155;">2. Historial de Entregas Cerradas al Cliente</h3>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Folio PT</th>
+                                <th>Orden (OM)</th>
+                                <th>Cliente</th>
+                                <th>Pieza</th>
+                                <th>Cant. Entregada</th>
+                                <th>Fecha Entrega</th>
+                                <th>Recibió en Cliente</th>
+                                <th>Remisión / Notas</th>
+                                <th>Entregó</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyPtEntregados"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: PRÉSTAMO Y DEVOLUCIÓN DE HERRAMIENTA -->
+        <div id="secAlmHta" style="display:none;">
+            <div class="card" style="border-top: 4px solid #d97706;">
+                <h3 style="margin-top:0; color:#b45309;">➕ Registrar Salida / Préstamo Rápido de Herramienta</h3>
+                <form id="formPrestarHta" class="grid-form">
+                    <div>
+                        <label>¿Quién se lleva la herramienta? *</label>
+                        <select id="htaOperario" required></select>
+                    </div>
+                    <div>
+                        <label>Herramienta / Cortador / Instrumento *</label>
+                        <input type="text" id="htaNombre" list="sugerenciasHta" placeholder="Ej. Cortador Carburo 1/2 4F, Micrómetro 0-1..." required>
+                        <datalist id="sugerenciasHta">
+                            <option value="Cortador Carburo 1/2 4 Filos">
+                            <option value="Cortador Carburo 3/8 4 Filos">
+                            <option value="Cortador Carburo 1/4 4 Filos">
+                            <option value="Cortador Bola 1/4 Carburo">
+                            <option value="Machuelo M8 x 1.25 HSS">
+                            <option value="Machuelo 1/4-20 UNC">
+                            <option value="Broca Carburo 8.5 mm">
+                            <option value="Micrómetro Exteriores 0-1 in">
+                            <option value="Vernier Digital 6 in Mitutoyo">
+                            <option value="Indicador de Carátula / Palpador">
+                        </datalist>
+                    </div>
+                    <div>
+                        <label>Cantidad *</label>
+                        <input type="number" id="htaCantidad" min="1" value="1" required>
+                    </div>
+                    <div>
+                        <label>Orden (OM) Referencia (Opcional)</label>
+                        <input type="text" id="htaFolioOM" placeholder="Ej. OM-2026-001">
+                    </div>
+                    <div style="display:flex; align-items:flex-end;">
+                        <button type="submit" id="btnPrestarHta" class="btn btn-naranja" style="width:100%; padding:10px;">📤 Registrar Salida</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-top:0; color:#991b1b;">🧰 Herramienta Actualmente Prestada en Piso (Pendiente por Devolver)</h3>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Folio</th>
+                                <th>Fecha / Hora Salida</th>
+                                <th>Operario / Ingeniero</th>
+                                <th>Herramienta</th>
+                                <th>Cant.</th>
+                                <th>Orden Ref.</th>
+                                <th>Registrar Devolución</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyHtaPrestada"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-top:0; color:#334155;">📋 Historial de Devoluciones de Herramienta</h3>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Folio</th>
+                                <th>Operario</th>
+                                <th>Herramienta</th>
+                                <th>Cant.</th>
+                                <th>Salida</th>
+                                <th>Devolución</th>
+                                <th>Condición</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyHtaDevuelta"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL REGISTRAR ENTREGA AL CLIENTE -->
+    <div id="modalEntregaCliente" class="modal-overlay">
+        <div class="modal-ventana">
+            <div class="modal-header" style="background:#0d9488;">
+                <h3 id="tituloEntregaCliente" style="margin:0;">🚚 Registrar Entrega al Cliente</h3>
+                <button type="button" class="btn btn-gris" onclick="document.getElementById('modalEntregaCliente').style.display='none'">✖</button>
+            </div>
+            <div class="modal-body">
+                <form id="formEntregaCliente" class="grid-form">
+                    <div style="grid-column:1 / -1;">
+                        <label>Nombre de quien recibió en Cliente *</label>
+                        <input type="text" id="entRecibio" placeholder="Ej. Ing. Carlos Méndez (Recibo Materiales)" required>
+                    </div>
+                    <div style="grid-column:1 / -1;">
+                        <label>Folio de Remisión / Factura / Notas de Entrega</label>
+                        <input type="text" id="entRemision" placeholder="Ej. Remisión #452 — Entregado completo en planta cliente">
+                    </div>
+                    <div style="grid-column:1 / -1; display:flex; gap:10px; margin-top:8px;">
+                        <button type="submit" id="btnConfirmarEntrega" class="btn btn-verde">✅ Confirmar Entrega Final</button>
+                        <button type="button" class="btn btn-gris" onclick="document.getElementById('modalEntregaCliente').style.display='none'">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script src="almacen.js"></script>
+</body>
+</html>

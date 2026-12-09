@@ -96,7 +96,7 @@ async function abrirDisenoEnPuente(folioDiseno) {
     if (!window.showDirectoryPicker) {
         return alert("⚠️ Usa Google Chrome o Microsoft Edge para conectar con C:\\CarpetaPuente.");
     }
-    alert(`📂 En la siguiente ventana selecciona tu carpeta local:\n\nC:\\CarpetaPuente\n\nSe bloqueará "${folioDiseno}" a tu nombre y se descargarán sus 4 subcarpetas (incluyendo OTROS con el levantamiento de Ventas).`);
+    alert(`📂 En la siguiente ventana selecciona tu carpeta local:\n\nC:\\CarpetaPuente\n\nSe bloqueará "${folioDiseno}" a tu nombre y se descargarán sus 4 subcarpetas.`);
     let dirPuente;
     try {
         dirPuente = await window.showDirectoryPicker({ mode: "readwrite" });
@@ -147,7 +147,7 @@ async function abrirDisenoEnPuente(folioDiseno) {
         if (ticketActivo && String(ticketActivo.Folio_Diseno || "").trim() === String(folioDiseno).trim()) {
             cargarDetalleDisenoVinculadoOM(folioDiseno);
         }
-        alert(`📂 Diseño ${folioDiseno} bloqueado y creado en C:\\CarpetaPuente\\${folioDiseno}.\n\nYa puedes editar tus archivos en Inventor/CAM y luego presionar "🔓 Sincronizar y Sobrescribir".`);
+        alert(`📂 Diseño ${folioDiseno} bloqueado y creado en C:\\CarpetaPuente\\${folioDiseno}.`);
     } catch (e) {
         alert("⚠️ Error en Check-Out PDM: " + e.message);
         await cargarTodoCAD(true);
@@ -171,7 +171,7 @@ async function sincronizarDisenoDesdePuente(folioDiseno) {
         try {
             dirFolio = await dirPuente.getDirectoryHandle(folioDiseno, { create: false });
         } catch (eNoDir) {
-            return alert(`⚠️ No se encontró la subcarpeta "${folioDiseno}" dentro de la carpeta que seleccionaste.\n\nAsegúrate de seleccionar la carpeta raíz C:\\CarpetaPuente.`);
+            return alert(`⚠️ No se encontró la subcarpeta "${folioDiseno}" dentro de la carpeta que seleccionaste.`);
         }
 
         const archivosPorSub = {};
@@ -198,7 +198,7 @@ async function sincronizarDisenoDesdePuente(folioDiseno) {
         }
 
         if (archivosExcedidos.length > 0) {
-            return alert(`🚫 ARCHIVOS EXCEDEN ${MAX_MB_ARCHIVO} MB:\n${archivosExcedidos.join("\n")}\n\nAligera los archivos e intenta nuevamente.`);
+            return alert(`🚫 ARCHIVOS EXCEDEN ${MAX_MB_ARCHIVO} MB:\n${archivosExcedidos.join("\n")}`);
         }
 
         let totalSubidos = 0;
@@ -247,7 +247,7 @@ async function sincronizarDisenoDesdePuente(folioDiseno) {
 
         alert(carpetaBorrada
             ? `✅ ${folioDiseno} sobrescrito en Drive (${totalSubidos} archivos), limpiado de C:\\CarpetaPuente y desbloqueado.`
-            : `✅ ${folioDiseno} sobrescrito en Drive (${totalSubidos} archivos) y desbloqueado.\n\n⚠️ Nota: Cierra Inventor/Mastercam y borra manualmente C:\\CarpetaPuente\\${folioDiseno}.`);
+            : `✅ ${folioDiseno} sobrescrito en Drive (${totalSubidos} archivos) y desbloqueado.`);
     } catch (e) {
         alert("⚠️ Error en Check-In PDM: " + e.message);
     }
@@ -486,7 +486,7 @@ async function cargarDetalleDisenoVinculadoOM(folioDis) {
     selNc.style.display = "none";
 
     if (!folioDis) {
-        box.innerHTML = `<span style="font-size:12px; color:#64748b;">ℹ️ Sin diseño maestro vinculado todavía. Al crear o vincular un diseño, el levantamiento de Ventas se copiará automáticamente a su subcarpeta <strong>OTROS</strong>.</span>`;
+        box.innerHTML = `<span style="font-size:12px; color:#64748b;">ℹ️ Sin diseño maestro vinculado todavía.</span>`;
         return;
     }
 
@@ -511,7 +511,6 @@ async function cargarDetalleDisenoVinculadoOM(folioDis) {
             <div style="background:#fffbeb; border:2px solid #f59e0b; border-radius:8px; padding:10px 12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
                     <span class="badge bg-bloq">🟡 En Edición Local en C:\\CarpetaPuente\\${folioDis}</span>
-                    <div style="font-size:11.5px; color:#92400e; margin-top:3px;">Cuando termines de guardar en Inventor/CAM, presiona <strong>Sincronizar y Sobrescribir</strong>.</div>
                 </div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                     <button type="button" class="btn btn-verde" onclick="sincronizarDisenoDesdePuente('${folioDis}')">🔓 Sincronizar y Sobrescribir</button>
@@ -523,7 +522,6 @@ async function cargarDetalleDisenoVinculadoOM(folioDis) {
         barraEstadoPuente = `
             <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:10px 12px; margin-bottom:10px;">
                 <span class="badge bg-rech">🔒 Bloqueado por ${usrBloq}</span>
-                <span style="font-size:12px; color:#991b1b; margin-left:6px;">Otro diseñador está editando este archivo actualmente.</span>
             </div>
         `;
     }
@@ -541,9 +539,9 @@ async function cargarDetalleDisenoVinculadoOM(folioDis) {
         if (postFiles.length > 0) {
             selHoja.style.display = "block";
             selNc.style.display = "block";
-            selHoja.innerHTML = `<option value="">-- Elegir Hoja/Plano de ${folioDis} (o subir abajo) --</option>` +
+            selHoja.innerHTML = `<option value="">-- Elegir Hoja/Plano de ${folioDis} --</option>` +
                 postFiles.map(f => `<option value="${f.url}">📁 [${f.subcarpeta}] ${f.nombre}</option>`).join("");
-            selNc.innerHTML = `<option value="">-- Elegir Código NC de ${folioDis} (o subir abajo) --</option>` +
+            selNc.innerHTML = `<option value="">-- Elegir Código NC de ${folioDis} --</option>` +
                 postFiles.map(f => `<option value="${f.url}">⚙️ [${f.subcarpeta}] ${f.nombre}</option>`).join("");
         }
 
@@ -556,7 +554,7 @@ async function cargarDetalleDisenoVinculadoOM(folioDis) {
 
         box.innerHTML = barraEstadoPuente + listaHtml;
     } catch (e) {
-        box.innerHTML = barraEstadoPuente + `<span style="font-size:12px; color:#b45309;">⚠️ No se pudieron listar archivos de ${folioDis} (${e.message}).</span>`;
+        box.innerHTML = barraEstadoPuente;
     }
 }
 
@@ -646,15 +644,12 @@ document.getElementById("formReq").addEventListener("submit", async function (e)
             })
         });
         const data = await res.json();
-        if (!data.exito) {
-            alert("❌ Error al guardar requisición: " + data.error);
-        } else {
+        if (!data.exito) alert("❌ Error: " + data.error);
+        else {
             cancelarEdicionReq();
             await cargarTodoCAD(true);
             renderizarReqsOM();
         }
-    } catch (err) {
-        alert("⚠️ Error de conexión al guardar requisición: " + err.message);
     } finally {
         btn.disabled = false;
     }
@@ -797,9 +792,8 @@ document.getElementById("formCam").addEventListener("submit", async function (e)
             })
         });
         const data = await res.json();
-        if (!data.exito) {
-            alert("❌ Error al guardar paso: " + data.error);
-        } else {
+        if (!data.exito) alert("❌ Error: " + data.error);
+        else {
             cancelarEdicionCam();
             await cargarTodoCAD(true);
             renderizarCamOM();
@@ -822,7 +816,7 @@ async function cargarArchivosDrive() {
         if (lista.length === 0) {
             div.innerHTML = "📂 Sin archivos adicionales subidos directo a la orden.";
         } else {
-            div.innerHTML = "<strong>Archivos adjuntos en la orden (incluye Levantamiento de Ventas):</strong><br>" + lista.map(a =>
+            div.innerHTML = "<strong>Archivos adjuntos en la orden:</strong><br>" + lista.map(a =>
                 `<button type="button" class="btn" style="margin:4px 6px 0 0; padding:4px 10px; font-size:11px;" onclick="abrirVisorArchivo('${a.id}', '${a.nombre}')">👁️ ${a.nombre} (${a.carpeta})</button>`
             ).join("");
         }
@@ -893,49 +887,46 @@ async function enviarPaqueteAIngenieria() {
         })
     });
 
-    alert(`🚀 Paquete enviado a Ingeniería (Atendido por: ${usuarioActual}).`);
+    alert(`🚀 Paquete enviado a Ingeniería.`);
     document.getElementById("modalTrabajo").style.display = "none";
     btn.disabled = false;
     await cargarTodoCAD(true);
 }
 
 // =========================================================================
-// TICKETS INTERNOS Y PARO DE MÁQUINA ÁGIL
+// TICKETS INTERNOS DE DISEÑO (EXCLUYE PAROS DE MÁQUINA QUE VAN A MANUFACTURA)
 // =========================================================================
 function renderizarTicketsInternos() {
     const tbody = document.getElementById("tablaTicketsInternos");
-    const lista = dataTallerCache.tickets_internos_cad || [];
+    const lista = (dataTallerCache.tickets_internos_cad || []).filter(t =>
+        String(t.Prioridad || "") !== "PARO DE MÁQUINA" && !String(t.Estado || "").includes("Paro de Máquina")
+    );
 
     if (lista.length === 0) {
-        tbody.innerHTML = "<tr><td colspan='9'>No hay solicitudes internas registradas.</td></tr>";
+        tbody.innerHTML = "<tr><td colspan='9'>No hay solicitudes internas de diseño registradas.</td></tr>";
         return;
     }
 
     tbody.innerHTML = "";
     [...lista].reverse().forEach(t => {
-        const esParo = String(t.Prioridad || "") === "PARO DE MÁQUINA" || String(t.Estado || "").includes("Paro de Máquina");
-        const badgeClass = esParo ? "bg-rech" : (t.Estado === "Entregado / Cerrado" || t.Estado === "Retrabajo Temporal Liberado" ? "bg-ok" : "bg-pend");
+        const badgeClass = (t.Estado === "Entregado / Cerrado" ? "bg-ok" : "bg-pend");
         const disBadge = t.Folio_Diseno
             ? `<span class="badge bg-pdm">📁 ${t.Folio_Diseno}</span>`
             : `<span style="color:#94a3b8; font-size:11px;">Sin vincular</span>`;
 
-        const tr = document.createElement("tr");
-        if (esParo && t.Estado !== "Retrabajo Temporal Liberado" && t.Estado !== "Entregado / Cerrado") {
-            tr.style.backgroundColor = "#fef2f2";
-        }
-
-        tr.innerHTML = `
-            <td><strong>${t.ID_Ticket_Int}</strong></td>
-            <td>${t.Solicitante}</td>
-            <td><strong>${t.Titulo_Pieza}</strong></td>
-            <td>${disBadge}</td>
-            <td><span class="badge ${esParo ? 'bg-rech' : 'bg-pend'}">${t.Prioridad}</span></td>
-            <td>${String(t.Fecha_Solicitada).split("T")[0]}</td>
-            <td>${t.Fecha_Compromiso_CAD ? String(t.Fecha_Compromiso_CAD).split("T")[0] : "-"}</td>
-            <td><span class="badge ${badgeClass}">${t.Estado}</span></td>
-            <td><button class="btn ${esParo ? 'btn-rojo' : ''}" onclick="abrirModalTicketInterno('${t.ID_Ticket_Int}')">${esParo ? '🚨 Atender Paro' : '💬 Gestionar'}</button></td>
+        tbody.innerHTML += `
+            <tr>
+                <td><strong>${t.ID_Ticket_Int}</strong></td>
+                <td>${t.Solicitante}</td>
+                <td><strong>${t.Titulo_Pieza}</strong></td>
+                <td>${disBadge}</td>
+                <td><span class="badge bg-pend">${t.Prioridad}</span></td>
+                <td>${String(t.Fecha_Solicitada).split("T")[0]}</td>
+                <td>${t.Fecha_Compromiso_CAD ? String(t.Fecha_Compromiso_CAD).split("T")[0] : "-"}</td>
+                <td><span class="badge ${badgeClass}">${t.Estado}</span></td>
+                <td><button class="btn" onclick="abrirModalTicketInterno('${t.ID_Ticket_Int}')">💬 Gestionar</button></td>
+            </tr>
         `;
-        tbody.appendChild(tr);
     });
 }
 
@@ -945,129 +936,16 @@ async function abrirModalTicketInterno(idTckInt) {
     if (!t) return;
 
     ticketInternoActivo = t;
-    const esParo = String(t.Prioridad || "") === "PARO DE MÁQUINA" || String(t.Estado || "").includes("Paro de Máquina") || String(t.Estado || "").includes("Validación Ingeniería");
-
     document.getElementById("modalTicketInterno").style.display = "flex";
-    document.getElementById("tituloTicketInt").textContent = `${esParo ? '🚨 PARO MÁQUINA:' : 'Solicitud Interna:'} ${t.ID_Ticket_Int}`;
+    document.getElementById("tituloTicketInt").textContent = `Solicitud Interna: ${t.ID_Ticket_Int}`;
     document.getElementById("infoTicketInt").innerHTML = `<strong>Solicitó:</strong> ${t.Solicitante} | <strong>Prioridad:</strong> ${t.Prioridad}<br><strong>Detalle:</strong> ${t.Descripcion}`;
     document.getElementById("chatTicketInt").innerHTML = formatearChatBurbujas(t.Comentarios_Chat || t.Bitacora_Chat || "");
 
     llenarSelectDisenos("selDisenoParaTicketInt", t.Folio_Diseno || "");
-
-    const boxRework = document.getElementById("boxRetrabajoUrgenteCAD");
-    const boxNormForm = document.getElementById("boxControlesNormalesInt");
-    const boxNormBtns = document.getElementById("boxBotonesNormalesInt");
-
-    if (esParo) {
-        boxRework.style.display = "block";
-        boxNormForm.style.display = "none";
-        boxNormBtns.style.display = "none";
-
-        const huboScrap = String(t.Hubo_Scrap || "No").trim() === "Sí";
-        document.getElementById("infoScrapParo").innerHTML = huboScrap
-            ? `<span style="color:#991b1b; background:#fee2e2; padding:4px 8px; border-radius:6px;">⚠️ HUBO SCRAP REPORTADO: Al seleccionar el rescate pasará por validación rápida de Ingeniería.</span>`
-            : `<span style="color:#166534; background:#dcfce7; padding:4px 8px; border-radius:6px;">✅ RESCATE SIN SCRAP: Al liberar se enviará directo a Producción.</span>`;
-
-        actualizarBotonesPuenteParo();
-        cargarArchivosRescateDeDiseno();
-    } else {
-        boxRework.style.display = "none";
-        boxNormForm.style.display = "grid";
-        boxNormBtns.style.display = "flex";
-        document.getElementById("intMensaje").value = "";
-        document.getElementById("intFechaCompromiso").value = t.Fecha_Compromiso_CAD && String(t.Fecha_Compromiso_CAD).includes("-")
-            ? String(t.Fecha_Compromiso_CAD).split("T")[0]
-            : String(t.Fecha_Solicitada).split("T")[0];
-    }
-}
-
-function actualizarBotonesPuenteParo() {
-    if (!ticketInternoActivo || !ticketInternoActivo.Folio_Diseno) {
-        document.getElementById("btnAbrirDisenoParo").style.display = "none";
-        document.getElementById("btnSyncDisenoParo").style.display = "none";
-        return;
-    }
-    const disObj = (dataTallerCache.disenos_cad || []).find(d => String(d.Folio_Diseno).trim() === String(ticketInternoActivo.Folio_Diseno).trim());
-    const bloqPorMio = disObj && String(disObj.Estado_Bloqueo) === "Bloqueado" && String(disObj.Usuario_Bloqueo) === usuarioActual;
-    document.getElementById("btnAbrirDisenoParo").style.display = bloqPorMio ? "none" : "inline-block";
-    document.getElementById("btnSyncDisenoParo").style.display = bloqPorMio ? "inline-block" : "none";
-}
-
-async function abrirDisenoParoEnPuente() {
-    if (!ticketInternoActivo || !ticketInternoActivo.Folio_Diseno) return alert("⚠️ Vincula primero el diseño PDM.");
-    await abrirDisenoEnPuente(ticketInternoActivo.Folio_Diseno);
-    actualizarBotonesPuenteParo();
-}
-
-async function sincronizarDisenoParoDesdePuente() {
-    if (!ticketInternoActivo || !ticketInternoActivo.Folio_Diseno) return;
-    await sincronizarDisenoDesdePuente(ticketInternoActivo.Folio_Diseno);
-    actualizarBotonesPuenteParo();
-    cargarArchivosRescateDeDiseno();
-}
-
-async function cargarArchivosRescateDeDiseno() {
-    const sel = document.getElementById("selArchivoRescateExistente");
-    const folioDis = ticketInternoActivo ? ticketInternoActivo.Folio_Diseno : "";
-    if (!folioDis) {
-        sel.innerHTML = `<option value="">-- Vincula arriba el diseño PDM primero --</option>`;
-        return;
-    }
-    sel.innerHTML = `<option value="">⏳ Leyendo carpeta POSTPROCESADOS de ${folioDis}...</option>`;
-    const res = await fetch(`${API_URL}?silencioso=1`, {
-        method: "POST",
-        body: JSON.stringify({ accion: "listar_archivos_diseno", folioDiseno: folioDis })
-    });
-    const data = await res.json();
-    const archivos = (data.archivos || []).filter(a => a.subcarpeta === "POSTPROCESADOS" || a.subcarpeta === "PLANOS");
-    if (archivos.length === 0) {
-        sel.innerHTML = `<option value="">-- No hay archivos en POSTPROCESADOS de ${folioDis} --</option>`;
-    } else {
-        sel.innerHTML = `<option value="">-- Selecciona el programa/archivo de rescate --</option>` +
-            archivos.map(a => `<option value="${a.url}" data-nombre="${a.nombre}">⚙️ [${a.subcarpeta}] ${a.nombre}</option>`).join("");
-    }
-}
-
-async function liberarRetrabajoUrgente() {
-    if (!ticketInternoActivo) return;
-    const matchOm = String(ticketInternoActivo.Titulo_Pieza || ticketInternoActivo.Descripcion).match(/OM-2026-\d+/);
-    const folioOM = matchOm ? matchOm[0] : "";
-    if (!folioOM) return alert("⚠️ No se detectó el folio OM.");
-
-    const sel = document.getElementById("selArchivoRescateExistente");
-    const archivoUrl = sel.value;
-    if (!archivoUrl) return alert("⚠️ Selecciona el archivo de rescate existente en la carpeta del diseño.");
-    const archivoNombre = sel.options[sel.selectedIndex].getAttribute("data-nombre") || "Programa_Rescate";
-    const mensaje = document.getElementById("reworkMensaje").value.trim();
-    if (!mensaje) return alert("⚠️ Escribe las indicaciones de rescate para el operador.");
-
-    const btn = document.getElementById("btnLiberarRework");
-    btn.disabled = true;
-
-    try {
-        const res = await fetch(API_URL, {
-            method: "POST",
-            body: JSON.stringify({
-                accion: "entregar_retrabajo_urgente_cad",
-                idTicket: ticketInternoActivo.ID_Ticket_Int,
-                folioOM: folioOM,
-                usuario: usuarioActual,
-                archivoUrl: archivoUrl,
-                archivoNombre: archivoNombre,
-                mensaje: mensaje
-            })
-        });
-        const data = await res.json();
-        if (data.exito) {
-            alert(data.requiereIng
-                ? "🔍 Rescate enviado a validación rápida de Ingeniería (porque hubo Scrap)."
-                : "⚡ ¡Programa de rescate liberado directo a Producción!");
-            document.getElementById("modalTicketInterno").style.display = "none";
-            await cargarTodoCAD(true);
-        }
-    } finally {
-        btn.disabled = false;
-    }
+    document.getElementById("intMensaje").value = "";
+    document.getElementById("intFechaCompromiso").value = t.Fecha_Compromiso_CAD && String(t.Fecha_Compromiso_CAD).includes("-")
+        ? String(t.Fecha_Compromiso_CAD).split("T")[0]
+        : String(t.Fecha_Solicitada).split("T")[0];
 }
 
 async function vincularDisenoATicketInterno() {
@@ -1085,8 +963,6 @@ async function vincularDisenoATicketInterno() {
     });
     ticketInternoActivo.Folio_Diseno = folioDis;
     await cargarTodoCAD(true);
-    actualizarBotonesPuenteParo();
-    cargarArchivosRescateDeDiseno();
 }
 
 async function guardarRespuestaTicketInterno() {

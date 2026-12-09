@@ -1,15 +1,8 @@
-﻿
-
-
-const API_URL = "https://script.google.com/macros/s/AKfycbyNHqkVvSP-0MWYRoISFK7l7_jm2A9O0jhJZVJplqVtKdetIm_eVven2z0Kjb7AmMiB/exec";
-
-
-
+﻿const API_URL = "https://script.google.com/macros/s/AKfycbyNHqkVvSP-0MWYRoISFK7l7_jm2A9O0jhJZVJplqVtKdetIm_eVven2z0Kjb7AmMiB/exec";
 
 const MINUTOS_NUBLADO = 10;
 const MINUTOS_LOGOUT = 30;
 
-// Variable global compartida con el chat para reportar presencia exacta (🟢 Activo / 🟠 Ausente)
 window._estadoPresenciaTaller = "online";
 
 // =========================================================================
@@ -96,12 +89,12 @@ function formatearChatBurbujas(textoRaw) {
             color = "#164e63";
             align = "flex-start";
             tag = "📅 Planeación";
-        } else if (up.includes("PRODUCCION") || up.includes("PRODUCCIÓN")) {
+        } else if (up.includes("PRODUCCION") || up.includes("PRODUCCIÓN") || up.includes("MANUFACTURA")) {
             bg = "#fff7ed";
             border = "#ea580c";
             color = "#7c2d12";
             align = "flex-end";
-            tag = "⚙️ Producción";
+            tag = "⚙️ Manufactura / Piso";
         }
 
         let headerTxt = tag;
@@ -249,6 +242,15 @@ function obtenerCacheLocalValida() {
         }
     } catch (e) { }
     return null;
+}
+
+function obtenerCacheLocalInstantaneo() {
+    try {
+        const guardado = sessionStorage.getItem(CACHE_KEY_TALLER);
+        if (!guardado) return null;
+        const parsed = JSON.parse(guardado);
+        return (parsed && parsed.data) ? parsed.data : null;
+    } catch (e) { return null; }
 }
 
 function asegurarOverlayProcesando() {
@@ -422,7 +424,11 @@ function dispararNotificacionWindows(titulo, cuerpo, canalId) {
             });
             notif.onclick = function () {
                 window.focus();
-                window.location.href = `chat.html?canal=${encodeURIComponent(canalId || "GENERAL")}&v=${Date.now()}`;
+                if (typeof window.abrirChatFlotanteGlobal === "function") {
+                    window.abrirChatFlotanteGlobal(canalId || "GENERAL");
+                } else {
+                    window.location.href = `chat.html?canal=${encodeURIComponent(canalId || "GENERAL")}&v=${Date.now()}`;
+                }
                 notif.close();
             };
         }
@@ -464,7 +470,10 @@ function mensajeEsParaUsuarioActual(msg, miNombre) {
     return dests.some(d => String(d || "").trim().toLowerCase() === yo);
 }
 
-(function iniciarNotificacionesChatGlobal() {
+// =========================================================================
+// MOTOR DE CHAT FLOTANTE GLOBAL (DISPONIBLE EN TODAS LAS PANTALLAS)
+// =========================================================================
+(function iniciarChatFlotanteYNotificaciones() {
     const sesionRaw = sessionStorage.getItem("sesionTaller");
     if (!sesionRaw) return;
     const path = window.location.pathname.toLowerCase();
@@ -479,13 +488,14 @@ function mensajeEsParaUsuarioActual(msg, miNombre) {
 
     const tituloOriginalPagina = document.title;
     let intervaloParpadeoTitulo = null;
+    const esPantallaCompletaChat = path.includes("chat.html");
 
     function actualizarTituloPestana(cantidadNoLeidos) {
         if (intervaloParpadeoTitulo) {
             clearInterval(intervaloParpadeoTitulo);
             intervaloParpadeoTitulo = null;
         }
-        if (cantidadNoLeidos > 0 && !path.includes("chat.html")) {
+        if (cantidadNoLeidos > 0 && !esPantallaCompletaChat) {
             let toggle = false;
             intervaloParpadeoTitulo = setInterval(() => {
                 toggle = !toggle;
@@ -500,53 +510,537 @@ function mensajeEsParaUsuarioActual(msg, miNombre) {
     function obtenerVistos() {
         try { return JSON.parse(localStorage.getItem(KEY_VISTOS) || "[]"); } catch (e) { return []; }
     }
+    function guardarVistos(listaIds) {
+        if (!listaIds || listaIds.length === 0) return;
+        try {
+            const actuales = obtenerVistos();
+            let cambio = false;
+            listaIds.forEach(id => {
+                if (!actuales.includes(id)) {
+                    actuales.push(id);
+                    cambio = true;
+                }
+            });
+            if (cambio) {
+                if (actuales.length > 450) actuales.splice(0, actuales.length - 450);
+                localStorage.setItem(KEY_VISTOS, JSON.stringify(actuales));
+            }
+        } catch (e) { }
+    }
+
+    // Estado del Drawer Flotante
+    let estadoChatGlobal = { fechaDia: "", usuarios: [], grupos: [], mensajes: [], presencia: {} };
+    let canalFlotante = { id: "GENERAL", nombre: "# General Taller", tipo: "general", destinatarios: [] };
+    let drawerAbierto = false;
+    let replyFlotanteObj = null;
+    let archivoFlotanteB64 = null;
+    let ultimoTypingFlotante = 0;
+
+    function escHtml(s) {
+        return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function construirIdDm(u1, u2) {
+        return "DM_" + [String(u1).trim(), String(u2).trim()].sort((a, b) => a.localeCompare(b)).join("__");
+    }
+
+    function inyectarInterfazChatFlotante() {
+        if (esPantallaCompletaChat || !document.body) return;
+        if (document.getElementById("btnFlotanteChatGlobal")) return;
+
+        const style = document.createElement("style");
+        style.textContent = `
+            #btnFlotanteChatGlobal {
+                position: fixed; bottom: 38px; right: 16px; z-index: 999990;
+                background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
+                color: white; border: none; border-radius: 50px; padding: 12px 18px;
+                font-weight: 800; font-size: 13.5px; cursor: pointer;
+                box-shadow: 0 10px 25px rgba(79,70,229,0.45);
+                display: flex; align-items: center; gap: 8px; transition: transform 0.15s;
+                font-family: 'Segoe UI', sans-serif;
+            }
+            #btnFlotanteChatGlobal:hover { transform: translateY(-2px); }
+            #badgeFlotanteChat {
+                display: none; background: #dc2626; color: white; font-size: 11px;
+                font-weight: 900; padding: 2px 7px; border-radius: 12px; border: 2px solid white;
+            }
+            #drawerChatGlobal {
+                position: fixed; bottom: 92px; right: 16px; z-index: 999992;
+                width: 430px; max-width: calc(100vw - 24px); height: 560px; max-height: calc(100vh - 115px);
+                background: #ffffff; border-radius: 14px; box-shadow: 0 22px 55px rgba(15,23,42,0.45);
+                border: 1px solid #cbd5e1; display: none; flex-direction: column; overflow: hidden;
+                font-family: 'Segoe UI', sans-serif;
+            }
+            .fc-head {
+                background: #1e1b4b; color: white; padding: 10px 14px;
+                display: flex; justify-content: space-between; align-items: center; gap: 8px;
+            }
+            .fc-subbar {
+                background: #f8fafc; padding: 7px 10px; border-bottom: 1px solid #e2e8f0;
+                display: flex; gap: 6px; align-items: center;
+            }
+            .fc-subbar select {
+                flex: 1; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 12.5px; font-weight: 700;
+            }
+            .fc-msgs {
+                flex: 1; overflow-y: auto; padding: 12px; background: #f1f5f9;
+                display: flex; flex-direction: column; gap: 8px;
+            }
+            .fc-msg {
+                max-width: 84%; padding: 8px 11px; border-radius: 11px; font-size: 12.5px;
+                line-height: 1.4; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+            }
+            .fc-msg.mia { align-self: flex-end; background: #4f46e5; color: white; border-bottom-right-radius: 3px; }
+            .fc-msg.otra { align-self: flex-start; background: white; color: #0f172a; border: 1px solid #e2e8f0; border-bottom-left-radius: 3px; }
+            .fc-msg.zumbido { background: #fef2f2 !important; color: #991b1b !important; border: 2px solid #dc2626 !important; font-weight: 700; }
+            .fc-quote {
+                background: rgba(0,0,0,0.12); border-left: 3px solid #38bdf8;
+                padding: 4px 7px; border-radius: 5px; font-size: 11px; margin-bottom: 5px;
+            }
+            .fc-msg.otra .fc-quote { background: #f1f5f9; border-left-color: #4f46e5; color: #334155; }
+            .fc-actions-hover {
+                display: inline-flex; gap: 4px; margin-left: 6px;
+            }
+            .fc-mini-btn {
+                border: none; background: rgba(255,255,255,0.2); color: inherit;
+                border-radius: 4px; padding: 1px 5px; font-size: 10.5px; cursor: pointer;
+            }
+            .fc-msg.otra .fc-mini-btn { background: #e2e8f0; color: #334155; }
+            .fc-footer {
+                background: white; border-top: 1px solid #e2e8f0; padding: 8px 10px;
+                display: flex; flex-direction: column; gap: 6px;
+            }
+        `;
+        document.head.appendChild(style);
+
+        const btn = document.createElement("button");
+        btn.id = "btnFlotanteChatGlobal";
+        btn.type = "button";
+        btn.innerHTML = `💬 Chat Taller <span id="badgeFlotanteChat">0</span>`;
+        btn.onclick = () => toggleDrawerChat();
+        document.body.appendChild(btn);
+
+        const drawer = document.createElement("div");
+        drawer.id = "drawerChatGlobal";
+        drawer.innerHTML = `
+            <div class="fc-head">
+                <div>
+                    <strong style="font-size:13.5px;">💬 Chat Rápido del Taller</strong>
+                    <div id="fcTypingLbl" style="font-size:11px; color:#7dd3fc; min-height:14px;"></div>
+                </div>
+                <div style="display:flex; gap:5px; align-items:center;">
+                    <button type="button" onclick="window.location.href='chat.html?canal='+encodeURIComponent(window._fcCanalId||'GENERAL')+'&v='+Date.now()" style="background:#312e81; color:#e0e7ff; border:1px solid #4338ca; border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer; font-weight:bold;" title="Abrir en pantalla completa">⛶ Expandir</button>
+                    <button type="button" id="btnFcCerrar" style="background:#dc2626; color:white; border:none; border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer; font-weight:bold;">✖</button>
+                </div>
+            </div>
+            <div class="fc-subbar">
+                <select id="fcSelectCanal"></select>
+                <button type="button" id="btnFcNuevoGrupo" style="background:#0d9488; color:white; border:none; border-radius:6px; padding:6px 9px; font-size:11.5px; font-weight:bold; cursor:pointer;" title="Crear nuevo grupo">+ Grupo</button>
+                <button type="button" id="btnFcEliminarGrupo" style="display:none; background:#dc2626; color:white; border:none; border-radius:6px; padding:6px 8px; font-size:11.5px; font-weight:bold; cursor:pointer;" title="Eliminar este grupo">🗑️</button>
+            </div>
+            <div id="fcListaMsgs" class="fc-msgs"></div>
+            <div class="fc-footer">
+                <div id="fcBannerReply" style="display:none; background:#eff6ff; border-left:3px solid #2563eb; padding:5px 8px; border-radius:5px; font-size:11px; justify-content:space-between; align-items:center;">
+                    <span id="fcTextoReply" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:330px;"></span>
+                    <button type="button" id="btnFcQuitarReply" style="border:none; background:none; color:#dc2626; font-weight:bold; cursor:pointer;">✖</button>
+                </div>
+                <div id="fcBannerArchivo" style="display:none; background:#f0fdf4; border:1px solid #bbf7d0; padding:5px 8px; border-radius:5px; font-size:11px; justify-content:space-between; align-items:center; color:#166534;">
+                    <span id="fcTextoArchivo"></span>
+                    <button type="button" id="btnFcQuitarArchivo" style="border:none; background:none; color:#dc2626; font-weight:bold; cursor:pointer;">✖</button>
+                </div>
+                <div style="display:flex; gap:5px; align-items:center;">
+                    <input type="file" id="fcInputFile" style="display:none;">
+                    <button type="button" id="btnFcAdj" style="background:#64748b; color:white; border:none; border-radius:6px; padding:7px 9px; cursor:pointer; font-size:12px;" title="Adjuntar archivo">📎</button>
+                    <button type="button" id="btnFcZumb" style="background:#dc2626; color:white; border:none; border-radius:6px; padding:7px 9px; cursor:pointer; font-size:12px;" title="Enviar zumbido">📳</button>
+                    <input type="text" id="fcTxtMsg" placeholder="Escribe o pega captura (Ctrl+V)..." style="flex:1; padding:7px 10px; border:1px solid #cbd5e1; border-radius:7px; font-size:12.5px;">
+                    <button type="button" id="btnFcEnviar" style="background:#16a34a; color:white; border:none; border-radius:7px; padding:7px 12px; font-weight:bold; cursor:pointer; font-size:12px;">📨</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(drawer);
+
+        document.getElementById("btnFcCerrar").onclick = () => toggleDrawerChat(false);
+        document.getElementById("btnFcAdj").onclick = () => document.getElementById("fcInputFile").click();
+        document.getElementById("fcInputFile").onchange = function () {
+            const f = this.files && this.files[0];
+            if (!f) return;
+            if (f.size > 15 * 1024 * 1024) { alert("⚠️ Máximo 15 MB."); this.value = ""; return; }
+            const r = new FileReader();
+            r.onload = () => {
+                archivoFlotanteB64 = { nombre: f.name, tipo: f.type || "application/octet-stream", base64: r.result.split(",")[1] };
+                document.getElementById("fcTextoArchivo").textContent = `📎 ${f.name}`;
+                document.getElementById("fcBannerArchivo").style.display = "flex";
+            };
+            r.readAsDataURL(f);
+        };
+
+        document.getElementById("btnFcQuitarArchivo").onclick = () => {
+            archivoFlotanteB64 = null;
+            document.getElementById("fcInputFile").value = "";
+            document.getElementById("fcBannerArchivo").style.display = "none";
+        };
+        document.getElementById("btnFcQuitarReply").onclick = () => {
+            replyFlotanteObj = null;
+            document.getElementById("fcBannerReply").style.display = "none";
+        };
+
+        // Pegar captura de pantalla con Ctrl + V
+        const txtInput = document.getElementById("fcTxtMsg");
+        txtInput.addEventListener("paste", function (ev) {
+            const items = (ev.clipboardData || ev.originalEvent?.clipboardData)?.items;
+            if (!items) return;
+            for (const item of items) {
+                if (item.type && item.type.startsWith("image/")) {
+                    ev.preventDefault();
+                    const blob = item.getAsFile();
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        const nombreRecorte = `Captura_${new Date().toTimeString().slice(0, 8).replace(/:/g, "")}.png`;
+                        archivoFlotanteB64 = {
+                            nombre: nombreRecorte,
+                            tipo: blob.type || "image/png",
+                            base64: reader.result.split(",")[1]
+                        };
+                        document.getElementById("fcTextoArchivo").textContent = `🖼️ Recorte pegado: ${nombreRecorte}`;
+                        document.getElementById("fcBannerArchivo").style.display = "flex";
+                    };
+                    reader.readAsDataURL(blob);
+                    break;
+                }
+            }
+        });
+
+        txtInput.addEventListener("input", () => {
+            const ahora = Date.now();
+            if (ahora - ultimoTypingFlotante < 2400) return;
+            ultimoTypingFlotante = ahora;
+            fetch(`${API_URL}?silencioso=1`, {
+                method: "POST",
+                body: JSON.stringify({
+                    accion: "pulso_chat_rapido",
+                    usuario: miNombre,
+                    estado: window._estadoPresenciaTaller || "online",
+                    escribiendoEn: canalFlotante.id
+                })
+            }).catch(() => { });
+        });
+
+        txtInput.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") { ev.preventDefault(); enviarMensajeFlotante(); }
+        });
+
+        document.getElementById("btnFcEnviar").onclick = () => enviarMensajeFlotante();
+        document.getElementById("btnFcZumb").onclick = () => {
+            ejecutarZumbidoPantalla(`Enviaste zumbido a ${canalFlotante.nombre}`);
+            enviarMensajeFlotante(`📳 [ZUMBIDO] ¡${miNombre} envió un zumbido de atención!`);
+        };
+
+        document.getElementById("fcSelectCanal").onchange = function () {
+            seleccionarCanalFlotante(this.value);
+            renderizarDrawerFlotante(true);
+        };
+
+        document.getElementById("btnFcNuevoGrupo").onclick = async () => {
+            const nom = prompt("👥 Nombre del nuevo grupo de chat:");
+            if (!nom || !nom.trim()) return;
+            const otros = (estadoChatGlobal.usuarios || []).filter(u => u.toLowerCase() !== miNombre.toLowerCase());
+            const selStr = prompt(`Escribe los usuarios separados por coma (o deja vacío para todos):\nDisponibles: ${otros.join(", ")}`);
+            if (selStr === null) return;
+            let miembros = selStr.trim()
+                ? selStr.split(",").map(x => x.trim()).filter(Boolean)
+                : [...otros];
+            if (!miembros.includes(miNombre)) miembros.push(miNombre);
+
+            const res = await fetch(`${API_URL}?silencioso=1`, {
+                method: "POST",
+                body: JSON.stringify({ accion: "crear_grupo_chat", nombreGrupo: nom.trim(), miembros, creador: miNombre })
+            });
+            const d = await res.json();
+            if (d && d.exito) {
+                await revisarMensajesSilencioso();
+                seleccionarCanalFlotante(d.idGrupo);
+                renderizarDrawerFlotante(true);
+            }
+        };
+
+        document.getElementById("btnFcEliminarGrupo").onclick = async () => {
+            if (canalFlotante.tipo !== "grupo") return;
+            if (!confirm(`🗑️ ¿Eliminar por completo el grupo "${canalFlotante.nombre}" y sus mensajes?`)) return;
+            const res = await fetch(`${API_URL}?silencioso=1`, {
+                method: "POST",
+                body: JSON.stringify({ accion: "eliminar_grupo_chat", idGrupo: canalFlotante.id, usuario: miNombre })
+            });
+            const d = await res.json();
+            if (!d.exito) return alert("❌ " + d.error);
+            seleccionarCanalFlotante("GENERAL");
+            await revisarMensajesSilencioso();
+        };
+    }
+
+    function seleccionarCanalFlotante(canalId) {
+        window._fcCanalId = canalId;
+        if (canalId === "GENERAL") {
+            canalFlotante = { id: "GENERAL", nombre: "# General Taller", tipo: "general", destinatarios: [] };
+            return;
+        }
+        const grp = (estadoChatGlobal.grupos || []).find(g => g.idGrupo === canalId);
+        if (grp) {
+            canalFlotante = { id: grp.idGrupo, nombre: `👥 ${grp.nombre}`, tipo: "grupo", destinatarios: grp.miembros || [], creador: grp.creador };
+            return;
+        }
+        if (canalId.startsWith("DM_")) {
+            const partes = canalId.replace("DM_", "").split("__");
+            const otro = partes.find(p => p.toLowerCase() !== miNombre.toLowerCase()) || partes[0];
+            canalFlotante = { id: canalId, nombre: `👤 ${otro}`, tipo: "directo", destinatarios: [miNombre, otro] };
+        }
+    }
+
+    window.abrirChatFlotanteGlobal = function (canalId = null) {
+        inyectarInterfazChatFlotante();
+        if (canalId) seleccionarCanalFlotante(canalId);
+        toggleDrawerChat(true);
+    };
+
+    window._fcCitarMsg = function (idMsg, remitente, texto) {
+        replyFlotanteObj = { idMsg, remitente, texto: String(texto || "").slice(0, 75) };
+        document.getElementById("fcTextoReply").textContent = `↩️ Respondiendo a ${remitente}: "${replyFlotanteObj.texto}"`;
+        document.getElementById("fcBannerReply").style.display = "flex";
+        document.getElementById("fcTxtMsg").focus();
+    };
+
+    window._fcEliminarMsg = async function (idMsg) {
+        if (!confirm("🗑️ ¿Eliminar este mensaje para todos?")) return;
+        const res = await fetch(`${API_URL}?silencioso=1`, {
+            method: "POST",
+            body: JSON.stringify({ accion: "eliminar_mensaje_chat_interno", idMsg, usuario: miNombre })
+        });
+        const d = await res.json();
+        if (!d.exito) alert("❌ " + d.error);
+        await revisarMensajesSilencioso();
+    };
+
+    function toggleDrawerChat(forzarEstado = null) {
+        const drawer = document.getElementById("drawerChatGlobal");
+        if (!drawer) return;
+        drawerAbierto = forzarEstado !== null ? forzarEstado : !drawerAbierto;
+        drawer.style.display = drawerAbierto ? "flex" : "none";
+        if (drawerAbierto) {
+            renderizarDrawerFlotante(true);
+            const inp = document.getElementById("fcTxtMsg");
+            if (inp) inp.focus();
+        }
+    }
+
+    function renderizarDrawerFlotante(forzarScroll = false) {
+        if (!drawerAbierto || esPantallaCompletaChat) return;
+        const sel = document.getElementById("fcSelectCanal");
+        if (!sel) return;
+
+        const vistos = obtenerVistos();
+        const contarNl = (cid) => (estadoChatGlobal.mensajes || []).filter(m =>
+            m.canalId === cid && String(m.remitente || "").toLowerCase() !== miNombre.toLowerCase() && !vistos.includes(m.idMsg)
+        ).length;
+
+        const misGrupos = (estadoChatGlobal.grupos || []).filter(g =>
+            Array.isArray(g.miembros) && g.miembros.some(m => String(m).toLowerCase() === miNombre.toLowerCase())
+        );
+        const otrosUsr = (estadoChatGlobal.usuarios || []).filter(u => String(u).toLowerCase() !== miNombre.toLowerCase());
+
+        let optsHtml = `<option value="GENERAL"># General Taller ${contarNl("GENERAL") > 0 ? `(${contarNl("GENERAL")} nuevos)` : ""}</option>`;
+        if (misGrupos.length > 0) {
+            optsHtml += `<optgroup label="👥 Grupos">` + misGrupos.map(g => {
+                const nl = contarNl(g.idGrupo);
+                return `<option value="${g.idGrupo}">👥 ${escHtml(g.nombre)} ${nl > 0 ? `(${nl})` : ""}</option>`;
+            }).join("") + `</optgroup>`;
+        }
+        optsHtml += `<optgroup label="👤 Directos">` + otrosUsr.map(u => {
+            const dmId = construirIdDm(miNombre, u);
+            const nl = contarNl(dmId);
+            const p = (estadoChatGlobal.presencia || {})[u];
+            const dot = !p ? "⚪" : (p.estado === "ausente" ? "🟠" : "🟢");
+            return `<option value="${dmId}">${dot} ${escHtml(u)} ${nl > 0 ? `(${nl})` : ""}</option>`;
+        }).join("") + `</optgroup>`;
+
+        sel.innerHTML = optsHtml;
+        sel.value = canalFlotante.id;
+        if (!sel.value) {
+            seleccionarCanalFlotante("GENERAL");
+            sel.value = "GENERAL";
+        }
+
+        const btnDelGrp = document.getElementById("btnFcEliminarGrupo");
+        if (btnDelGrp) {
+            const puedeBorrar = canalFlotante.tipo === "grupo" && (
+                String(canalFlotante.creador || "").toLowerCase() === miNombre.toLowerCase() || miNombre.toLowerCase() === "admin"
+            );
+            btnDelGrp.style.display = puedeBorrar ? "inline-block" : "none";
+        }
+
+        // Indicador escribiendo
+        const lblTyp = document.getElementById("fcTypingLbl");
+        if (lblTyp) {
+            const typ = Object.entries(estadoChatGlobal.presencia || {})
+                .filter(([u, inf]) => u.toLowerCase() !== miNombre.toLowerCase() && inf && inf.typingCanal === canalFlotante.id)
+                .map(([u]) => u);
+            lblTyp.textContent = typ.length ? `✍️ ${typ.join(", ")} escribiendo...` : "";
+        }
+
+        const cont = document.getElementById("fcListaMsgs");
+        const msgsSala = (estadoChatGlobal.mensajes || []).filter(m => m.canalId === canalFlotante.id);
+        const ajenos = msgsSala.filter(m => String(m.remitente || "").toLowerCase() !== miNombre.toLowerCase());
+        guardarVistos(ajenos.map(m => m.idMsg));
+
+        const sinLeidoServ = ajenos
+            .filter(m => !Array.isArray(m.leidos) || !m.leidos.some(u => String(u).toLowerCase() === miNombre.toLowerCase()))
+            .map(m => m.idMsg);
+
+        if (sinLeidoServ.length > 0) {
+            fetch(`${API_URL}?silencioso=1`, {
+                method: "POST",
+                body: JSON.stringify({
+                    accion: "marcar_estado_mensajes_chat",
+                    usuario: miNombre,
+                    idsEntregados: sinLeidoServ,
+                    idsLeidos: sinLeidoServ
+                })
+            }).catch(() => { });
+        }
+
+        if (msgsSala.length === 0) {
+            cont.innerHTML = `<div style="text-align:center; color:#64748b; margin-top:60px; font-size:12.5px;">💬 Sin mensajes hoy en <strong>${escHtml(canalFlotante.nombre)}</strong>.</div>`;
+            return;
+        }
+
+        const estabaAbajo = forzarScroll || ((cont.scrollHeight - cont.scrollTop - cont.clientHeight) < 100);
+        cont.innerHTML = msgsSala.map(m => {
+            const esMio = String(m.remitente || "").toLowerCase() === miNombre.toLowerCase();
+            const esZumb = String(m.texto || "").startsWith("📳 [ZUMBIDO]");
+            const quoteHtml = (m.replyTo && !m.eliminado)
+                ? `<div class="fc-quote"><strong>↩️ ${escHtml(m.replyTo.remitente)}:</strong> ${escHtml(m.replyTo.texto)}</div>`
+                : "";
+            const adjHtml = (m.archivoId && !m.eliminado)
+                ? `<div style="margin-top:5px;"><button type="button" onclick="abrirVisorArchivo('${m.archivoId}', '${escHtml(m.archivoNombre || 'Archivo')}')" style="background:${esMio ? 'rgba(255,255,255,0.22)' : '#e0e7ff'}; color:${esMio ? 'white' : '#1e3a8a'}; border:none; padding:4px 8px; border-radius:5px; cursor:pointer; font-size:11px; font-weight:bold;">📎 ${escHtml(m.archivoNombre || 'Ver archivo')}</button></div>`
+                : "";
+
+            const accionesBtns = !m.eliminado ? `
+                <span class="fc-actions-hover">
+                    <button type="button" class="fc-mini-btn" onclick="window._fcCitarMsg('${m.idMsg}', '${escHtml(m.remitente)}', '${escHtml(m.texto || m.archivoNombre || '')}')" title="Responder mensaje">↩️</button>
+                    ${(esMio || miNombre.toLowerCase() === 'admin') ? `<button type="button" class="fc-mini-btn" onclick="window._fcEliminarMsg('${m.idMsg}')" title="Eliminar mensaje">🗑️</button>` : ''}
+                </span>
+            ` : "";
+
+            return `
+                <div class="fc-msg ${esMio ? 'mia' : 'otra'} ${esZumb ? 'zumbido' : ''}">
+                    <div style="font-size:10.5px; opacity:0.85; font-weight:700; display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
+                        <span>${esMio ? 'Tú' : escHtml(m.remitente)}</span>
+                        <span>${m.hora} ${accionesBtns}</span>
+                    </div>
+                    ${quoteHtml}
+                    <div style="white-space:pre-wrap; word-break:break-word; ${m.eliminado ? 'font-style:italic; opacity:0.75;' : ''}">${escHtml(m.texto || '')}</div>
+                    ${adjHtml}
+                </div>
+            `;
+        }).join("");
+
+        if (estabaAbajo) cont.scrollTop = cont.scrollHeight;
+    }
+
+    async function enviarMensajeFlotante(textoForzado = null) {
+        const inp = document.getElementById("fcTxtMsg");
+        const texto = textoForzado !== null ? textoForzado : (inp ? inp.value.trim() : "");
+        if (!texto && !archivoFlotanteB64) return;
+
+        const btn = document.getElementById("btnFcEnviar");
+        if (btn) btn.disabled = true;
+
+        const archEnviar = textoForzado !== null ? null : archivoFlotanteB64;
+        const replyEnviar = textoForzado !== null ? null : replyFlotanteObj;
+
+        try {
+            const res = await fetch(`${API_URL}?silencioso=1`, {
+                method: "POST",
+                body: JSON.stringify({
+                    accion: "enviar_mensaje_chat_interno",
+                    canalId: canalFlotante.id,
+                    canalNombre: canalFlotante.nombre,
+                    tipoCanal: canalFlotante.tipo,
+                    remitente: miNombre,
+                    destinatarios: canalFlotante.destinatarios,
+                    texto: texto,
+                    archivo: archEnviar,
+                    replyTo: replyEnviar
+                })
+            });
+            const data = await res.json();
+            if (data && data.exito) {
+                if (textoForzado === null && inp) inp.value = "";
+                archivoFlotanteB64 = null;
+                replyFlotanteObj = null;
+                const bArch = document.getElementById("fcBannerArchivo");
+                const bRep = document.getElementById("fcBannerReply");
+                const iFile = document.getElementById("fcInputFile");
+                if (bArch) bArch.style.display = "none";
+                if (bRep) bRep.style.display = "none";
+                if (iFile) iFile.value = "";
+
+                await revisarMensajesSilencioso();
+                renderizarDrawerFlotante(true);
+            }
+        } finally {
+            if (btn) btn.disabled = false;
+            if (inp) inp.focus();
+        }
+    }
 
     function mostrarToastTeams(msg, totalNoLeidos) {
-        if (!document.body || path.includes("chat.html")) return;
+        if (!document.body || esPantallaCompletaChat || drawerAbierto) return;
         let cont = document.getElementById("contenedorToastChatTeams");
         if (!cont) {
             cont = document.createElement("div");
             cont.id = "contenedorToastChatTeams";
-            cont.style.cssText = "position:fixed; bottom:16px; left:16px; z-index:9999995; display:flex; flex-direction:column; gap:10px; max-width:350px; width:90%; font-family:'Segoe UI',sans-serif;";
+            cont.style.cssText = "position:fixed; bottom:16px; left:16px; z-index:999995; display:flex; flex-direction:column; gap:10px; max-width:340px; width:88%; font-family:'Segoe UI',sans-serif;";
             document.body.appendChild(cont);
         }
 
         const esZumbido = String(msg.texto || "").startsWith("📳 [ZUMBIDO]");
         const card = document.createElement("div");
-        card.style.cssText = `background:${esZumbido ? '#991b1b' : '#1e1b4b'}; color:white; border-left:5px solid ${esZumbido ? '#fbbf24' : '#38bdf8'}; border-radius:10px; padding:12px 14px; box-shadow:0 12px 28px rgba(0,0,0,0.38); cursor:pointer;`;
-        const preview = msg.texto ? msg.texto.slice(0, 85) : (msg.archivoNombre ? `📎 ${msg.archivoNombre}` : "Nuevo mensaje");
+        card.style.cssText = `background:${esZumbido ? '#991b1b' : '#1e1b4b'}; color:white; border-left:5px solid ${esZumbido ? '#fbbf24' : '#38bdf8'}; border-radius:10px; padding:11px 13px; box-shadow:0 12px 28px rgba(0,0,0,0.38); cursor:pointer;`;
+        const preview = msg.texto ? msg.texto.slice(0, 80) : (msg.archivoNombre ? `📎 ${msg.archivoNombre}` : "Nuevo mensaje");
         card.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                <span style="font-size:11px; font-weight:800; color:#38bdf8; text-transform:uppercase;">💬 ${msg.canalNombre || "Chat Taller"}</span>
-                <span style="font-size:10.5px; color:#cbd5e1;">${msg.hora || ""} ✖</span>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
+                <span style="font-size:10.5px; font-weight:800; color:#38bdf8; text-transform:uppercase;">💬 ${escHtml(msg.canalNombre || "Chat Taller")}</span>
+                <span style="font-size:10px; color:#cbd5e1;">${msg.hora || ""} ✖</span>
             </div>
-            <div style="font-size:13px; font-weight:700; margin-bottom:2px;">${msg.remitente}</div>
-            <div style="font-size:12px; color:#e2e8f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${preview}</div>
-            <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:11px; background:#dc2626; padding:2px 7px; border-radius:10px; font-weight:bold;">${totalNoLeidos} sin leer</span>
-                <span style="font-size:11.5px; font-weight:bold; color:#7dd3fc;">Abrir Chat ➔</span>
+            <div style="font-size:12.5px; font-weight:700; margin-bottom:2px;">${escHtml(msg.remitente)}</div>
+            <div style="font-size:12px; color:#e2e8f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escHtml(preview)}</div>
+            <div style="margin-top:6px; display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-size:10.5px; background:#dc2626; padding:2px 7px; border-radius:10px; font-weight:bold;">${totalNoLeidos} sin leer</span>
+                <span style="font-size:11px; font-weight:bold; color:#7dd3fc;">Responder aquí ➔</span>
             </div>
         `;
         card.onclick = () => {
-            window.location.href = `chat.html?canal=${encodeURIComponent(msg.canalId)}&v=${Date.now()}`;
+            card.remove();
+            window.abrirChatFlotanteGlobal(msg.canalId);
         };
         cont.innerHTML = "";
         cont.appendChild(card);
 
-        setTimeout(() => {
-            if (card && card.parentNode) card.remove();
-        }, 10000);
+        setTimeout(() => { if (card && card.parentNode) card.remove(); }, 9000);
     }
 
     async function revisarMensajesSilencioso() {
         try {
+            inyectarInterfazChatFlotante();
             const estActual = window._estadoPresenciaTaller || "online";
             const res = await fetch(`${API_URL}?tabla=chat_hoy&usr=${encodeURIComponent(miNombre)}&est=${encodeURIComponent(estActual)}&silencioso=1&t=${Date.now()}`, { cache: "no-store" });
             const data = await res.json();
             if (!data || !data.exito || !Array.isArray(data.mensajes)) return;
 
+            estadoChatGlobal = data;
+            if (drawerAbierto) renderizarDrawerFlotante(false);
+
             const vistos = obtenerVistos();
-            const paraMi = data.mensajes.filter(m => mensajeEsParaUsuarioActual(m, miNombre));
+            const paraMi = data.mensajes.filter(m => !m.eliminado && mensajeEsParaUsuarioActual(m, miNombre));
             const noLeidos = paraMi.filter(m => !vistos.includes(m.idMsg));
 
             const sinConfirmarEntrega = paraMi
@@ -565,15 +1059,17 @@ function mensajeEsParaUsuarioActual(msg, miNombre) {
                 }).catch(() => { });
             }
 
-            const badgeBtn = document.getElementById("badgeNotifChatMenu");
-            if (badgeBtn) {
+            const badgeMenu = document.getElementById("badgeNotifChatMenu");
+            const badgeFloat = document.getElementById("badgeFlotanteChat");
+            [badgeMenu, badgeFloat].forEach(b => {
+                if (!b) return;
                 if (noLeidos.length > 0) {
-                    badgeBtn.textContent = noLeidos.length;
-                    badgeBtn.style.display = "inline-block";
+                    b.textContent = noLeidos.length;
+                    b.style.display = "inline-block";
                 } else {
-                    badgeBtn.style.display = "none";
+                    b.style.display = "none";
                 }
-            }
+            });
 
             actualizarTituloPestana(noLeidos.length);
 
@@ -586,11 +1082,11 @@ function mensajeEsParaUsuarioActual(msg, miNombre) {
 
                     if (esZumbido) {
                         ejecutarZumbidoPantalla(`${ultimo.remitente} te envió un zumbido en ${ultimo.canalNombre}`);
-                    } else if (!path.includes("chat.html")) {
+                    } else if (!esPantallaCompletaChat) {
                         reproducirSonidoChat(false);
                     }
 
-                    if (!path.includes("chat.html") || document.hidden) {
+                    if (!esPantallaCompletaChat || document.hidden) {
                         mostrarToastTeams(ultimo, noLeidos.length);
                         dispararNotificacionWindows(
                             `${esZumbido ? '📳 ZUMBIDO de' : '💬 Mensaje de'} ${ultimo.remitente} (${ultimo.canalNombre})`,
@@ -603,12 +1099,17 @@ function mensajeEsParaUsuarioActual(msg, miNombre) {
         } catch (e) { }
     }
 
-    setTimeout(revisarMensajesSilencioso, 1500);
-    setInterval(revisarMensajesSilencioso, 6000);
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", inyectarInterfazChatFlotante);
+    } else {
+        inyectarInterfazChatFlotante();
+    }
+    setTimeout(revisarMensajesSilencioso, 1200);
+    setInterval(revisarMensajesSilencioso, 4500);
 })();
 
 // =========================================================================
-// SEGURIDAD DE DOBLE CAPA + RELOJ DISCRETO (SINCRONIZADO CON ESTADO AUSENTE)
+// SEGURIDAD DE DOBLE CAPA + RELOJ DISCRETO
 // =========================================================================
 (function iniciarControlInactividad() {
     const sesionRaw = sessionStorage.getItem("sesionTaller");
