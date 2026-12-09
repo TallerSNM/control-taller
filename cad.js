@@ -154,6 +154,43 @@ async function abrirDisenoEnPuente(folioDiseno) {
     }
 }
 
+async function limpiarCarpetaPuenteForzado(dirPuente, folioDiseno) {
+    const intentar = async () => {
+        const retenidas = [];
+        try {
+            const dirFolio = await dirPuente.getDirectoryHandle(folioDiseno, { create: false });
+            for (const sub of ["CAD_CAM", "POSTPROCESADOS", "PLANOS", "OTROS"]) {
+                try {
+                    const subH = await dirFolio.getDirectoryHandle(sub, { create: false });
+                    for await (const entry of subH.values()) {
+                        try {
+                            await subH.removeEntry(entry.name, { recursive: true });
+                        } catch (eItem) { }
+                    }
+                    await dirFolio.removeEntry(sub, { recursive: true });
+                } catch (eSub) {
+                    if (eSub && eSub.name !== "NotFoundError") {
+                        retenidas.push(sub);
+                    }
+                }
+            }
+            await dirPuente.removeEntry(folioDiseno, { recursive: true });
+            return { borrada: true, retenidas: [] };
+        } catch (eRoot) {
+            if (eRoot && eRoot.name === "NotFoundError") {
+                return { borrada: true, retenidas: [] };
+            }
+            return { borrada: false, retenidas: retenidas };
+        }
+    };
+
+    const primerIntento = await intentar();
+    if (primerIntento.borrada) return primerIntento;
+
+    await new Promise(r => setTimeout(r, 450));
+    return await intentar();
+}
+
 async function sincronizarDisenoDesdePuente(folioDiseno) {
     if (!window.showDirectoryPicker) {
         return alert("⚠️ Usa Google Chrome o Microsoft Edge.");
@@ -228,26 +265,26 @@ async function sincronizarDisenoDesdePuente(folioDiseno) {
             }
         }
 
-        let carpetaBorrada = true;
-        try {
-            await dirPuente.removeEntry(folioDiseno, { recursive: true });
-        } catch (eDel) {
-            carpetaBorrada = false;
-        }
-
         await fetch(API_URL, {
             method: "POST",
             body: JSON.stringify({ accion: "checkin_diseno_cad", folioDiseno: folioDiseno, usuario: usuarioActual })
         });
+
+        const resLimpieza = await limpiarCarpetaPuenteForzado(dirPuente, folioDiseno);
 
         await cargarTodoCAD(true);
         if (ticketActivo && String(ticketActivo.Folio_Diseno || "").trim() === String(folioDiseno).trim()) {
             cargarDetalleDisenoVinculadoOM(folioDiseno);
         }
 
-        alert(carpetaBorrada
-            ? `✅ ${folioDiseno} sobrescrito en Drive (${totalSubidos} archivos), limpiado de C:\\CarpetaPuente y desbloqueado.`
-            : `✅ ${folioDiseno} sobrescrito en Drive (${totalSubidos} archivos) y desbloqueado.`);
+        if (resLimpieza.borrada) {
+            alert(`✅ ${folioDiseno} sobrescrito en Drive (${totalSubidos} archivos), limpiado de C:\\CarpetaPuente y desbloqueado.`);
+        } else {
+            const detalleSubs = resLimpieza.retenidas.length > 0
+                ? ` (${resLimpieza.retenidas.join(", ")})`
+                : "";
+            alert(`✅ Drive se guardó con éxito (${totalSubidos} archivos sobrescritos y diseño desbloqueado), pero Windows no permitió borrar la carpeta local "${folioDiseno}"${detalleSubs} porque tenías el Explorador de archivos o algún visor abierto dentro de esa ruta.\n\nPuedes borrar manualmente esa carpeta en C:\\CarpetaPuente para que no te estorbe.`);
+        }
     } catch (e) {
         alert("⚠️ Error en Check-In PDM: " + e.message);
     }
