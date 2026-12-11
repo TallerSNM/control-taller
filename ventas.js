@@ -6,19 +6,64 @@ let dataTallerVentas = null;
 let omEcoActiva = null;
 let omChatActivaFolio = null;
 
+function toggleTopeMinutos(sufijo) {
+    const chk = document.getElementById(`chkTope${sufijo}`);
+    const inp = document.getElementById(`omMin${sufijo}`);
+    if (!chk || !inp) return;
+
+    if (chk.checked) {
+        inp.disabled = false;
+        inp.type = "number";
+        inp.min = "0";
+        inp.step = "1";
+        inp.value = "0";
+        inp.focus();
+        inp.select();
+    } else {
+        inp.type = "text";
+        inp.value = "ABIERTO";
+        inp.disabled = true;
+    }
+    actualizarVistaPreviaTiempos();
+}
+
+function restaurarCamposTiemposAbiertos() {
+    ["Cnc", "Conv", "Manual"].forEach(sufijo => {
+        const chk = document.getElementById(`chkTope${sufijo}`);
+        const inp = document.getElementById(`omMin${sufijo}`);
+        if (chk) chk.checked = false;
+        if (inp) {
+            inp.type = "text";
+            inp.value = "ABIERTO";
+            inp.disabled = true;
+        }
+    });
+    actualizarVistaPreviaTiempos();
+}
+
 function actualizarVistaPreviaTiempos() {
     const cant = Math.max(1, Number(document.getElementById("omCantidad").value || 1));
-    const minCnc = Math.max(0, Number(document.getElementById("omMinCnc").value || 0));
-    const minConv = Math.max(0, Number(document.getElementById("omMinConv").value || 0));
-    const minMan = Math.max(0, Number(document.getElementById("omMinManual").value || 0));
 
-    const totCncMin = minCnc * cant;
-    const totConvMin = minConv * cant;
-    const totManMin = minMan * cant;
+    const actualizarUno = (sufijo, prevId) => {
+        const chk = document.getElementById(`chkTope${sufijo}`);
+        const inp = document.getElementById(`omMin${sufijo}`);
+        const lbl = document.getElementById(prevId);
+        if (!chk || !inp || !lbl) return;
 
-    document.getElementById("prevCncTotal").textContent = `Total lote: ${totCncMin} min (${(totCncMin / 60).toFixed(2)} hrs)`;
-    document.getElementById("prevConvTotal").textContent = `Total lote: ${totConvMin} min (${(totConvMin / 60).toFixed(2)} hrs)`;
-    document.getElementById("prevManTotal").textContent = `Total lote: ${totManMin} min (${(totManMin / 60).toFixed(2)} hrs)`;
+        if (!chk.checked) {
+            lbl.style.color = "#16a34a";
+            lbl.textContent = "Total lote: ABIERTO (Sin límite en Planeación)";
+        } else {
+            const minPza = Math.max(0, Number(inp.value || 0));
+            const totMin = minPza * cant;
+            lbl.style.color = "#2563eb";
+            lbl.textContent = `Total lote: ${totMin} min (${(totMin / 60).toFixed(2)} hrs) [TOPADO]`;
+        }
+    };
+
+    actualizarUno("Cnc", "prevCncTotal");
+    actualizarUno("Conv", "prevConvTotal");
+    actualizarUno("Manual", "prevManTotal");
 }
 
 function leerArchivoLevantamientoBase64(file) {
@@ -110,14 +155,18 @@ document.getElementById("formNuevaOrden").addEventListener("submit", async funct
     }
 
     const cantPiezas = Math.max(1, Number(document.getElementById("omCantidad").value || 1));
-    const minCncPza = Math.max(0, Number(document.getElementById("omMinCnc").value || 0));
-    const minConvPza = Math.max(0, Number(document.getElementById("omMinConv").value || 0));
-    const minManPza = Math.max(0, Number(document.getElementById("omMinManual").value || 0));
 
-    // Convertimos (Minutos por pieza * Cantidad de piezas) / 60 a horas totales del lote para el Banco de Planeación
-    const horasCncTotal = Number(((minCncPza * cantPiezas) / 60).toFixed(4));
-    const horasConvTotal = Number(((minConvPza * cantPiezas) / 60).toFixed(4));
-    const horasManualTotal = Number(((minManPza * cantPiezas) / 60).toFixed(4));
+    const calcularValorHorasGuardar = (sufijo) => {
+        const chk = document.getElementById(`chkTope${sufijo}`);
+        const inp = document.getElementById(`omMin${sufijo}`);
+        if (!chk || !chk.checked) return "ABIERTO";
+        const minPza = Math.max(0, Number(inp.value || 0));
+        return Number(((minPza * cantPiezas) / 60).toFixed(4));
+    };
+
+    const horasCncTotal = calcularValorHorasGuardar("Cnc");
+    const horasConvTotal = calcularValorHorasGuardar("Conv");
+    const horasManualTotal = calcularValorHorasGuardar("Manual");
 
     const btn = document.getElementById("btnCrearOrden");
     btn.disabled = true;
@@ -168,7 +217,7 @@ document.getElementById("formNuevaOrden").addEventListener("submit", async funct
                 : "";
             alert(`✅ Orden creada con éxito:\nFolio: ${data.folioOM}\nTicket CAD: ${data.idTicket}${msgArchivos}`);
             document.getElementById("formNuevaOrden").reset();
-            actualizarVistaPreviaTiempos();
+            restaurarCamposTiemposAbiertos();
             await cargarVentas(true);
         } else {
             alert("❌ Error: " + data.error);
@@ -178,6 +227,18 @@ document.getElementById("formNuevaOrden").addEventListener("submit", async funct
         btn.textContent = "🚀 Generar Orden de Maquinado y Enviar a CAD";
     }
 });
+
+function formatearTiempoCotizadoCelda(valorRaw, cantPiezas, conTotal = false) {
+    const str = String(valorRaw ?? "").trim().toUpperCase();
+    if (str === "ABIERTO" || str === "-1") {
+        return `<span style="color:#16a34a; font-weight:800;">ABIERTO</span>`;
+    }
+    const minTot = Math.round(Number(valorRaw || 0) * 60);
+    const minPza = Math.round(minTot / Math.max(1, cantPiezas));
+    return conTotal
+        ? `<strong>${minPza}m/pza</strong> (${minTot}m tot)`
+        : `<strong>${minPza}m/pza</strong>`;
+}
 
 function renderizarTablaOrdenes() {
     const tbody = document.getElementById("tablaOrdenesVentas");
@@ -202,13 +263,9 @@ function renderizarTablaOrdenes() {
         const numMsgs = o.Chat_Tecnico_OM ? String(o.Chat_Tecnico_OM).split(/\r?\n/).filter(Boolean).length : 0;
 
         const cant = Math.max(1, Number(o.Cantidad_Piezas || 1));
-        const minCncTot = Math.round(Number(o.Horas_CNC_Cotizadas || 0) * 60);
-        const minConvTot = Math.round(Number(o.Horas_Conv_Cotizadas || 0) * 60);
-        const minManTot = Math.round(Number(o.Horas_Manual_Cotizadas || 0) * 60);
-
-        const minCncPza = Math.round(minCncTot / cant);
-        const minConvPza = Math.round(minConvTot / cant);
-        const minManPza = Math.round(minManTot / cant);
+        const txtCnc = formatearTiempoCotizadoCelda(o.Horas_CNC_Cotizadas, cant, true);
+        const txtConv = formatearTiempoCotizadoCelda(o.Horas_Conv_Cotizadas, cant, false);
+        const txtMan = formatearTiempoCotizadoCelda(o.Horas_Manual_Cotizadas, cant, false);
 
         tbody.innerHTML += `
             <tr style="${cancelada ? 'opacity:0.65; background:#fef2f2;' : ''}">
@@ -217,8 +274,8 @@ function renderizarTablaOrdenes() {
                 <td>${o.Proyecto_Descripcion}${matSugHtml}${notasHtml}</td>
                 <td><strong>${o.Cantidad_Piezas}</strong></td>
                 <td style="font-size:11.5px;">
-                    CNC: <strong>${minCncPza}m/pza</strong> (${minCncTot}m tot)<br>
-                    Conv: <strong>${minConvPza}m/pza</strong> | Man: <strong>${minManPza}m/pza</strong>
+                    CNC: ${txtCnc}<br>
+                    Conv: ${txtConv} | Man: ${txtMan}
                 </td>
                 <td>${String(o.Fecha_Entrega).split("T")[0]}</td>
                 <td><span class="badge ${badge}">${est}</span></td>
@@ -278,6 +335,7 @@ function abrirModalEco(om) {
 
     const eco = parsearEco(om.Cambios_ECO);
     const boxFirmas = document.getElementById("estadoFirmasEcoVentas");
+    const boxResObj = document.getElementById("boxResolucionObjecionVentas");
     const boxHist = document.getElementById("historialEcoVentas");
     const boxDuda = document.getElementById("boxResponderDudaVentas");
 
@@ -292,11 +350,40 @@ function abrirModalEco(om) {
         boxFirmas.innerHTML = `<div style="display:flex; flex-direction:column; gap:6px;">${firmas}</div>`;
         boxHist.innerHTML = formatearChatBurbujas((eco.chat || []).join("\n"));
         boxDuda.style.display = (eco.estado === "DUDA_SOLICITANTE" || eco.estado === "DUDA_VENTAS") ? "block" : "none";
+
+        const hayObjecion = eco.estado !== "CERRADO" && Object.values(eco.respuestas || {}).some(r => r && r.tipo === "RECHAZADO");
+        boxResObj.style.display = hayObjecion ? "block" : "none";
     } else {
         boxFirmas.innerHTML = "";
+        boxResObj.style.display = "none";
         boxHist.innerHTML = "";
         boxDuda.style.display = "none";
     }
+}
+
+async function resolverEcoFinalVentas(forzarCambio) {
+    if (!omEcoActiva) return;
+    const nota = prompt(forzarCambio
+        ? "✅ AUTORIZAR CAMBIO CON CARGO/NUEVA FECHA\n\nEscribe el acuerdo con el cliente (ej. Cliente aceptó pagar material extra y entrega el día X):"
+        : "↩️ CANCELAR CAMBIO (ECO)\n\nEscribe el motivo por el cual se cancela el cambio y se continúa con la revisión original:");
+    if (nota === null) return;
+    if (!nota.trim()) return alert("⚠️ Escribe una nota breve para dejar registro en la bitácora.");
+
+    await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+            accion: "resolver_eco_ventas_final",
+            folioOM: omEcoActiva.Folio_OM,
+            forzarCambio: forzarCambio,
+            nota: nota.trim(),
+            usuario: usuarioActual
+        })
+    });
+    alert(forzarCambio
+        ? "✅ ECO aplicada y autorizada por Ventas. Las áreas ya pueden continuar con la nueva revisión."
+        : "↩️ ECO cancelada. La orden volvió a su estado anterior sin cambios.");
+    document.getElementById("modalEcoVentas").style.display = "none";
+    await cargarVentas(true);
 }
 
 async function responderDudaEcoComoVentas() {
@@ -350,5 +437,5 @@ async function cancelarOrden(folioOM) {
     await cargarVentas(true);
 }
 
-actualizarVistaPreviaTiempos();
+restaurarCamposTiemposAbiertos();
 cargarVentas(true);

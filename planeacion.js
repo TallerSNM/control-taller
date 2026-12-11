@@ -29,6 +29,11 @@ function colorBloquePorOM(folioOM) {
     return PALETA_BLOQUES_OM[Math.abs(hash) % PALETA_BLOQUES_OM.length];
 }
 
+function esBancoAbierto(valorRaw) {
+    const s = String(valorRaw ?? "").trim().toUpperCase();
+    return s === "ABIERTO" || s === "-1";
+}
+
 function cambiarTabPlan(tab) {
     document.getElementById("secPlanMain").style.display = tab === "main" ? "block" : "none";
     document.getElementById("secPlanControl").style.display = tab === "control" ? "block" : "none";
@@ -206,7 +211,6 @@ function slotDisponibleParaRecurso(slotObj, vistaPor, nombreRecurso) {
             : String(ex.Operario_Confirmado || "").trim().toLowerCase() === nombreRecurso.toLowerCase();
         if (!coincide) continue;
 
-        // Si el tiempo extra tiene pausa/cena personalizada
         const notasStr = String(ex.Notas || "");
         const matchPausa = notasStr.match(/\[PAUSA_EXTRA:(\d{2}:\d{2})\]/);
         if (matchPausa) {
@@ -454,7 +458,6 @@ function soltarBloqueEnCelda(ev, recursoDestino, slotClaveDestino) {
     const avisosRecorrido = [];
     const todasOts = (dataTallerCache.ordenes_trabajo || []).filter(o => o.Estado_OT !== "Cancelada" && o.Estado_OT !== "Terminada");
 
-    // 1. Recorrer fila del recurso destino si el modo es RECORRER o CASCADA
     if (modoDrop === "RECORRER" || modoDrop === "CASCADA") {
         const otsMismoRecurso = todasOts.filter(o => {
             const b = borradorAgendaOts[o.ID_OT];
@@ -490,7 +493,6 @@ function soltarBloqueEnCelda(ev, recursoDestino, slotClaveDestino) {
         });
     }
 
-    // 2. Recorrer en Cascada pasos posteriores de la misma OM (Paso 1 -> Paso 2 -> Paso 3)
     if (modoDrop === "CASCADA") {
         const otMovida = todasOts.find(x => x.ID_OT === idOT);
         if (otMovida) {
@@ -1191,6 +1193,11 @@ document.getElementById("formRecepcion").addEventListener("submit", async functi
 // =========================================================================
 // ÓRDENES LISTAS Y CREACIÓN DE OTs CONTRA BANCO DE HORAS VENDIDAS
 // =========================================================================
+function formatearBancoCeldaPlan(valRaw) {
+    if (esBancoAbierto(valRaw)) return `<strong style="color:#16a34a;">ABIERTO</strong>`;
+    return `<strong>${Number(valRaw || 0)}h</strong>`;
+}
+
 function renderizarOrdenesPlaneacion() {
     const tbody = document.getElementById("tablaOrdenesPlan");
     const activas = (dataTallerCache.ordenes || []).filter(o => {
@@ -1216,9 +1223,9 @@ function renderizarOrdenesPlaneacion() {
 
         const otsOm = (dataTallerCache.ordenes_trabajo || []).filter(x => String(x.Folio_OM).trim() === String(o.Folio_OM).trim() && x.Estado_OT !== "Cancelada");
 
-        const hCnc = Number(o.Horas_CNC_Cotizadas || 0);
-        const hConv = Number(o.Horas_Conv_Cotizadas || 0);
-        const hMan = Number(o.Horas_Manual_Cotizadas || 0);
+        const hCncTxt = formatearBancoCeldaPlan(o.Horas_CNC_Cotizadas);
+        const hConvTxt = formatearBancoCeldaPlan(o.Horas_Conv_Cotizadas);
+        const hManTxt = formatearBancoCeldaPlan(o.Horas_Manual_Cotizadas);
 
         let botonesHtml = "";
         if (todoListoParaLiberar) {
@@ -1236,7 +1243,7 @@ function renderizarOrdenesPlaneacion() {
                 <td><strong>${o.Folio_OM}</strong></td>
                 <td><strong>${o.Cliente}</strong><br><small>${o.Proyecto_Descripcion}</small></td>
                 <td><strong>${o.Cantidad_Piezas}</strong></td>
-                <td style="font-size:11.5px;">CNC: <strong>${hCnc}h</strong> | Conv: <strong>${hConv}h</strong><br>Manual: <strong>${hMan}h</strong></td>
+                <td style="font-size:11.5px;">CNC: ${hCncTxt} | Conv: ${hConvTxt}<br>Manual: ${hManTxt}</td>
                 <td style="font-size:11.5px;">${resumenMat}</td>
                 <td><span class="badge bg-prod">${o.Estado_General}</span></td>
                 <td style="white-space:nowrap;">${botonesHtml}</td>
@@ -1265,10 +1272,17 @@ function calcularSaldoBancoHoras(om) {
         else usadas.CNC += h;
     });
 
+    const abiertoCnc = esBancoAbierto(om.Horas_CNC_Cotizadas);
+    const abiertoConv = esBancoAbierto(om.Horas_Conv_Cotizadas);
+    const abiertoMan = esBancoAbierto(om.Horas_Manual_Cotizadas);
+
     return {
-        cotCnc: Number(om.Horas_CNC_Cotizadas || 0),
-        cotConv: Number(om.Horas_Conv_Cotizadas || 0),
-        cotMan: Number(om.Horas_Manual_Cotizadas || 0),
+        abiertoCnc,
+        abiertoConv,
+        abiertoMan,
+        cotCnc: abiertoCnc ? Infinity : Number(om.Horas_CNC_Cotizadas || 0),
+        cotConv: abiertoConv ? Infinity : Number(om.Horas_Conv_Cotizadas || 0),
+        cotMan: abiertoMan ? Infinity : Number(om.Horas_Manual_Cotizadas || 0),
         usoCnc: usadas.CNC,
         usoConv: usadas.Convencional,
         usoMan: usadas.Manual
@@ -1318,27 +1332,31 @@ function quitarOtTemporal(idx) {
 
 function renderizarOtsTemporalesYBanco() {
     const s = calcularSaldoBancoHoras(omActivaProgramar);
-    const dispCnc = (s.cotCnc - s.usoCnc).toFixed(2);
-    const dispConv = (s.cotConv - s.usoConv).toFixed(2);
-    const dispMan = (s.cotMan - s.usoMan).toFixed(2);
 
-    document.getElementById("boxBancoHoras").innerHTML = `
-        <div class="banco-item">
-            <div style="font-size:11px; color:#64748b; font-weight:bold;">BANCO HORAS CNC</div>
-            <div style="font-size:18px; font-weight:800; color:${dispCnc < 0 ? '#dc2626' : '#16a34a'};">${dispCnc}h disp.</div>
-            <div style="font-size:11px;">Usadas: ${s.usoCnc.toFixed(2)}h / Cotizadas: ${s.cotCnc}h</div>
-        </div>
-        <div class="banco-item">
-            <div style="font-size:11px; color:#64748b; font-weight:bold;">BANCO CONVENCIONAL</div>
-            <div style="font-size:18px; font-weight:800; color:${dispConv < 0 ? '#dc2626' : '#16a34a'};">${dispConv}h disp.</div>
-            <div style="font-size:11px;">Usadas: ${s.usoConv.toFixed(2)}h / Cotizadas: ${s.cotConv}h</div>
-        </div>
-        <div class="banco-item">
-            <div style="font-size:11px; color:#64748b; font-weight:bold;">BANCO MANUAL / BANCO</div>
-            <div style="font-size:18px; font-weight:800; color:${dispMan < 0 ? '#dc2626' : '#16a34a'};">${dispMan}h disp.</div>
-            <div style="font-size:11px;">Usadas: ${s.usoMan.toFixed(2)}h / Cotizadas: ${s.cotMan}h</div>
-        </div>
-    `;
+    const renderTarjetaBanco = (titulo, esAbierto, cotH, usoH) => {
+        if (esAbierto) {
+            return `
+                <div class="banco-item">
+                    <div style="font-size:11px; color:#64748b; font-weight:bold;">${titulo}</div>
+                    <div style="font-size:18px; font-weight:800; color:#16a34a;">ABIERTO</div>
+                    <div style="font-size:11px;">Programadas: ${usoH.toFixed(2)}h (Sin límite)</div>
+                </div>
+            `;
+        }
+        const disp = (cotH - usoH).toFixed(2);
+        return `
+            <div class="banco-item">
+                <div style="font-size:11px; color:#64748b; font-weight:bold;">${titulo}</div>
+                <div style="font-size:18px; font-weight:800; color:${disp < 0 ? '#dc2626' : '#16a34a'};">${disp}h disp.</div>
+                <div style="font-size:11px;">Usadas: ${usoH.toFixed(2)}h / Cotizadas: ${cotH}h</div>
+            </div>
+        `;
+    };
+
+    document.getElementById("boxBancoHoras").innerHTML =
+        renderTarjetaBanco("BANCO HORAS CNC", s.abiertoCnc, s.cotCnc, s.usoCnc) +
+        renderTarjetaBanco("BANCO CONVENCIONAL", s.abiertoConv, s.cotConv, s.usoConv) +
+        renderTarjetaBanco("BANCO MANUAL / BANCO", s.abiertoMan, s.cotMan, s.usoMan);
 
     const tbody = document.getElementById("tbodyOtsTemporales");
     tbody.innerHTML = otsTemporalesLista.length
@@ -1359,9 +1377,9 @@ function renderizarOtsTemporalesYBanco() {
     const boxSob = document.getElementById("boxAlertaSobregiro");
     const btnGuardar = document.getElementById("btnGuardarProg");
     let excesoMsg = "";
-    if (s.usoCnc > s.cotCnc) excesoMsg += `CNC excedido por ${(s.usoCnc - s.cotCnc).toFixed(2)} hrs. `;
-    if (s.usoConv > s.cotConv) excesoMsg += `Convencional excedido por ${(s.usoConv - s.cotConv).toFixed(2)} hrs. `;
-    if (s.usoMan > s.cotMan) excesoMsg += `Manual excedido por ${(s.usoMan - s.cotMan).toFixed(2)} hrs. `;
+    if (!s.abiertoCnc && s.usoCnc > s.cotCnc) excesoMsg += `CNC excedido por ${(s.usoCnc - s.cotCnc).toFixed(2)} hrs. `;
+    if (!s.abiertoConv && s.usoConv > s.cotConv) excesoMsg += `Convencional excedido por ${(s.usoConv - s.cotConv).toFixed(2)} hrs. `;
+    if (!s.abiertoMan && s.usoMan > s.cotMan) excesoMsg += `Manual excedido por ${(s.usoMan - s.cotMan).toFixed(2)} hrs. `;
 
     if (excesoMsg) {
         boxSob.style.display = "block";
@@ -1379,9 +1397,9 @@ async function solicitarAmpliacionHorasVentas() {
 
     const s = calcularSaldoBancoHoras(omActivaProgramar);
     let tipo = "CNC";
-    let extra = Math.max(0, s.usoCnc - s.cotCnc);
-    if (s.usoConv - s.cotConv > extra) { tipo = "Convencional"; extra = s.usoConv - s.cotConv; }
-    if (s.usoMan - s.cotMan > extra) { tipo = "Manual"; extra = s.usoMan - s.cotMan; }
+    let extra = !s.abiertoCnc ? Math.max(0, s.usoCnc - s.cotCnc) : 0;
+    if (!s.abiertoConv && (s.usoConv - s.cotConv) > extra) { tipo = "Convencional"; extra = s.usoConv - s.cotConv; }
+    if (!s.abiertoMan && (s.usoMan - s.cotMan) > extra) { tipo = "Manual"; extra = s.usoMan - s.cotMan; }
 
     await fetch(API_URL, {
         method: "POST",
