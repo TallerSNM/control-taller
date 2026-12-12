@@ -1,3 +1,4 @@
+
 // ============================================================================
 // MÓDULO: COTIZACIONES MULTI-EMPRESA (SANME, SERMA, SANMART, MONCA)
 // ============================================================================
@@ -188,7 +189,7 @@ async function cargarDatosGlobalesCotizador() {
                 ...c,
                 fecha: normalizarFechaCorta(c.fecha),
                 fecha_vencimiento: normalizarFechaCorta(c.fecha_vencimiento),
-                estatus: (String(c.estatus || "Borrador").trim() === "Cerrada") ? "Perdida" : String(c.estatus || "Borrador").trim()
+                estatus: String(c.estatus || "Borrador").trim()
             }));
             await verificarYActualizarVencidas();
         }
@@ -328,7 +329,7 @@ async function recargarDatosEmpresa() {
 
 function filtrarPorEstatus(estatus) {
     filtroEstatusActual = estatus;
-    ["Borrador", "Abierta", "Ganada", "Perdida", "Vencida", "Cancelada", "Todas"].forEach(est => {
+    ["Borrador", "Abierta", "Ganada", "Cerrada", "Perdida", "Vencida", "Cancelada", "Todas"].forEach(est => {
         const b = document.getElementById("filtro" + est);
         if (!b) return;
         b.className = (est === estatus) ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
@@ -343,6 +344,7 @@ function renderKPIsEmpresa() {
     const borradores = lista.filter(c => c.estatus === "Borrador");
     const abiertas = lista.filter(c => c.estatus === "Abierta");
     const ganadas = lista.filter(c => c.estatus === "Ganada");
+    const cerradas = lista.filter(c => c.estatus === "Cerrada");
     const perdidas = lista.filter(c => c.estatus === "Perdida");
     const vencidas = lista.filter(c => c.estatus === "Vencida");
     const canceladas = lista.filter(c => c.estatus === "Cancelada");
@@ -350,6 +352,7 @@ function renderKPIsEmpresa() {
     document.getElementById("cntBorrador").textContent = borradores.length;
     document.getElementById("cntAbierta").textContent = abiertas.length;
     document.getElementById("cntGanada").textContent = ganadas.length;
+    document.getElementById("cntCerrada").textContent = cerradas.length;
     document.getElementById("cntPerdida").textContent = perdidas.length;
     document.getElementById("cntVencida").textContent = vencidas.length;
     document.getElementById("cntCancelada").textContent = canceladas.length;
@@ -419,6 +422,7 @@ function renderTablaCotizaciones() {
         let badgeHtml = `<span class="badge badge-borrador">📝 Borrador</span>`;
         if (est === "Abierta") badgeHtml = `<span class="badge badge-abierta">🟢 Abierta</span>`;
         else if (est === "Ganada") badgeHtml = `<span class="badge badge-ganada">🏆 Ganada</span>`;
+        else if (est === "Cerrada") badgeHtml = `<span class="badge badge-cerrada">🔒 Cerrada</span>`;
         else if (est === "Perdida") badgeHtml = `<span class="badge badge-perdida">❌ Perdida</span>`;
         else if (est === "Vencida") badgeHtml = `<span class="badge badge-vencida">⌛ Vencida</span>`;
         else if (est === "Cancelada") badgeHtml = `<span class="badge badge-cancelada">🗄️ Cancelada</span>`;
@@ -460,10 +464,7 @@ function renderTablaCotizaciones() {
                 <td>${badgeHtml}${motivoBadge}</td>
                 <td>
                     <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                        ${est === "Borrador"
-                ? `<button type="button" class="btn btn-secondary btn-sm" onclick="previsualizarBorradorListado('${c.id}')" title="Vista previa antes de enviar">👁️ Previa</button>`
-                : `<button type="button" class="btn btn-primary btn-sm" onclick="generarPDFCotizacion('${c.id}')" title="Generar PDF Formal">🖨️ PDF</button>`
-            }
+                        <button type="button" class="btn btn-primary btn-sm" onclick="generarPDFCotizacion('${c.id}')" title="Generar PDF Formal">🖨️ PDF</button>
                         <button type="button" class="btn btn-outline btn-sm" onclick="editarCotizacion('${c.id}')" title="Editar / Ver detalle">✏️ Editar</button>
                         <button type="button" class="btn btn-outline btn-sm" onclick="duplicarCotizacion('${c.id}')" title="Recotizar en un nuevo folio">📋 Duplicar</button>
                         ${est === "Borrador" ? `
@@ -477,10 +478,15 @@ function renderTablaCotizaciones() {
                         ` : ""}
                         ${est === "Ganada" ? `
                             <button type="button" class="btn btn-warning btn-sm" onclick="generarBoletaEntregaPDF('${c.id}')" title="Notificación / Boleta de Entrega">📦 Boleta</button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="cambiarEstatusCotizacion('${c.id}', 'Cerrada')" title="Pedido entregado: archivar como Cerrada">🔒 Cerrar</button>
+                        ` : ""}
+                        ${est === "Cerrada" ? `
+                            <button type="button" class="btn btn-warning btn-sm" onclick="generarBoletaEntregaPDF('${c.id}')" title="Reimprimir Boleta de Entrega">📦 Boleta</button>
                         ` : ""}
                         ${(est === "Perdida" || est === "Vencida" || est === "Cancelada") ? `
                             <button type="button" class="btn btn-outline btn-sm" onclick="cambiarEstatusCotizacion('${c.id}', 'Abierta')" title="Reabrir seguimiento">🔄 Reabrir</button>
                         ` : ""}
+                        <button type="button" class="btn btn-danger btn-sm" onclick="abrirModalEliminarCoti('${c.id}')" title="Eliminar definitivamente (requiere contraseña)">🗑️ Eliminar</button>
                     </div>
                 </td>
             </tr>
@@ -776,6 +782,10 @@ async function cambiarEstatusCotizacion(id, nuevoEstatus) {
         const resp = prompt("🗄️ Motivo de cancelación / anulación interna:", "Anulada por error / duplicada");
         if (resp === null) return;
         motivo = resp.trim() || "Cancelada";
+    } else if (nuevoEstatus === "Cerrada") {
+        const resp = prompt("🔒 CERRAR COTIZACIÓN GANADA (PEDIDO ENTREGADO)\n\nNota de entrega / remisión / factura (opcional):", "Entregado completo");
+        if (resp === null) return;
+        motivo = resp.trim() || "Entregado completo";
     }
 
     try {
@@ -795,18 +805,77 @@ async function cambiarEstatusCotizacion(id, nuevoEstatus) {
     }
 }
 
+function abrirModalEliminarCoti(id) {
+    const c = todasCotizaciones.find(x => String(x.id) === String(id));
+    if (!c) return;
+    document.getElementById("idCotiAEliminar").value = c.id;
+    document.getElementById("lblEliminarFolio").textContent = c.folio;
+    document.getElementById("lblEliminarCliente").textContent = c.cliente;
+    document.getElementById("lblEliminarUsuario").textContent = usr.nombre;
+    document.getElementById("txtPassEliminarCoti").value = "";
+    document.getElementById("errEliminarCoti").style.display = "none";
+    document.getElementById("modalEliminarCoti").style.display = "flex";
+    setTimeout(() => document.getElementById("txtPassEliminarCoti").focus(), 60);
+}
+
+function cerrarModalEliminarCoti() {
+    document.getElementById("modalEliminarCoti").style.display = "none";
+}
+
+async function confirmarEliminarCotizacion() {
+    const id = document.getElementById("idCotiAEliminar").value;
+    const contrasena = document.getElementById("txtPassEliminarCoti").value.trim();
+    const errBox = document.getElementById("errEliminarCoti");
+    const btn = document.getElementById("btnConfirmarEliminarCoti");
+
+    if (!contrasena) {
+        errBox.textContent = "⚠️ Ingresa tu contraseña para confirmar.";
+        errBox.style.display = "block";
+        return;
+    }
+
+    btn.disabled = true;
+    errBox.style.display = "none";
+
+    try {
+        const data = await postBackendAppsScript({
+            accion: "eliminar_cotizacion_empresa_segura",
+            id: id,
+            usuario: usr.nombre,
+            contrasena: contrasena
+        });
+        if (!data.exito) {
+            errBox.textContent = "❌ " + (data.error || "Contraseña incorrecta.");
+            errBox.style.display = "block";
+            document.getElementById("txtPassEliminarCoti").value = "";
+            document.getElementById("txtPassEliminarCoti").focus();
+            return;
+        }
+        cerrarModalEliminarCoti();
+        await cargarDatosGlobalesCotizador();
+        renderKPIsEmpresa();
+        renderTablaCotizaciones();
+    } catch (e) {
+        errBox.textContent = "❌ Error: " + e.message;
+        errBox.style.display = "block";
+    } finally {
+        btn.disabled = false;
+    }
+}
+
 // ============================================================================
 // GENERACIÓN DE PDF FORMAL (BORDES CERRADOS AL 100%, SOLO SUBTOTAL, TEXTO NEGRO)
 // ============================================================================
 function generarPDFCotizacion(id) {
     const c = todasCotizaciones.find(x => String(x.id) === String(id));
     if (!c) return;
-    if (String(c.estatus || "Borrador") === "Borrador") {
-        alert("⚠️ Esta cotización aún está en BORRADOR.\n\nPrimero márcala como Enviada (📤 Enviar) en el listado para poder generar el PDF oficial.");
-        return;
-    }
     const html = construirHtmlDocumentoCotizacion(c, false);
-    return html;
+    const area = document.getElementById("areaImpresionPDF");
+    area.innerHTML = html;
+    const tituloOriginal = document.title;
+    document.title = `Cotizacion_${c.folio}_${c.cliente.replace(/[^a-zA-Z0-9]/g, "_")}`;
+    window.print();
+    document.title = tituloOriginal;
 }
 
 function construirHtmlDocumentoCotizacion(c, esVistaPrevia = false) {
@@ -975,12 +1044,7 @@ function construirHtmlDocumentoCotizacion(c, esVistaPrevia = false) {
         </div>
     `;
 
-    const area = document.getElementById("areaImpresionPDF");
-    area.innerHTML = html;
-    const tituloOriginal = document.title;
-    document.title = `Cotizacion_${c.folio}_${c.cliente.replace(/[^a-zA-Z0-9]/g, "_")}`;
-    window.print();
-    document.title = tituloOriginal;
+    return html;
 }
 
 // ============================================================================
@@ -1020,7 +1084,7 @@ function generarBoletaEntregaPDF(id) {
                     </td>
                     <td style="width:45%; text-align:right; vertical-align:middle; color:#000000;">
                         <div style="background-color:${colorPrim}; color:#ffffff; padding:6px 12px; font-weight:600; display:inline-block;">NOTIFICACIÓN DE ENTREGA (${tipoEntrega})</div>
-                        <div style="margin-top:6px;"><span style="font-weight:600;">Fecha:</span> ${obtenerFechaLocalISO(new Date())}</div>
+                        <div style="margin-top:6px;"><span style="font-weight:600;">Fecha:</span> ${formatearFechaMX(obtenerFechaLocalISO(new Date()))}</div>
                         <div><span style="font-weight:600;">Folio Cotización:</span> <span style="color:#dc2626; font-weight:700;">${escaparHtml(c.folio)}</span></div>
                     </td>
                 </tr>

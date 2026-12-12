@@ -368,6 +368,12 @@
             color: #15803d;
         }
 
+        .badge-cerrada {
+            background: #e2e8f0;
+            color: #1e293b;
+            border: 1px solid #94a3b8;
+        }
+
         .badge-perdida {
             background: #fee2e2;
             color: #b91c1c;
@@ -547,6 +553,7 @@
                             <button type="button" class="btn btn-outline btn-sm" id="filtroBorrador" onclick="filtrarPorEstatus('Borrador')">📝 Borradores (<span id="cntBorrador">0</span>)</button>
                             <button type="button" class="btn btn-primary btn-sm" id="filtroAbierta" onclick="filtrarPorEstatus('Abierta')">🟢 Abiertas / Enviadas (<span id="cntAbierta">0</span>)</button>
                             <button type="button" class="btn btn-outline btn-sm" id="filtroGanada" onclick="filtrarPorEstatus('Ganada')">🏆 Ganadas (<span id="cntGanada">0</span>)</button>
+                            <button type="button" class="btn btn-outline btn-sm" id="filtroCerrada" onclick="filtrarPorEstatus('Cerrada')">🔒 Cerradas (<span id="cntCerrada">0</span>)</button>
                             <button type="button" class="btn btn-outline btn-sm" id="filtroPerdida" onclick="filtrarPorEstatus('Perdida')">❌ Perdidas (<span id="cntPerdida">0</span>)</button>
                             <button type="button" class="btn btn-outline btn-sm" id="filtroVencida" onclick="filtrarPorEstatus('Vencida')">⌛ Vencidas (<span id="cntVencida">0</span>)</button>
                             <button type="button" class="btn btn-outline btn-sm" id="filtroCancelada" onclick="filtrarPorEstatus('Cancelada')">🗄️ Canceladas (<span id="cntCancelada">0</span>)</button>
@@ -889,10 +896,31 @@
         </div>
     </div>
 
+
+    <!-- MODAL ELIMINAR COTIZACIÓN CON CONFIRMACIÓN DE CONTRASEÑA -->
+    <div id="modalEliminarCoti" class="modal-backdrop">
+        <div class="modal-box" style="max-width: 440px; border-top: 6px solid #dc2626;">
+            <h3 style="margin:0 0 8px 0; color:#991b1b;">🗑️ Eliminar Cotización del Sistema</h3>
+            <p style="font-size:13px; color:#334155; margin:0 0 12px 0;">
+                Esta acción eliminará permanentemente la cotización <strong id="lblEliminarFolio"></strong> (<span id="lblEliminarCliente"></span>) y quedará registrada en auditoría.
+            </p>
+            <input type="hidden" id="idCotiAEliminar" value="">
+            <div class="campo" style="margin-bottom:14px;">
+                <label>Confirma con la contraseña de <span id="lblEliminarUsuario" style="color:#0f172a;"></span> *</label>
+                <input type="password" id="txtPassEliminarCoti" autocomplete="new-password" placeholder="Ingresa tu contraseña..." onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmarEliminarCotizacion();}">
+            </div>
+            <div id="errEliminarCoti" style="display:none; color:#dc2626; font-size:12.5px; font-weight:700; margin-bottom:10px;"></div>
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" class="btn btn-outline" onclick="cerrarModalEliminarCoti()">Cancelar</button>
+                <button type="button" class="btn btn-danger" id="btnConfirmarEliminarCoti" onclick="confirmarEliminarCotizacion()">🗑️ Eliminar Definitivamente</button>
+            </div>
+        </div>
+    </div>
+
     <!-- CONTENEDOR OCULTO QUE SE IMPRIME COMO PDF FORMAL -->
     <div id="areaImpresionPDF"></div>
 
     <script src="config.js"></script>
     <script src="vendedores.js"></script>
 </body>
-</html>S
+</html>
