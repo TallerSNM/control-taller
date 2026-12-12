@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -202,8 +202,16 @@
 
         const modulosDisponibles = [
             {
+                claves: ["Vendedores"],
+                titulo: "Cotizaciones",
+                desc: "Cotizador multi-empresa (SANME, SERMA, SANMART, MONCA), PDFs con membrete, boletas y catálogo de clientes.",
+                icono: "💼",
+                color: "#059669",
+                archivo: "vendedores.html"
+            },
+            {
                 claves: ["Ventas"],
-                titulo: "Ventas y Órdenes (OM)",
+                titulo: "Órdenes de Maquinado (OM)",
                 desc: "Alta de órdenes de maquinado, tiempos por pieza, levantamiento, chat técnico y solicitudes ECO.",
                 icono: "📋",
                 color: "#2563eb",
@@ -212,7 +220,7 @@
             {
                 claves: ["Tickets CAD"],
                 titulo: "Tickets Directos a CAD / CAM",
-                desc: "Solicitudes internas directas de diseño, herramentales, mordazas o planos sin pasar por Ventas.",
+                desc: "Solicitudes internas directas de diseño, herramentales, mordazas o planos sin pasar por Órdenes.",
                 icono: "🎫",
                 color: "#0891b2",
                 archivo: "tickets_cad.html"
@@ -311,14 +319,14 @@
             }
 
             grid.innerHTML += `
-                        <div class="modulo-card" style="border-top-color: ${m.color};" onclick="irAModulo('${m.archivo}')">
-                            <div>
-                                <div class="icono-mod">${m.icono}</div>
-                                <h3>${m.titulo}</h3>
-                                <p>${m.desc}</p>
-                            </div>
-                        </div>
-                    `;
+                <div class="modulo-card" style="border-top-color: ${m.color};" onclick="irAModulo('${m.archivo}')">
+                    <div>
+                        <div class="icono-mod">${m.icono}</div>
+                        <h3>${m.titulo}</h3>
+                        <p>${m.desc}</p>
+                    </div>
+                </div>
+            `;
         });
     </script>
 </body>
